@@ -175,6 +175,10 @@ DEFENDER_OF_VARROCK|Pickaxe:1
 MUDFOOTS_BIG_ADVENTURE|none
 A_SHELL_OF_A_FRIEND|none
 SKIPPY_AND_THE_MOGRES|Bucket of water:1;Nettle tea:1;Hangover cure:1
+DEATH_TO_THE_DORGESHUUN|none
+GRIM_TALES|Tarromin potion (unf):2;Seed dibber:1;Watering can:1;Axe:1
+MAKING_FRIENDS_WITH_MY_ARM|Saw:1;Bolt of cloth:1;Mahogany plank:5;Cadava berries:1
+LAIR_OF_TARN_RAZORLOR|none
 `;
 
 /* General gear some quests ask you to bring (not counted as items) */
@@ -185,7 +189,9 @@ const QUEST_GEAR = {
   ENAKHRAS_LAMENT:'Runes for Fire Bolt, Wind Bolt and Crumble Undead (or stronger)', SPIRITS_OF_THE_ELID:'Crush, stab and slash weapons, a light source',
   MA1:'Runes or a powered staff', A_SOULS_BANE:'A weapon', THE_LOST_TRIBE:'A light source', WANTED:'A light source',
   MONKEY_MADNESS_II:'A light source', DRAGON_SLAYER_I:'A magic or ranged weapon', IN_AID_OF_THE_MYREQUE:"Efaritay's aid or silver weaponry, food",
-  TAI_BWO_WANNAI_TRIO:'Ranged or magic gear, or a halberd'
+  TAI_BWO_WANNAI_TRIO:'Ranged or magic gear, or a halberd',
+  DEATH_TO_THE_DORGESHUUN:'A closed light source (lantern), a weapon and food', GRIM_TALES:'Ranged or magic gear and high healing food',
+  MAKING_FRIENDS_WITH_MY_ARM:'Melee or ranged gear', LAIR_OF_TARN_RAZORLOR:'Combat gear and food'
 };
 
 /* Tools: needed once, not per quest */
@@ -201,7 +207,56 @@ const TOOL_PRICE = {'Steel pickaxe':500, 'Steel axe':200};
 /* Coin rewards from quests (OSRS Wiki), and the quick coin quests in the order they are used */
 const COIN_REWARDS = {ERNEST_THE_CHICKEN:300, X_MARKS_THE_SPOT:200, DORICS_QUEST:180, SHEEP_SHEARER:60, PRINCE_ALI_RESCUE:700, SHEEP_HERDER:3100};
 const COIN_QUESTS = ['ERNEST_THE_CHICKEN', 'X_MARKS_THE_SPOT', 'SHEEP_HERDER'];
-const COIN_WHY = 'Coins for steel tools';
+/* Approximate shop prices for what an ironman buys (ACQUIRE from NPC shops); items not listed are
+   counted as free */
+const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5, 'Mind rune':3, 'Chaos rune':90, 'Death rune':180,
+  'Law rune':240, 'Nature rune':180, 'Cosmic rune':100, 'Blood rune':400, 'Feather':3, 'Rope':18, 'Silk':30, 'Shantay pass':5,
+  'Desert shirt':40, 'Desert robe':40, 'Desert boots':20, 'Bronze med helm':24, 'Iron chainbody':210, 'Karamjan rum':30,
+  'Lobster pot':20, 'Saw':13, 'Knife':6, 'Rake':6, 'Seed dibber':6, 'Secateurs':5, 'Watering can':8, 'Gardening trowel':12,
+  'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5};
+/* Stealing valuables (Civitas illa Fortis, 50 Thieving, Children of the Sun) is the ironman coin
+   method: about 15.8M coins over 50 to 99 Thieving (OSRS Wiki), so about 1.2 coins per XP. The backend
+   uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
+const GP_PER_THIEVING_XP = 1.2;
+/* Stealing valuables also drops blessed bone statuettes: 12/6,250 per container searched (wardrobe,
+   chest, jewellery case), each broken into 125 blessed bone shards (OSRS Wiki). At about 250 searches
+   in an hour of about 87,500 XP that is about 60 shards an hour, so 0.0007 shards per Thieving XP:
+   slow, but they bank up for Prayer (30+, 5 XP each at the Teomat). */
+const SHARDS_PER_THIEVING_XP = 0.0007;
+function valuablesShardsFor(S, target){
+  if(!S.done.has('QUEST:CHILDREN_OF_THE_SUN')) return 0;
+  const from = Math.max(S.xp.THIEVING, xpFor(50)), to = xpFor(Math.min(99, target));
+  return to > from ? Math.floor((to - from) * SHARDS_PER_THIEVING_XP) : 0;
+}
+function valuablesShards(S, target){
+  const n = valuablesShardsFor(S, target);
+  if(!n) return 0;
+  if(!S.items) S.items = {};
+  S.items['blessed bone shards'] = (S.items['blessed bone shards'] || 0) + n;
+  return n;
+}
+/* Food for combat quests: an ironman buys raw fish from shops (or cooked food) and needs coins for it,
+   about 20 pieces at about 200 coins (swordfish, lobster) per quest that fights */
+const FOOD_PER_FIGHT = 20, FOOD_PRICE = 200;
+const COMBAT_REQ = new Set(['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'HITPOINTS', 'CB', 'ATTSTR']);
+/* quests with a fight that their requirements don't show */
+const FIGHT_QUESTS = new Set(['WITCHS_HOUSE', 'DEMON_SLAYER', 'VAMPYRE_SLAYER', 'DRAGON_SLAYER_I', 'MONKEY_MADNESS_I', 'MONKEY_MADNESS_II',
+  'THE_GRAND_TREE', 'LOST_CITY', 'MERLINS_CRYSTAL', 'HOLY_GRAIL', 'HEROES_QUEST', 'FAMILY_CREST', 'DESERT_TREASURE_I', 'HORROR_FROM_THE_DEEP',
+  'THE_FREMENNIK_TRIALS', 'REGICIDE', 'UNDERGROUND_PASS', 'HAUNTED_MINE', 'RFD_CULINAROMANCER', 'RFD_EVIL_DAVE', 'RFD_MONKEY', 'RFD_AMIK_VARZE',
+  'SONG_OF_THE_ELVES', 'MOURNINGS_END_PART_I', 'ROVING_ELVES', 'SHILO_VILLAGE', 'KINGS_RANSOM', 'GRIM_TALES', 'FAIRYTALE_I', 'NATURE_SPIRIT']);
+function fightsIn(e){
+  if(!e || e.type !== 'QUEST') return false;
+  if(FIGHT_QUESTS.has(e.id)) return true;
+  if(/combat|food|weapon|melee|ranged|magic gear/i.test(QUEST_GEAR[e.id] || '')) return true;
+  return [e.req, e.rec, e.ireq, e.irec].some(r => Object.keys(r || {}).some(k => COMBAT_REQ.has(k)));
+}
+const foodCost = e => fightsIn(e) ? FOOD_PER_FIGHT * FOOD_PRICE : 0;
+const GP_WHY = 'Coins: ';
+const UNLOCK_CHUNK_MIN = 30;
+const THIEF_QUESTS = ['HAZEEL_CULT', 'PLAGUE_CITY', 'BIOHAZARD', 'THE_QUEEN_OF_THIEVES', 'TRIBAL_TOTEM'];   /* longest Thieving task on the way to 50 */
+const COIN_WHY = 'Coin quest';
+const COIN_WHY_OLD = 'Coins for steel tools';   /* lists saved before the label changed */
+const isCoinWhy = w => (w || '').startsWith(COIN_WHY) || (w || '').startsWith(COIN_WHY_OLD);
 
 const QUEST_ITEMS = {};
 QUEST_ITEMS_RAW.trim().split('\n').forEach(line => {
@@ -279,7 +334,9 @@ const ACQUIRE_ITEMS = (() => {
   add('Hammer|Chisel|Knife|Spade|Pickaxe|Axe|Saw|Needle|Thread|Pestle and mortar|Tinderbox|Rake|Seed dibber|Secateurs|Watering can|Gardening trowel|Shears|Fishing rod|Small fishing net|Lobster pot|Cake tin|Steel pickaxe|Steel axe');
   add('Bucket|Pot|Bowl|Vial|Vial of water|Bucket of water|Jug of water|Rope|Feather|Fishing bait|Eye of newt|Cheese|Silk|Unlit candle|Plant cure');
   add('Air rune|Water rune|Earth rune|Fire rune|Mind rune|Chaos rune|Death rune|Law rune|Nature rune|Cosmic rune|Blood rune');
-  add("Beer|Asgarnian ale|Wizard's mind bomb|Vodka|Greenman's ale|Karamjan rum");
+  /* Greenman's ale is left out: the backend's ACQUIRE can't buy it (RFD: Another Cook's Quest needs one,
+     it stays on the shopping list) */
+  add("Beer|Asgarnian ale|Wizard's mind bomb|Vodka|Karamjan rum");
   add('Shantay pass|Desert shirt|Desert robe|Desert boots|Bronze med helm|Iron chainbody');
   add('Potato seed|Onion seed|Cabbage seed|Marigold seed');
   /* Mining */
@@ -290,13 +347,16 @@ const ACQUIRE_ITEMS = (() => {
   add('Granite', 'MIN:45');
   add('Uncut opal', 'MIN:40', 'SHILO_VILLAGE');
   /* Smelting and anvil smithing */
-  add('Bronze bar', 'SMI:1');
+  /* Bronze bars are bought (Shantay Pass shop: 8 coins, 10 in stock per world, +1% per bar bought):
+     Smithing 1 to 15 at the anvil runs on them */
+  add('Bronze bar');
   add('Iron bar', 'SMI:15,MIN:15');
   add('Silver bar', 'SMI:20,MIN:20');
   add('Steel bar', 'SMI:30,MIN:30');
   add('Gold bar', 'SMI:40,MIN:40');
   add('Mithril bar', 'SMI:50,MIN:55');
-  add('Steel nails', 'SMI:34,MIN:30');
+  /* Steel nails are bought from the Varrock sawmill operator (5.28): no Mining or Smithing needed */
+  add('Steel nails');
   /* Woodcutting */
   add('Logs', 'WC:1'); add('Oak logs', 'WC:15'); add('Willow logs', 'WC:30');
   add('Maple logs', 'WC:45'); add('Yew logs', 'WC:60'); add('Magic logs', 'WC:75');
@@ -360,7 +420,22 @@ function canAcquire(name, S){
   for(const [s, v] of Object.entries(d.req)) if(lvl(S, s) < v) return false;
   return d.pre.every(k => S.done.has(k));
 }
+/* What an ACQUIRE task can't gather yet at state S: [{item, needs}] (oak logs below 15 Woodcutting) */
+function acquireBlocked(raw, S){
+  const out = [];
+  raw.slice(8).split('&').forEach(part => {
+    const n = part.replace(/,.*$/, '').trim().toLowerCase();
+    const key = Object.keys(ACQUIRE_ITEMS).find(k => acquireName(k).toLowerCase() === n);
+    if(!key) return;
+    const d = ACQUIRE_ITEMS[key];
+    const lv = Object.entries(d.req).filter(([sk, v]) => lvl(S, sk) < v).map(([sk, v]) => `${v} ${SKILL_LABEL(sk)}`);
+    const q = d.pre.filter(k => !S.done.has(k)).map(k => DB[k] ? DB[k].name : k);
+    if(lv.length || q.length) out.push({item:acquireName(key), needs:lv.concat(q).join(', ')});
+  });
+  return out;
+}
 const ACQUIRE_WHY = 'Gather for ';
+const BIRDHOUSE_SEEDS = 'ACQUIRE:Potato seed,40-400&Hammerstone seed,40-400&Onion seed,40-400';
 /* items per inventory when training uses them: the tool takes a slot (27 logs + tinderbox), cooking
    needs none, two-item recipes use half */
 const INV_UNIT = {FIREMAKING:27, SMITHING:27, CRAFTING:27, MAGIC:27, COOKING:28, HERBLORE:14, FLETCHING:14};
@@ -370,9 +445,37 @@ const GATHER_XP = {
   'Yew logs':['WOODCUTTING',175], 'Magic logs':['WOODCUTTING',250],
   'Clay':['MINING',5], 'Copper ore':['MINING',17.5], 'Tin ore':['MINING',17.5], 'Iron ore':['MINING',35], 'Coal':['MINING',50],
   'Gold ore':['MINING',65], 'Granite':['MINING',50],
-  'Bronze bar':['SMITHING',6.2], 'Iron bar':['SMITHING',12.5], 'Silver bar':['SMITHING',13.7], 'Steel bar':['SMITHING',17.5],
+  'Iron bar':['SMITHING',12.5], 'Silver bar':['SMITHING',13.7], 'Steel bar':['SMITHING',17.5],
   'Gold bar':['SMITHING',22.5], 'Mithril bar':['SMITHING',30]
 };
+/* Motherlode Mine: every pay-dirt becomes one ore, rolled by Mining level from the best ore down
+   (OSRS Wiki pay-dirt chart: [ore, level, low, high, bonus XP]); coal when every roll fails.
+   Each pay-dirt gives 60 XP plus the ore's bonus XP. */
+const MLM_ORES = [['Runite ore',85,-20,5,75], ['Adamantite ore',70,-90,50,45], ['Mithril ore',55,-19,90,30], ['Gold ore',40,-40,126,15]];
+function mlmYield(l){
+  const ores = {};
+  let rest = 1, bonus = 0;
+  for(const [n, req, lo, hi, bx] of MLM_ORES){
+    if(l < req) continue;
+    const p = Math.max(0, Math.min(1, (1 + Math.floor(lo * (99 - l) / 98 + hi * (l - 1) / 98 + 0.5)) / 256));
+    const q = rest * p;
+    ores[n] = q; bonus += q * bx; rest -= q;
+  }
+  ores.Coal = rest; bonus += rest * 15;
+  return {ores, xp:60 + bonus};
+}
+/* Ores Motherlode Mine training to `target` puts in the bank */
+function mlmOres(S, target){
+  if(!S.items) S.items = {};
+  const from = S.xp.MINING, to = xpFor(target), add = {};
+  for(let l = lvlOf(from); l < target; l++){
+    const gain = Math.min(to, XP[l + 1]) - Math.max(from, XP[l]);
+    if(gain <= 0) continue;
+    const y = mlmYield(l), dirt = gain / y.xp;
+    for(const [n, f] of Object.entries(y.ores)) add[n] = (add[n] || 0) + dirt * f;
+  }
+  for(const [n, q] of Object.entries(add)){ const id = n.toLowerCase(); S.items[id] = (S.items[id] || 0) + Math.floor(q); }
+}
 /* Apply an ACQUIRE:Item,min-max(&...) task the way the backend runs it: it only triggers when the
    bank holds less than min, then gathers up to max. Stock is tracked so XP is only counted for what
    is actually gathered. */
@@ -417,7 +520,9 @@ function consumesMap(){
 function consumesItem(skill, id){ const m = consumesMap()[skill]; return !!(m && m[id]); }
 function consumeTraining(S, skill, gain){
   if(!S.items || !(gain > 0)) return;
-  const m = consumesMap()[skill] || {};
+  const m = Object.assign({}, consumesMap()[skill] || {});
+  /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
+  if(skill === 'SMITHING' && m['gold ore'] && !S.done.has('QUEST:FAMILY_CREST')) m['gold ore'] = 22.5;
   const groups = new Map();
   Object.keys(S.items).filter(id => m[id] && S.items[id] > 0).forEach(id => { const x = m[id]; groups.set(x, (groups.get(x) || []).concat([id])); });
   let left = gain;
@@ -508,7 +613,9 @@ function gatherNeeds(e, S, o){
    min = max = the amount the quest needs, so the bot only gathers what is missing.
    Tools are gathered once. Runs again from scratch each time (earlier auto tasks are removed). */
 function addAcquires(list, start, o){
-  const base = list.filter(t => !((t.raw.toUpperCase().startsWith('ACQUIRE:') || t.raw.toUpperCase().startsWith('MINIGAME:WINTERTODT:')) && (t.why || '').startsWith(ACQUIRE_WHY)));
+  let birdSeeds = false;
+  const base = list.filter(t => !((t.raw.toUpperCase().startsWith('ACQUIRE:') || t.raw.toUpperCase().startsWith('MINIGAME:WINTERTODT:')) && (t.why || '').startsWith(ACQUIRE_WHY))
+    && !(t.why || '').startsWith(GP_WHY));
   if(o.mode !== 'iron') return base;
   const S = cloneState(start);
   const out = [];
@@ -521,7 +628,7 @@ function addAcquires(list, start, o){
      When a tool is due and coins are short, quick coin quests go first: Ernest the Chicken (300, Draynor)
      and X Marks the Spot (200, Lumbridge), then Sheep Herder (3,100, needs 100 coins up front). */
   let coins = o.startCoins === undefined ? 25 : o.startCoins;
-  const coinKeys = new Set(base.filter(t => (t.why || '').startsWith(COIN_WHY)).map(t => parseRaw(t.raw).key));
+  const coinKeys = new Set(base.filter(t => isCoinWhy(t.why)).map(t => parseRaw(t.raw).key));
   /* the same item for the next few quests in the list, so one gathering trip covers them; stops at
      training that would use the item up. Kept to the next LATER_QUESTS quests so an early account is
      not sent to buy or gather for the whole quest list at once. */
@@ -568,36 +675,157 @@ function addAcquires(list, start, o){
       const min = tool ? 1 : stock(it.name) + 1, max = tool ? 1 : min + q + later;
       const raw = `ACQUIRE:${acquireName(it.name)},${min}-${max}`;
       if(userAcq.has(raw.toUpperCase())) continue;
-      pushGather(raw, `${ACQUIRE_WHY}${p.entry.name}${tool ? '' : `: ${q} needed${later ? `, ${later} more for later quests` : ''}, ${min} kept so it does not trigger again`}`);
+      const price = (SHOP_PRICE[it.name] || 0) * (tool ? 1 : max - stock(it.name));
+      if(price > coins) earnCoins(price, `${it.name.toLowerCase()} for ${p.entry.name}`);
+      coins -= price;
+      pushGather(raw, `${ACQUIRE_WHY}${p.entry.name}${tool ? '' : `: ${q} needed${later ? `, ${later} more for later quests` : ''}, ${min} kept so it does not trigger again`}`, {name:it.name, tool});
       if(tool) gotTool.add(it.name);
     }
   };
   /* Doing a quest: pay its coin costs, gather its items, collect its coin reward */
+  const busy = new Set();   /* quests being placed right now: never started again from inside */
   const doQuest = (t, p) => {
+    if(busy.has(p.key) || S.done.has(p.key)) return;
+    busy.add(p.key);
     const cost = (QUEST_ITEMS[p.entry.id] || []).filter(it => it.name === 'Coins').reduce((a, it) => a + it.qty, 0);
+    const food = foodCost(p.entry);
     questGather(p);
+    /* a quest that costs nothing never sends the plan off to make money (even if earlier costs left the
+       balance below zero) */
+    if(cost + food > 0 && cost + food > coins){
+      const what = [cost ? `${cost.toLocaleString()} coins` : '', food ? 'food' : ''].filter(Boolean).join(' and ');
+      earnCoins(cost + food, what ? `${p.entry.name} (${what})` : `food and coins for the quests ahead`);
+    }
     out.push(t);
     applyTask(S, p);
-    coins += (COIN_REWARDS[p.entry.id] || 0) - cost;
+    coins += (COIN_REWARDS[p.entry.id] || 0) - cost - food;
+    busy.delete(p.key);
   };
-  const earnCoins = need => {
+  const valuablesOn = () => S.done.has('QUEST:CHILDREN_OF_THE_SUN') && lvl(S, 'THIEVING') >= 50;
+  /* quests added here come after the lamps were assigned: give them the same defaults (fixed choice,
+     otherwise Prayer on an ironman) */
+  const lampFor = key => {
+    const e = DB[key];
+    if(!e || !e.lamps || !e.lamps.length) return key;
+    const f = fixedLampSkill(e, o, S);
+    return f ? lampRaw(e, f) : key;
+  };
+  let earning = false;
+  const earnCoins = (need, reason) => {
+    if(earning) return;
+    earning = true;
+    try { earnCoinsNow(need, reason); } finally { earning = false; }
+  };
+  const earnCoinsNow = (need, reason) => {
     for(const id of COIN_QUESTS){
       if(coins >= need) return;
       const key = 'QUEST:' + id;
-      if(S.done.has(key) || o.defPure && pureBlocked(key, S)) continue;
+      if(S.done.has(key) || busy.has(key) || o.defPure && pureBlocked(key, S)) continue;
       const cost = (QUEST_ITEMS[id] || []).filter(it => it.name === 'Coins').reduce((a, it) => a + it.qty, 0);
       if(coins < cost) continue;
       coinKeys.add(key);
-      doQuest({raw:key, why:`${COIN_WHY} (${COIN_REWARDS[id].toLocaleString()} coin reward)`}, parseRaw(key));
+      const raw = lampFor(key);
+      doQuest({raw, why:`${COIN_WHY}: ${COIN_REWARDS[id].toLocaleString()} coin reward for ${reason || 'steel tools'}`}, parseRaw(raw));
+    }
+    /* then stealing valuables: just enough Thieving XP to cover the shortfall (+10%) */
+    if(coins < need && reason) finishUnlock();
+    if(coins >= need || !reason || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
+    /* make money once for what is coming: the rest of the plan's coin costs and food, up to one
+       max-length task, and at least this shortfall (+10%) */
+    const ahead = base.slice(pos).reduce((a, t) => { const q = parseRaw(t.raw); return a + (q.kind === 'QUEST' && q.entry && !S.done.has(q.key) ? questCost(q.entry.id) + foodCost(q.entry) : 0); }, 0);
+    const xpFor$ = c => S.xp.THIEVING + c / GP_PER_THIEVING_XP;
+    const lvAt = xp => { let L = lvlOf(xp); if(XP[L] < xp) L++; return Math.min(99, Math.max(lvl(S, 'THIEVING') + 1, L)); };
+    const minL = lvAt(xpFor$((need - coins) * 1.1));
+    let L = Math.max(minL, lvAt(xpFor$(Math.max(0, ahead - coins))));
+    while(L > minL && trainMinutes(S, 'THIEVING', L, o) > (o.capMin || 120)) L--;
+    const raw = `SKILL:THIEVING:${L}`;
+    const got = Math.round((xpFor(L) - S.xp.THIEVING) * GP_PER_THIEVING_XP), sh = valuablesShardsFor(S, L);
+    out.push({raw, why:`${GP_WHY}stealing valuables in Varlamore for ${reason} (about ${got.toLocaleString()} coins${sh ? `, plus about ${sh} blessed bone shards for Prayer` : ''})`});
+    applyTask(S, parseRaw(raw));
+    coins += got;
+  };
+  /* Does the plan need more coins than the account has and the quests pay? Then stealing valuables
+     is unlocked early (Children of the Sun, 50 Thieving), right after the starter / opening route. */
+  const questCost = id => (QUEST_ITEMS[id] || []).reduce((a, it) => a + (it.name === 'Coins' ? it.qty : (SHOP_PRICE[it.name] || 0) * (TOOL_ITEMS.has(it.name) ? 1 : it.qty)), 0);
+  let income = coins, spend = 0;
+  const steelFor = new Set();
+  base.forEach(t => {
+    const p = parseRaw(t.raw);
+    if(p.kind === 'STARTER' && !start.done.has('IRON_STARTER_PART1')) income += 50000;
+    if(p.kind === 'QUEST' && p.entry && !start.done.has(p.key)){ income += COIN_REWARDS[p.entry.id] || 0; spend += questCost(p.entry.id) + foodCost(p.entry); }
+    if(p.skill && STEEL_TOOL[p.skill] && (p.kind === 'SKILL' || p.kind === 'ACTIVITY')) steelFor.add(p.skill);
+  });
+  steelFor.forEach(sk => spend += TOOL_PRICE[STEEL_TOOL[sk]]);
+  /* coin quests not in the list yet can be pulled in before any thieving */
+  const inBase = new Set(base.map(t => parseRaw(t.raw).key));
+  COIN_QUESTS.forEach(id => { const k = 'QUEST:' + id; if(!start.done.has(k) && !inBase.has(k)) income += COIN_REWARDS[id] - questCost(id); });
+  const needGp = spend > income;
+  let floorAt = 0;
+  /* money comes first: right after the ironman starter / hardcore opener, before the combat route,
+     whose quests already need food */
+  base.forEach((t, i) => { if(t.hc || parseRaw(t.raw).kind === 'STARTER') floorAt = i + 1; });
+  let unlocked = false;
+  const unlockValuables = () => {
+    unlocked = true;
+    const why = `unlock stealing valuables early: the plan needs about ${(spend - income).toLocaleString()} coins more than the account has and quests pay`;
+    if(!S.done.has('QUEST:CHILDREN_OF_THE_SUN')){
+      coinKeys.add('QUEST:CHILDREN_OF_THE_SUN');
+      doQuest({raw:'QUEST:CHILDREN_OF_THE_SUN', why:`${GP_WHY}Children of the Sun, ${why}`}, parseRaw('QUEST:CHILDREN_OF_THE_SUN'));
+    }
+    /* fruit stalls (25+) need Client of Kourend; without it 25 to 50 is all cake stall */
+    if(!S.done.has('QUEST:CLIENT_OF_KOUREND') && lvl(S, 'THIEVING') < 50){
+      for(const id of ['X_MARKS_THE_SPOT', 'CLIENT_OF_KOUREND']){
+        const k = 'QUEST:' + id;
+        if(S.done.has(k)) continue;
+        coinKeys.add(k);
+        const raw = lampFor(k);
+        doQuest({raw, why:`${GP_WHY}${DB[k].name}${id === 'CLIENT_OF_KOUREND' ? ' unlocks fruit stalls for Thieving 25 to 50' : ', needed for Client of Kourend'}`}, parseRaw(raw));
+      }
+    }
+    unlockWhy = why;
+    unlockChunk();
+  };
+  /* The Thieving to 50 comes in short chunks (about half an hour each, split at the cake stall (5) and
+     fruit stalls (25)), one after each following task rather than all at once. Whatever is left is
+     done right before coins from stealing valuables are first needed. */
+  let unlockWhy = '';
+  /* easy quests that give Thieving XP come before any Thieving training, as soon as the account can
+     do them (Plague City only to open Biohazard) */
+  const thiefQuests = () => {
+    if(!o.questXp) return;
+    for(const id of THIEF_QUESTS){
+      const k = 'QUEST:' + id, e = DB[k];
+      if(!e || S.done.has(k) || busy.has(k) || (o.defPure && pureBlocked(k, S))) continue;
+      if(id === 'PLAGUE_CITY' && S.done.has('QUEST:BIOHAZARD')) continue;
+      if(e.pre.some(q => !S.done.has(q)) || missingReqs(e, S, o).some(m => !m.rec)) continue;
+      coinKeys.add(k);
+      const raw = lampFor(k);
+      doQuest({raw, why:`${GP_WHY}${e.name}: ${id === 'PLAGUE_CITY' ? 'opens Biohazard (Thieving XP)' : 'Thieving XP from a quest before training it'}`}, parseRaw(raw));
     }
   };
+  const unlockChunk = () => {
+    if(!unlockWhy || lvl(S, 'THIEVING') >= 50) return false;
+    thiefQuests();
+    if(lvl(S, 'THIEVING') >= 50) return false;
+    const cur = lvl(S, 'THIEVING');
+    /* stop where a Thieving quest opens up (Queen of Thieves 20, Tribal Totem 21), so it comes next */
+    const opens = THIEF_QUESTS.map(id => DB['QUEST:' + id]).filter(e => e && !S.done.has(e.key)).map(e => e.req.THIEVING || 0);
+    const stop = [5, 25, 50, ...opens].filter(m => m > cur).sort((a, b) => a - b)[0];
+    let b = cur + 1;
+    while(b < stop && trainMinutes(S, 'THIEVING', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
+    const raw = `SKILL:THIEVING:${b}`;
+    out.push({raw, why:`${GP_WHY}Thieving ${b} toward 50 for stealing valuables (${unlockWhy})`});
+    applyTask(S, parseRaw(raw));
+    return true;
+  };
+  const finishUnlock = () => { for(let g = 0; g < 40 && unlockChunk(); g++); };
   const ensureSteel = skill => {
     const tool = STEEL_TOOL[skill];
     if(!tool || gotTool.has(tool)) return;
     gotTool.add(tool);
     if(userAcq.has(`ACQUIRE:${acquireName(tool).toUpperCase()},1-1`)) return;
     const price = TOOL_PRICE[tool];
-    if(coins < price) earnCoins(price);
+    if(coins < price) earnCoins(price, tool.toLowerCase());
     if(coins < price) return;   /* no way to pay yet: the bot keeps its current tool */
     out.push({raw:`ACQUIRE:${acquireName(tool)},1-1`, why:`${ACQUIRE_WHY}${SKILL_LABEL(skill)}: ${tool.toLowerCase()} (${price} coins, best value tool on an ironman)`});
     coins -= price;
@@ -610,22 +838,30 @@ function addAcquires(list, start, o){
     const sk = name && GATHER_XP[name][0];
     return sk && STEEL_TOOL[sk] ? sk : null;
   };
-  const pushGather = (raw, why) => {
+  const pushGather = (raw, why, qi) => {
     const sk = gatherSkillOf(raw);
     if(sk) ensureSteel(sk);
-    out.push({raw, why});
+    out.push(qi ? {raw, why, qi} : {raw, why});
     applyTask(S, parseRaw(raw));
   };
   for(const t of base){
     pos = base.indexOf(t);
     const p = parseRaw(t.raw);
+    if(needGp && !unlocked && pos >= floorAt && p.kind !== 'STARTER' && !t.hc) unlockValuables();
     /* a coin quest pulled earlier: skip its later copy */
-    if(p.kind === 'QUEST' && coinKeys.has(p.key) && S.done.has(p.key) && !(t.why || '').startsWith(COIN_WHY)) continue;
+    if(p.kind === 'QUEST' && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
     if(p.kind === 'STARTER' && !S.done.has('IRON_STARTER_PART1')) coins += 50000;
+    if(p.kind === 'SKILL' && p.skill === 'THIEVING' && p.level && valuablesOn() && lvl(S, 'THIEVING') < p.level)
+      coins += Math.round((xpFor(p.level) - Math.max(S.xp.THIEVING, XP[50])) * GP_PER_THIEVING_XP);
     if(p.skill && p.level && STEEL_TOOL[p.skill] && (p.kind === 'SKILL' || p.kind === 'ACTIVITY') && lvl(S, p.skill) < p.level) ensureSteel(p.skill);
     if(p.methodId === 'WT' && lvl(S, 'WOODCUTTING') >= 50 && lvl(S, 'FIREMAKING') < (p.level || 0)) wtWithWc = true;
-    if(p.kind === 'QUEST' && p.key === 'QUEST:SHEEP_HERDER' && !S.done.has(p.key) && coins < 100) earnCoins(100);
-    if(p.kind === 'QUEST' && p.entry && !S.done.has(p.key)){ doQuest(t, p); continue; }
+    if(p.kind === 'QUEST' && p.key === 'QUEST:SHEEP_HERDER' && !S.done.has(p.key) && coins < 100) earnCoins(100, 'Sheep Herder (100 coins)');
+    if(p.kind === 'QUEST' && p.entry && !S.done.has(p.key)){ doQuest(t, p); unlockChunk(); continue; }
+    /* birdhouse seeds (hops and allotment seeds from shops) before the runs start */
+    if(p.kind === 'ACTIVITY' && p.key === 'REPEATING:BIRDHOUSES' && !birdSeeds){
+      birdSeeds = true;
+      out.push({raw:BIRDHOUSE_SEEDS, why:`${ACQUIRE_WHY}birdhouse runs: seeds`});
+    }
     /* ironman training that burns or uses supplies: gather them right before the task */
     if(p.kind === 'SKILL' && p.skill && p.level && lvl(S, p.skill) < p.level){
       const moreSame = base.slice(pos + 1).some(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === p.skill; });
@@ -647,6 +883,85 @@ function addAcquires(list, start, o){
     }
     out.push(t);
     applyTask(S, p);
+    if(!(t.why || '').startsWith(GP_WHY)) unlockChunk();
   }
+  finishUnlock();
+  return o.gatherFirst ? gatherFirst(out, start, o) : out;
+}
+
+/* "Gather all task items before starting": every quest-item gather moves into one block at the start
+   of the list (after the ironman starter / hardcore opener), one task per item covering every quest
+   that needs it. Items that need a level or quest to gather (iron ore at 15 Mining, gems after Shilo
+   Village) go to the earliest point the account can gather them instead, and never past a steel tool
+   bought for that skill. Training can use banked items up (Firemaking burns logs), so each quest is
+   checked afterwards and topped up right before it if it would be short. */
+function gatherFirst(list, start, o){
+  if(!list.some(t => t.qi)) return list;
+  const rest = list.filter(t => !t.qi);
+  const gathered = new Map();
+  list.filter(t => t.qi).forEach(t => gathered.set(t.qi.name, !!t.qi.tool));
+  const sim = simulate(rest, start, o);
+  let floor = 0;
+  rest.forEach((t, i) => { if(t.hc || sim.rows[i].p.kind === 'STARTER') floor = i + 1; });
+  const steelAt = {};
+  rest.forEach((t, i) => { for(const [sk, tool] of Object.entries(STEEL_TOOL)) if(t.raw === `ACQUIRE:${acquireName(tool)},1-1`) steelAt[sk] = i + 1; });
+  const at = new Map();   /* index in rest -> gathers placed right before it */
+  for(const [name, tool] of gathered){
+    const users = [];
+    rest.forEach((t, i) => {
+      const p = sim.rows[i].p;
+      if(p.kind === 'QUEST' && p.entry && !sim.states[i].done.has(p.key) && (QUEST_ITEMS[p.entry.id] || []).some(it => it.name === name)) users.push(i);
+    });
+    if(!users.length) continue;
+    const gx = GATHER_XP[name];
+    let lo = Math.max(floor, gx && steelAt[gx[0]] || 0);
+    let i = lo;
+    while(i < users[0] && !canAcquire(name, sim.states[i])) i++;
+    const later = users.filter(u => u >= i);
+    const need = tool ? 1 : later.reduce((a, u) => a + (QUEST_ITEMS[sim.rows[u].p.entry.id] || []).filter(it => it.name === name).reduce((b, it) => b + it.qty, 0), 0);
+    if(!need) continue;
+    (at.get(i) || at.set(i, []).get(i)).push({name, tool, need, quests:later.length});
+  }
+  const T = cloneState(start);
+  const out = [];
+  const stock = n => (T.items || {})[acquireName(n).toLowerCase()] || 0;
+  const emit = (raw, why, qi) => { out.push({raw, why, qi}); applyTask(T, parseRaw(raw)); };
+  rest.forEach((t, i) => {
+    for(const g of (at.get(i) || [])){
+      if(g.tool){ if(!stock(g.name)) emit(`ACQUIRE:${acquireName(g.name)},1-1`, `${ACQUIRE_WHY}all quests: ${g.name.toLowerCase()} (tool)`, {name:g.name, tool:true}); continue; }
+      const min = stock(g.name) + 1, max = min + g.need;
+      emit(`ACQUIRE:${acquireName(g.name)},${min}-${max}`,
+        `${ACQUIRE_WHY}all quests: ${g.need} needed for ${g.quests} quest${g.quests === 1 ? '' : 's'}${i > floor ? ' (as soon as the account can gather it)' : ''}, ${min} kept so it does not trigger again`,
+        {name:g.name});
+    }
+    const p = parseRaw(t.raw);
+    if(p.kind === 'QUEST' && p.entry && !T.done.has(p.key)){
+      for(const it of (QUEST_ITEMS[p.entry.id] || [])){
+        if(!gathered.has(it.name) || gathered.get(it.name) || !canAcquire(it.name, T)) continue;
+        const h = stock(it.name);
+        if(h >= it.qty) continue;
+        const min = h + 1;
+        emit(`ACQUIRE:${acquireName(it.name)},${min}-${min + it.qty}`, `${ACQUIRE_WHY}${p.entry.name}: top-up, earlier training used the banked ones`, {name:it.name});
+      }
+    }
+    out.push(t);
+    applyTask(T, p);
+  });
   return out;
+}
+
+/* The last planning steps, shared by the page and the tests: gathers (ironmen), dropping training that
+   gathering XP already covers (chopping for Firemaking, mining for bars) with the gathers rebuilt after
+   so none is left behind for a dropped task, the farm-run safety net, and the final lamp check. */
+function finishPlan(list, start, o, acquire){
+  if(acquire){
+    list = addAcquires(list, start, o);
+    for(let g = 0; g < 4; g++){
+      const s2 = simulate(list, start, o);
+      const keep = list.filter((t, i) => !(s2.rows[i].p.kind === 'SKILL' && s2.rows[i].redundant && t.why));
+      if(keep.length === list.length) break;
+      list = addAcquires(keep, start, o);
+    }
+  }
+  return assignOpenLamps(fixFarmWaits(list, start, o), start, o);
 }

@@ -25,16 +25,57 @@ Your list and settings are saved in the browser's local storage.
   button and the task number where each requirement is reached.
 - **Quest XP first**: quests that give XP in the skills you are short on are done instead of training, valued
   across every skill they help with (Waterfall Quest for Attack and Strength before Demon Slayer, for example).
-  XP lamps are assigned automatically.
+  XP lamps from quests and achievement diaries are assigned to a skill automatically; click the lamp on a card
+  to pick the skill yourself (Optimize keeps your pick and re-applies the rules to the rest). Every quest and
+  diary card shows the XP it gives and the levels it takes you from and to.
+- **Recommended Prayer is required**: a quest that recommends 43 Prayer (Protect from Melee) waits until the
+  account has it; Prayer lamps and quest Prayer XP get there first (on ironmen, quests in the plan that give
+  Prayer XP or lamps, such as One Small Favour after Holy Grail, are pulled forward before any Prayer training),
+  so very little Prayer is trained.
+- **Lamp priority**: the Lamp priority button opens a window to set which skills XP lamps are redeemed on, in
+  order, each with an optional "until" level (default: Prayer until 43, then Herblore, Sailing; no combat skills,
+  never Slayer), a Combat lamp priority beside it for lamps limited to combat skills (default: Prayer until 43,
+  Ranged, Magic, Strength, Attack, Defence, Hitpoints; pures skip Defence), and a Quest lamps list where any quest or diary that gives lamps can be set to one skill (lamps limited
+  to a few skills, like The Tourist Trap's, show just those; defaults: Tourist Trap on Agility, Client of Kourend
+  on Magic, Shadow of the Storm on Ranged). The order applies to ironman lamps and to lamps that need the skill at 30+ on every account; saving
+  re-checks the lamps in your list, and lamps you picked with a card's lamp button are never changed.
+- **Ironman combat route**: instead of training early combat on crabs, fresh ironmen do X Marks the Spot,
+  Client of Kourend, Witch's House, Waterfall Quest, Tree Gnome Village and Fight Arena in that order
+  (9 Magic, 30 Strength, 40 Attack) whenever the plan needs combat stats, and otherwise when it is no slower.
+- **Early levels from quests**: Fishing below 24 starts with Sea Slug; Slayer below 20 comes from Natural History
+  Quiz, A Porcine of Interest and RFD: Freeing the Mountain Dwarf; Thieving below 50 from Hazeel Cult, Biohazard,
+  The Queen of Thieves and Tribal Totem; Herblore below 30 from Druidic Ritual, Jungle Potion, Recruitment Drive,
+  The Dig Site and A Shell of a Friend; Smithing below 40 from The Knight's Sword, Sleeping
+  Giants, Elemental Workshop I and Prince Ali Rescue (smithing is costly on an ironman); Ranged below 30 from Shadow of the Storm's 10,000 XP lamp (after
+  the melee stats its boss fight needs: 40 Attack and 30 Strength on ironmen). On ironmen, once Prayer is 43, Herblore is brought to 30 before the first
+  30+ lamp so those lamps go on Herblore.
+- **Ironman farming route**: bagged plants are too expensive on an ironman, so Farming below 34 comes from
+  Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death and Garden of
+  Tranquillity (Farming 33 from level 1), with their prerequisite quests.
+- **Farm runs**: repeating tasks (herb, tree and birdhouse runs) earn XP in the background between the other
+  tasks, and the plan counts it. Ironmen switch on compost, herb and tree runs as soon as they have Bone Voyage
+  and 22 Farming, after Wintertodt for seeds; bagged plants are never used on ironmen. When a quest needs more
+  Farming than the runs have earned, the list does more Wintertodt while they catch up. Birdhouse runs on an
+  ironman get their seeds gathered first.
 - **Training in chunks**: skill training is split at tool, gear and method milestones and capped at a maximum task
   time, and the same skill is never trained twice in a row when something else can go between.
-- **Ironman support**: gp-free methods (Arceuus Library, mess hall, Wintertodt), coin quests for steel tools, and
+- **Ironman support**: gp-free methods (Arceuus Library, mess hall, Wintertodt), Motherlode Mine from 30 Mining
+  (the coal, gold and mithril ore it banks counts toward later gathering, and Smithing smelts the banked gold
+  ore into gold bars at the Blast Furnace as far as it goes), coin quests for steel tools, and
   `ACQUIRE` tasks that gather quest items and training supplies right before they are needed. Gathers are sized
   in whole inventories so the bank never drops below the trigger amount, and the skills needed to gather an item
-  are trained first.
+  are trained first. With **Gather all task items before starting** on, every quest item is gathered in one block
+  at the start instead (items that need a level are gathered as soon as the account has it).
+- **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
+  food for every quest with a fight, coin rewards). Coin quests go first; if the plan still needs more,
+  money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
+  (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins and food for
+  the quests ahead. Stealing valuables also drops blessed bone statuettes (125 shards each, about 60
+  shards an hour); they are banked, and later Prayer training (30+) uses them first.
 - **Hardcore ironman**: every plan opens with 9 Magic and Witch's House.
 - **Pure mode**: never trains Defence, never puts a lamp on it, and skips quests that give Defence XP.
-- **Optimize, Shuffle and Variety**: optimize rebuilds the list and shows a summary of the changes; shuffle
+- **Optimize, Shuffle and Variety**: optimize rebuilds the list from the tasks you added (everything the planner
+  added is planned again with your current settings) and shows a summary of the changes; shuffle
   reorders slightly without breaking requirements or adding time; variety picks between near-equal plans so
   lists differ from each other.
 - **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.

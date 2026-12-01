@@ -30,6 +30,8 @@ const ICON = {
 const iconUrl = s => `https://oldschool.runescape.wiki/images/${s === 'RUNECRAFT' ? 'Runecraft' : SKILL_LABEL(s)}_icon.png`;
 const QP_ICON = 'https://oldschool.runescape.wiki/images/Quest_point_icon.png';
 const CB_ICON = 'https://oldschool.runescape.wiki/images/Combat_icon.png';
+const LAMP_PICK = '(your pick)';
+const LAMP_ICON = 'https://oldschool.runescape.wiki/images/Lamp.png';
 function skillImg(s, cls){ return `<img src="${iconUrl(s)}" class="${cls || 'sk-xs'}" alt="${SKILL_LABEL(s)}" title="${SKILL_LABEL(s)}" onerror="this.replaceWith(document.createTextNode('${SKILL_LABEL(s)}'))">`; }
 function fmtTime(min){
   if(!isFinite(min)) return '?';
@@ -44,7 +46,8 @@ const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
-  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal', spread:true, questPref:'questfirst', acquire:true, hardcore:false};
+  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal', spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true,
+  lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
 const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','DIARY:ARDOUGNE_EASY','QUEST:JUNGLE_POTION',
@@ -63,6 +66,16 @@ function load(){
     if(raw){
       const d = JSON.parse(raw);
       settings = Object.assign({}, DEFAULTS, d.settings || {});
+      /* one time: lamp defaults added after the setting was saved (Shadow of the Storm on Ranged) */
+      if(settings.lampCfg && settings.lampCfg.quests && !settings.lampV2){
+        if(!('SHADOW_OF_THE_STORM' in settings.lampCfg.quests)) settings.lampCfg.quests.SHADOW_OF_THE_STORM = 'RANGED';
+        settings.lampV2 = true;
+      }
+      /* one time: Hitpoints joined the combat lamp list's default */
+      if(settings.lampCfg && Array.isArray(settings.lampCfg.combat) && !settings.lampV3){
+        if(!settings.lampCfg.combat.some(x => x.s === 'HITPOINTS')) settings.lampCfg.combat.push({s:'HITPOINTS'});
+        settings.lampV3 = true;
+      }
       tasks = Array.isArray(d.tasks) ? d.tasks.filter(t => t && t.raw) : [];
       tasks.forEach(t => { t.raw = fixAcquireRaw(t.raw); });
       return;
@@ -92,19 +105,20 @@ function opts(extra){
   return Object.assign({mode:settings.mode, variety:settings.variety, capMin:settings.capMin, minChunk:12,
     questXp:settings.questXp, enforceRec:settings.enforceRec, partner:settings.partner, defPure:settings.defPure,
     wintertodt:settings.wintertodt, questUnlock:true, questFactor:QUEST_FACTOR[settings.questPref] || 0.3,
-    gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300,
+    gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, gatherFirst:!!settings.gatherFirst, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
 }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
 
 /* ---------------- Toasts ---------------- */
-function toast(msg, kind){
+function toast(msg, kind, ms){
   const el = document.createElement('div');
   el.className = 'toast' + (kind ? ' ' + kind : '');
   el.textContent = msg;
   $('#toasts').appendChild(el);
-  setTimeout(() => el.classList.add('out'), 3200);
-  setTimeout(() => el.remove(), 3600);
+  const life = ms || 3200;
+  setTimeout(() => el.classList.add('out'), life);
+  setTimeout(() => el.remove(), life + 400);
 }
 
 /* ---------------- Formatting ---------------- */
@@ -234,7 +248,7 @@ function renderBoard(){
     if(row.issues.length) cls.push('blocked');
     else if(row.redundant) cls.push('redundant');
     if(i === highlightIdx) cls.push('card-highlight');
-    const hay = (t.raw + ' ' + titleText(p) + ' ' + (t.why || '')).toLowerCase();
+    const hay = (t.raw + ' ' + titleText(p) + ' ' + (t.why || '') + ' ' + taskSkills(p)).toLowerCase();
     if(q && !hay.includes(q)) cls.push('hidden'); else shown++;
     const why = t.why ? t.why.split(' | ') : [];
     const chips = (p.entry && !row.redundant && p.kind !== 'STARTER') ? reqChips(p.entry, S, 9) : '';
@@ -244,6 +258,9 @@ function renderBoard(){
     const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && settings.enforceRec ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
     const red = row.redundant ? `<div class="muted-line">${esc(row.redundant)}</div>` : '';
     const note = p.entry && p.entry.note && !row.redundant && p.kind !== 'ACTIVITY' && p.kind !== 'STARTER' ? `<span class="note">${esc(p.entry.note)}</span>` : '';
+    const xpl = !row.redundant && /^(QUEST|DIARY|MILESTONE|STARTER)$/.test(p.kind) ? xpLine(p, S, sim.states[i + 1] || sim.end) : '';
+    const lampBtn = !row.redundant && p.entry && p.entry.lamps && p.entry.lamps.length && (p.kind === 'QUEST' || p.kind === 'DIARY')
+      ? `<button class="lamp-btn${p.lampSkill ? ' set' : ''}" title="${p.lampSkill ? `Lamps on ${SKILL_LABEL(p.lampSkill)}: click to change` : 'Choose a skill for the lamps'}"><img src="${LAMP_ICON}" alt="Lamp" onerror="this.replaceWith(document.createTextNode('Lamp'))">${p.lampSkill ? `<span class="lamp-sk">${skillImg(p.lampSkill, 'sk-xs')}</span>` : ''}</button>` : '';
     html += `<div class="${cls.join(' ')}" draggable="true" data-i="${i}">
       <div class="card-left">
         <span class="drag-handle" title="Drag to reorder">${ICON.grip}</span>
@@ -251,8 +268,9 @@ function renderBoard(){
         <span class="badge ${b.cls}">${b.label}</span>
         ${row.dup ? '<span class="badge b-dup">DUPLICATE</span>' : ''}
         <div class="card-content">
-          <div class="card-title-row"><span class="card-title">${titleHtml(p)}</span><span class="card-raw">${esc(t.raw)}</span></div>
+          <div class="card-title-row"><span class="card-title">${titleHtml(p)}</span>${lampBtn}<span class="card-raw">${esc(t.raw)}</span></div>
           ${why.length ? `<div class="why-line">${ICON.target}<span>${esc(why[0])}</span>${why[1] ? `<span class="method">${esc(why[1])}</span>` : ''}</div>` : ''}
+          ${xpl}
           ${chips || note ? `<div class="card-meta">${chips}${note}</div>` : ''}
           ${issues}${warns}${red}
         </div>
@@ -272,6 +290,214 @@ function renderBoard(){
     highlightIdx = -1;
   }
 }
+/* ---------------- Lamp skill picker ----------------
+   Skills in the order of the in-game skills tab. A skill the lamp can't go on at that point in
+   the plan (not allowed, or below the lamp's minimum level) is greyed out. */
+const LAMP_GRID = ['ATTACK','STRENGTH','RANGED','MAGIC','DEFENCE','SAILING','HITPOINTS','PRAYER','AGILITY','HERBLORE','THIEVING','CRAFTING',
+  'RUNECRAFT','SLAYER','FARMING','MINING','SMITHING','FISHING','COOKING','FIREMAKING','WOODCUTTING','FLETCHING','CONSTRUCTION','HUNTER'];
+let lampState = null;
+function openLamp(i){
+  const p = sim.rows[i].p, e = p.entry, S = sim.states[i];
+  const after = cloneState(S); applyTask(after, parseRaw(e.raw));   /* quest XP first, then the lamps */
+  lampState = {i, sel:p.lampSkill || null, busy:false};
+  const total = e.lamps.reduce((a, l) => a + l.xp * l.n, 0);
+  $('#lampTitle').textContent = e.name;
+  $('#lampSub').textContent = e.lamp || `${total.toLocaleString()} XP`;
+  $('#lampGrid').innerHTML = LAMP_GRID.map(s => {
+    const g = lampGain(e, s, after);
+    const l0 = lvl(after, s), l1 = lvlOf(after.xp[s] + g);
+    return `<button class="lamp-tile${g ? '' : ' off'}${s === lampState.sel ? ' sel' : ''}" data-s="${s}" data-g="${g}" data-l0="${l0}" data-l1="${l1}"${g ? '' : ' disabled'}
+      title="${SKILL_LABEL(s)}${g ? `: +${g.toLocaleString()} XP` : ': not allowed for this lamp here'}">${skillImg(s, 'lamp-ic')}<span class="lamp-lv">${l0}</span></button>`;
+  }).join('');
+  lampPreview();
+  const m = $('#lampModal');
+  m.classList.remove('lamp-fade', 'lamp-done');
+  openModal('#lampModal');
+}
+function lampPreview(){
+  const t = lampState.sel && $(`#lampGrid .lamp-tile[data-s="${lampState.sel}"]`);
+  $('#lampConfirm').disabled = !t;
+  $('#lampPreview').innerHTML = t
+    ? `${skillImg(lampState.sel, 'sk-xs')}<b>${SKILL_LABEL(lampState.sel)}</b><span class="xp-amt">+${(+t.dataset.g).toLocaleString()} XP</span>`
+      + (t.dataset.l1 !== t.dataset.l0 ? `<span class="xp-lv"><span class="from">${t.dataset.l0}</span>${ARROW}<span class="to">${t.dataset.l1}</span></span>` : `<span class="xp-lv"><span class="same">level ${t.dataset.l0}</span></span>`)
+    : '<span class="lamp-hint">Choose the skill you wish to advance</span>';
+}
+function bindLamp(){
+  $('#lampGrid').addEventListener('click', e => {
+    const t = e.target.closest('.lamp-tile'); if(!t || t.disabled || lampState.busy) return;
+    lampState.sel = t.dataset.s;
+    $$('#lampGrid .lamp-tile').forEach(x => x.classList.toggle('sel', x === t));
+    lampPreview();
+  });
+  $('#lampConfirm').addEventListener('click', () => {
+    if(!lampState || !lampState.sel || lampState.busy) return;
+    lampState.busy = true;
+    const {i, sel} = lampState;
+    const e = sim.rows[i].p.entry;
+    pushUndo();
+    tasks[i] = Object.assign({}, tasks[i], {raw:lampRaw(e, sel),
+      why:(tasks[i].why ? tasks[i].why.split(' | ')[0] : 'Quest') + ` | Lamps on ${SKILL_LABEL(sel)} ${LAMP_PICK}`});
+    const m = $('#lampModal');
+    m.classList.add('lamp-done');
+    renderAll();
+    /* the fade starts right away; the green Confirm glow shows while it fades */
+    void m.offsetWidth;   /* commit the current opacity so the fade transitions from it */
+    m.classList.add('lamp-fade');
+    setTimeout(() => { closeModal('#lampModal'); m.classList.remove('lamp-fade', 'lamp-done'); lampState = null; }, 1300);
+  });
+  $('#lampModal').addEventListener('click', e => { if(e.target.id === 'lampModal' && lampState && !lampState.busy) closeModal('#lampModal'); });
+}
+
+/* Skills a task involves, for the plan search ("crafting" finds every Crafting task): what it trains
+   or gives XP in (lamps and background runs included), what it requires, and the skill used to gather
+   an ACQUIRE item (molten glass, gold rings, logs...) */
+function taskSkills(p){
+  const out = new Set();
+  if(p.skill) out.add(p.skill);
+  if(p.lampSkill) out.add(p.lampSkill);
+  const e = p.entry;
+  if(e) [e.xp, e.req, e.ireq, e.rec, e.irec].forEach(o => Object.keys(o || {}).forEach(k => { if(SKILLS.includes(k)) out.add(k); }));
+  if(p.kind === 'STARTER') Object.keys(STARTER.levels).forEach(s => out.add(s));
+  if(p.key && BG_RATES[p.key]) out.add(BG_RATES[p.key].skill);
+  if(p.key === 'ACQUIRE') p.raw.slice(8).split('&').forEach(part => {
+    const n = part.replace(/,.*$/, '').trim().toLowerCase();
+    for(const [k, v] of Object.entries(ACQUIRE_ITEMS)) if(acquireName(k).toLowerCase() === n) Object.keys(v.req).forEach(s => { if(SKILLS.includes(s)) out.add(s); });
+    const g = Object.keys(GATHER_XP).find(k => acquireName(k).toLowerCase() === n);
+    if(g) out.add(GATHER_XP[g][0]);
+  });
+  return [...out].map(s => SKILL_LABEL(s)).join(' ');
+}
+
+/* ---------------- Lamp priority window ----------------
+   The order lamps are redeemed in: a numbered list (drag rows or use the arrows), each skill with an
+   optional "until" level, a grid to add skills, and the two fixed rules. Saving re-checks every lamp the
+   planner chose in the list (lamps picked by hand stay). */
+let lpDraft = null, lpDrag = -1, lpDragList = '', lpBusy = false;
+const LP_COMBAT = ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC', 'HITPOINTS', 'PRAYER'];
+const LP_LISTS = [
+  {key:'order', list:'#lpList', add:'#lpAdd', pool:() => LAMP_GRID.filter(sk => !LAMP_COMBAT_ONLY.includes(sk)), empty:'No skills: ironman lamps and 30+ lamps stay unassigned for you to pick by hand'},
+  {key:'combat', list:'#lpCombat', add:'#lpAddCombat', pool:() => LAMP_GRID.filter(sk => LP_COMBAT.includes(sk)), empty:'No skills: combat lamps stay unassigned for you to pick by hand'}];
+function openLampPrio(){
+  lpDraft = JSON.parse(JSON.stringify(lampCfg({lampCfg:settings.lampCfg})));
+  lpDraft.quests = lpDraft.quests || {};
+  lpDraft.combat = lpDraft.combat || DEFAULT_LAMP_CFG.combat.map(x => Object.assign({}, x));
+  lpBusy = false;
+  const m = $('#lampPrioModal');
+  m.classList.remove('lamp-fade', 'lamp-done');
+  renderLampPrio();
+  openModal('#lampPrioModal');
+}
+function renderLampPrio(){
+  const d = lpDraft;
+  /* the two priority cards: Lamp XP (ironman and 30+ lamps) and Combat (lamps limited to combat skills) */
+  for(const L of LP_LISTS){
+    const arr = d[L.key];
+    $(L.list).innerHTML = arr.length ? arr.map((x, i) => `
+    <div class="lp-row" draggable="true" data-i="${i}" data-l="${L.key}">
+      <span class="lp-rank">${i + 1}</span>
+      <span class="lp-ic">${skillImg(x.s, 'lamp-ic')}</span>
+      <span class="lp-name">${SKILL_LABEL(x.s)}</span>
+      <label class="lp-until" title="Stop putting lamps here once the skill reaches this level (empty: never stop)">until
+        <input type="number" min="2" max="99" placeholder="99" value="${x.until || ''}" data-i="${i}" data-l="${L.key}"></label>
+      <span class="lp-btns">
+        <button class="lp-mv" data-mv="-1" data-i="${i}" data-l="${L.key}" title="Move up"${i ? '' : ' disabled'}><svg viewBox="0 0 12 12"><path d="M2 8l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="lp-mv" data-mv="1" data-i="${i}" data-l="${L.key}" title="Move down"${i < arr.length - 1 ? '' : ' disabled'}><svg viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="lp-rm" data-i="${i}" data-l="${L.key}" title="Remove"><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      </span>
+    </div>`).join('') : `<div class="lp-empty">${L.empty}</div>`;
+    const used = new Set(arr.map(x => x.s));
+    const left = L.pool().filter(sk => !used.has(sk));
+    $(L.add).innerHTML = left.length ? left.map(sk =>
+      `<button class="lp-add" data-s="${sk}" data-l="${L.key}" title="Add ${SKILL_LABEL(sk)}">${skillImg(sk, 'lamp-ic')}</button>`).join('')
+      : '<div class="lp-allin">Every skill is in the list</div>';
+  }
+  /* Quest lamps: every quest and diary that gives lamps. Lamps limited to a few skills get a button per
+     skill; any-skill lamps get a dropdown. "Priority" follows the order above. */
+  const q = ($('#lpQuestFilter').value || '').trim().toLowerCase();
+  const lampEntries = Object.values(DB).filter(e => (e.type === 'QUEST' || e.type === 'DIARY') && (e.lamps || []).length)
+    .map(e => ({e, skills:e.lamps[0].skills, min:Math.max(...e.lamps.map(l => l.min))}))
+    .sort((a, b) => (!!b.skills - !!a.skills) || (!!d.quests[b.e.id] - !!d.quests[a.e.id]) || a.e.name.localeCompare(b.e.name))
+    .filter(x => !q || x.e.name.toLowerCase().includes(q) || (d.quests[x.e.id] || '').toLowerCase().includes(q));
+  const xpText = e => e.lamps.map(l => `${l.n > 1 ? l.n + ' x ' : ''}${l.xp.toLocaleString()} XP`).join(' + ');
+  $('#lpQuests').innerHTML = lampEntries.map(({e, skills, min}) => {
+    const cur = d.quests[e.id] || '';
+    const pick = skills
+      ? `<button class="lpq-chip${cur ? '' : ' on'}" data-q="${e.id}" data-s="">Priority</button>` + skills.map(s =>
+          `<button class="lpq-sk${cur === s ? ' on' : ''}" data-q="${e.id}" data-s="${s}" title="${SKILL_LABEL(s)}">${skillImg(s, 'lamp-ic')}</button>`).join('')
+      : `<select class="lpq-sel${cur ? ' on' : ''}" data-q="${e.id}"><option value="">Priority</option>${LAMP_GRID.map(s => `<option value="${s}"${cur === s ? ' selected' : ''}>${SKILL_LABEL(s)}</option>`).join('')}</select>`
+        + (cur ? `<span class="lpq-cur">${skillImg(cur, 'lamp-ic')}</span>` : '');
+    return `<div class="lpq-row${cur ? ' set' : ''}"><div class="lpq-name"><b>${esc(e.name)}</b><span>${xpText(e)}${min > 1 ? `, skill ${min}+` : ''}${skills ? '' : ', any skill'}</span></div><div class="lpq-pick">${pick}</div></div>`;
+  }).join('') || '<div class="lp-empty">No quest matches</div>';
+  const nSet = Object.keys(d.quests).length;
+  $('#lpQuestCount').textContent = nSet ? `${nSet} set` : 'all follow the priority';
+  const words = arr => arr.map(x => SKILL_LABEL(x.s) + (x.until ? ` (until ${x.until})` : '')).join(', then ');
+  $('#lpSummary').textContent = (d.order.length ? `Lamps: ${words(d.order)}. ` : '') + (d.combat.length ? `Combat lamps: ${words(d.combat)}.` : '');
+}
+function bindLampPrio(){
+  for(const L of LP_LISTS){
+    const list = $(L.list);
+    list.addEventListener('click', e => {
+      const mv = e.target.closest('.lp-mv'), rm = e.target.closest('.lp-rm');
+      if(mv && !mv.disabled){ const i = +mv.dataset.i, j = i + +mv.dataset.mv; const o = lpDraft[L.key]; [o[i], o[j]] = [o[j], o[i]]; renderLampPrio(); }
+      if(rm){ lpDraft[L.key].splice(+rm.dataset.i, 1); renderLampPrio(); }
+    });
+    list.addEventListener('change', e => {
+      const inp = e.target.closest('.lp-until input'); if(!inp) return;
+      const v = parseInt(inp.value, 10), x = lpDraft[L.key][+inp.dataset.i];
+      if(v >= 2 && v <= 99) x.until = v; else delete x.until;
+      renderLampPrio();
+    });
+    list.addEventListener('dragstart', e => { const r = e.target.closest('.lp-row'); if(!r) return; lpDrag = +r.dataset.i; lpDragList = L.key; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    list.addEventListener('dragend', () => { lpDrag = -1; $$('.lp-row').forEach(r => r.classList.remove('dragging', 'over')); });
+    list.addEventListener('dragover', e => { const r = e.target.closest('.lp-row'); if(!r || lpDrag < 0 || lpDragList !== L.key) return; e.preventDefault(); $$(L.list + ' .lp-row').forEach(x => x.classList.toggle('over', x === r)); });
+    list.addEventListener('drop', e => {
+      const r = e.target.closest('.lp-row'); if(!r || lpDrag < 0 || lpDragList !== L.key) return; e.preventDefault();
+      const to = +r.dataset.i, o = lpDraft[L.key]; const [it] = o.splice(lpDrag, 1); o.splice(to, 0, it); lpDrag = -1; renderLampPrio();
+    });
+    $(L.add).addEventListener('click', e => { const b = e.target.closest('.lp-add'); if(!b) return; lpDraft[L.key].push({s:b.dataset.s}); renderLampPrio(); });
+  }
+  const setQuest = (id, s) => { if(s) lpDraft.quests[id] = s; else delete lpDraft.quests[id]; renderLampPrio(); };
+  $('#lpQuests').addEventListener('click', e => { const b = e.target.closest('.lpq-chip, .lpq-sk'); if(b) setQuest(b.dataset.q, b.dataset.s); });
+  $('#lpQuests').addEventListener('change', e => { const sel = e.target.closest('.lpq-sel'); if(sel) setQuest(sel.dataset.q, sel.value); });
+  $('#lpQuestFilter').addEventListener('input', renderLampPrio);
+  $('#lpReset').addEventListener('click', () => { lpDraft = JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)); renderLampPrio(); });
+  $('#lpSave').addEventListener('click', () => {
+    if(lpBusy) return;
+    lpBusy = true;
+    settings.lampCfg = JSON.parse(JSON.stringify(lpDraft));
+    save();
+    /* re-check every lamp the planner chose in the list (picked ones stay) */
+    const before = tasks.map(t => t.raw);
+    if(tasks.length){ pushUndo(); tasks = assignOpenLamps(tasks, startState(), opts()); }
+    const changed = tasks.filter((t, i) => t.raw !== before[i]).length;
+    renderAll();
+    const m = $('#lampPrioModal');
+    m.classList.add('lamp-done');
+    void m.offsetWidth;
+    m.classList.add('lamp-fade');
+    setTimeout(() => { closeModal('#lampPrioModal'); m.classList.remove('lamp-fade', 'lamp-done'); lpBusy = false; }, 1300);
+    toast(changed ? `Lamp priority saved: ${changed} lamp${changed === 1 ? '' : 's'} in your list moved. Undo is available.` : 'Lamp priority saved');
+  });
+  $('#lampPrioModal').addEventListener('click', e => { if(e.target.id === 'lampPrioModal' && !lpBusy) closeModal('#lampPrioModal'); });
+  $('#lampPrioBtn').addEventListener('click', openLampPrio);
+}
+
+/* XP a task gives, per skill: sprite, amount and the level it takes the account from and to */
+const ARROW = '<svg class="xp-arrow" viewBox="0 0 18 10" aria-hidden="true"><path d="M1 5h13M10.5 1.5 14.5 5l-4 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function xpLine(p, before, after){
+  const gains = SKILLS.map(s => ({s, x:after.xp[s] - before.xp[s]})).filter(g => g.x >= 1).sort((a, b) => b.x - a.x);
+  if(!gains.length) return '';
+  const lampFor = p.lampSkill && p.entry ? lampGain(p.entry, p.lampSkill, before) : 0;
+  return `<div class="xp-line">${gains.map(({s, x}) => {
+    const l0 = lvl(before, s), l1 = lvl(after, s), up = l1 > l0;
+    const lamp = s === p.lampSkill && lampFor > 0;
+    const tip = `${SKILL_LABEL(s)}: +${Math.round(x).toLocaleString()} XP${lamp ? ` (${Math.round(lampFor).toLocaleString()} from lamps)` : ''}, level ${l0}${up ? ` to ${l1}` : ''}`;
+    return `<span class="xp-pill${up ? ' up' : ''}" title="${esc(tip)}"><span class="xp-ic">${skillImg(s, 'sk-xs')}</span>`
+      + `<span class="xp-amt">+${fmtXp(x)}</span>${lamp ? '<span class="xp-tag">lamp</span>' : ''}`
+      + `<span class="xp-lv">${up ? `<span class="from">${l0}</span>${ARROW}<span class="to">${l1}</span>` : `<span class="same">${l0}</span>`}</span></span>`;
+  }).join('')}</div>`;
+}
+function fmtXp(x){ x = Math.round(x); return x >= 100000 ? Math.round(x / 1000) + 'k' : x.toLocaleString(); }
 function isVisible(el, cont){ const r = el.getBoundingClientRect(), c = cont.getBoundingClientRect(); return r.top >= c.top && r.bottom <= c.bottom; }
 
 function renderStats(){
@@ -488,11 +714,7 @@ function spread(list, start, recent){
       list = head.concat(spreadTraining(list.slice(h + 1), mid, opts(), []));
     } else list = spreadTraining(list, start, opts(), recent);
   }
-  if(!settings.acquire) return list;
-  list = addAcquires(list, start, opts());
-  /* gathering XP (chopping for Firemaking, mining for bars) can cover later training: drop it */
-  const s2 = simulate(list, start, opts());
-  return list.filter((t, i) => !(s2.rows[i].p.kind === 'SKILL' && s2.rows[i].redundant && t.why));
+  return finishPlan(list, start, opts(), settings.acquire);
 }
 /* Add or remove the ironman ACQUIRE tasks on the current list */
 function refreshAcquires(on){
@@ -518,15 +740,16 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   } else {
     const useStarter = starter && atEnd && !tasks.length && settings.mode === 'iron' && settings.startMode === 'fresh' && settings.autoStarter;
     const useOpener = atEnd && !tasks.length && isHardcore();
-    const build = rng => {
+    const build = rng => withCombatRoute(route => {
       const P = createPlanner(start, opts({rng}));
       if(useOpener) emitOpener(P);
       if(useStarter) P.emit('IRON_STARTER_PART1', 'Ironman starter route: early quests, Wintertodt and blackjacking requirements');
+      if(route) P.combatRoute();
       if(targets.length) P.achieve(targets);
       skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
       acts.forEach(a => { P.S.done.delete(a.key); P.addActivity(a.key, a.raw, a.why); });
       return P;
-    };
+    }, opts());
     const P = bestPlan(build, settings.variety, history());
     newTasks = spread(P.out, start, recentSkills(pos));
     if(P.skipped && P.skipped.size){ const names = [...P.skipped.keys()].map(k => DB[k].name); setTimeout(() => toast(`Pure: skipped ${names.length} quest${names.length === 1 ? '' : 's'} that give or need Defence XP: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' and more' : ''}`, 'warn'), 50); }
@@ -711,21 +934,22 @@ function generateFromGoals(){
   const lockDef = settings.goals.DEFENCE === 1;
   const capState = newState(cap);
   const useStarter = replace && settings.mode === 'iron' && settings.startMode === 'fresh' && settings.autoStarter && settings.includeQuests;
-  const build = rng => {
+  const build = rng => withCombatRoute(route => {
     const o = opts({rng, variety, capLevels:cap, capCombat:combatLevel(capState), defPure:settings.defPure || lockDef,
       questXp:settings.includeQuests, questUnlock:settings.includeQuests});
     const P = createPlanner(start, o);
     if(replace && isHardcore()) emitOpener(P);
     if(useStarter) P.emit('IRON_STARTER_PART1', 'Ironman starter route');
+    if(route && settings.includeQuests) P.combatRoute();
     if(settings.includeQuests){
       const picks = pickXpQuests(P, Object.fromEntries(goals), o);
       if(picks.length) P.achieve(picks);
     }
     const jobs = goals.filter(([s, v]) => v > lvl(P.S, s) && !(s === 'DEFENCE' && (lockDef || settings.defPure)))
-      .map(([s, v]) => s === 'HITPOINTS' ? {special:'hp', target:v, why:`Goal: ${v} Hitpoints`} : {skill:s, target:v, why:`Goal: ${v} ${SKILL_LABEL(s)}`});
+      .map(([s, v]) => s === 'HITPOINTS' ? {special:'hp', target:v, why:`Goal: ${v} Hitpoints`} : {skill:s, target:v, why:`Goal: ${v} ${SKILL_LABEL(s)}`, bgOk:true});
     P.trainMany(jobs);
     return P;
-  };
+  }, opts({combatRoute:settings.combatRoute && settings.includeQuests}));
   const P = bestPlan(build, variety, history());
   if(!P.out.length){ toast('Those goals are already met'); return; }
   const gen = spread(P.out, start, replace ? [] : recentSkills(tasks.length));
@@ -738,6 +962,11 @@ function generateFromGoals(){
 }
 
 /* ---------------- Optimize ---------------- */
+/* Optimize rebuilds the list from what you added; everything the planner added (prerequisites, quest XP,
+   routes, coin quests, farm runs, gathers, training for requirements) is planned again with the current
+   settings, so switching a setting on or off and pressing Optimize applies it. Your tasks: no reason
+   (imported or typed) or a goal reason ("Goal: ...", "Your goal: ..."). */
+const userTask = t => { const w = (t.why || '').trim(); return !w || w.startsWith('Goal') || w.startsWith('Your goal') || w === 'From your list'; };
 function buildOptimized(){
   const start = startState();
   const items = tasks.map(t => ({t, p:parseRaw(t.raw)}));
@@ -746,16 +975,20 @@ function buildOptimized(){
   const seen = new Set();
   let last = null;
   items.forEach(({t, p}, i) => {
-    if(p.kind === 'STARTER' || t.hc) return;
+    /* a lamp picked with the lamp button stays: its quest is kept as your task, with its skill */
+    const picked = (t.why || '').includes(LAMP_PICK);
+    if(p.kind === 'STARTER' || t.hc || (!userTask(t) && !picked)) return;
+    /* with Acquire on, ironman gathers are rebuilt from the list: imported ones (no reason) go too */
+    if(p.key === 'ACQUIRE' && settings.acquire && settings.mode === 'iron' && !(t.why || '').startsWith('Goal')) return;
     if(p.entry && (p.kind === 'QUEST' || p.kind === 'DIARY' || p.kind === 'MILESTONE')){
-      if(!seen.has(p.key)){ seen.add(p.key); goals.push({key:p.key, raw:t.raw, why:t.why && !t.why.startsWith('Required') && !t.why.startsWith('Quest') ? t.why : 'From your list'}); }
+      /* lamp skills follow the lamp rules again, except one picked with the lamp button */
+      const raw = p.lampSkill && !(t.why || '').includes(LAMP_PICK) ? p.entry.raw : t.raw;
+      if(!seen.has(p.key)){ seen.add(p.key); goals.push({key:p.key, raw, why: picked ? t.why : (t.why || 'From your list').split(' | ')[0]}); }
       last = p.key; return;
     }
     if((p.kind === 'SKILL' || p.kind === 'ACTIVITY') && p.skill && p.level){ skillGoals.push({skill:p.skill, level:p.level, methodId:p.methodId, i}); return; }
     anchors.push({raw:t.raw, why:t.why || '', after:last});
   });
-  const flushed = new Set();
-  const flush = (P, key) => anchors.forEach((a, ai) => { if(!flushed.has(ai) && a.after === key){ flushed.add(ai); P.out.push({raw:a.raw, why:a.why}); applyTask(P.S, parseRaw(a.raw)); } });
   const maxPer = {}, goalMap = {};
   skillGoals.forEach(g => {
     const k = g.skill + '|' + (g.methodId || '');
@@ -765,19 +998,27 @@ function buildOptimized(){
   /* Quests may only need levels the current list reaches anyway */
   const cap = {};
   SKILLS.forEach(sk => cap[sk] = Math.max(goalMap[sk] || 0, lvl(sim.end, sk), lvl(start, sk)));
-  const o = opts({variety:0, capLevels:cap, capCombat:combatLevel(newState(cap)), onEmit:(p, P) => { if(p.key) flush(P, p.key); }});
-  const P = createPlanner(start, o);
-  if(isHardcore()) emitOpener(P);
-  if(hasStarter) P.emit('IRON_STARTER_PART1', tasks.find(t => parseRaw(t.raw).kind === 'STARTER').why || 'Ironman starter route');
-  flush(P, null);
-  const xpQuests = settings.includeQuests && Object.keys(goalMap).length
-    ? pickXpQuests(P, goalMap, o).filter(x => !goals.some(g => g.key === x.key)) : [];
-  P.achieve(goals.concat(xpQuests));
-  const jobs = Object.values(maxPer).sort((a, b) => a.i - b.i).filter(g => lvl(P.S, g.skill) < g.level)
-    .map(g => g.skill === 'HITPOINTS' ? {special:'hp', target:g.level, why:`Your goal: ${g.level} Hitpoints`}
-      : {skill:g.skill, target:g.level, why:`Your goal: ${g.level} ${SKILL_LABEL(g.skill)}`, forced:g.methodId || undefined});
-  P.trainMany(jobs);
-  anchors.forEach((a, ai) => { if(!flushed.has(ai)) P.out.push({raw:a.raw, why:a.why}); });
+  const o = opts({variety:0, capLevels:cap, capCombat:combatLevel(newState(cap))});
+  const make = route => {
+    const flushed = new Set();
+    const flush = (P, key) => anchors.forEach((a, ai) => { if(!flushed.has(ai) && a.after === key){ flushed.add(ai); P.out.push({raw:a.raw, why:a.why}); applyTask(P.S, parseRaw(a.raw)); } });
+    const P = createPlanner(start, Object.assign({}, o, {onEmit:(p, P2) => { if(p.key) flush(P2, p.key); }}));
+    if(isHardcore()) emitOpener(P);
+    if(hasStarter) P.emit('IRON_STARTER_PART1', tasks.find(t => parseRaw(t.raw).kind === 'STARTER').why || 'Ironman starter route');
+    if(route) P.combatRoute();
+    flush(P, null);
+    const xpQuests = settings.includeQuests && Object.keys(goalMap).length
+      ? pickXpQuests(P, goalMap, o).filter(x => !goals.some(g => g.key === x.key)) : [];
+    P.achieve(goals.concat(xpQuests));
+    const jobs = Object.values(maxPer).sort((a, b) => a.i - b.i).filter(g => lvl(P.S, g.skill) < g.level)
+      .map(g => g.skill === 'HITPOINTS' ? {special:'hp', target:g.level, why:`Your goal: ${g.level} Hitpoints`}
+        : {skill:g.skill, target:g.level, why:`Your goal: ${g.level} ${SKILL_LABEL(g.skill)}`, forced:g.methodId || undefined, bgOk:true});
+    P.trainMany(jobs);
+    anchors.forEach((a, ai) => { if(!flushed.has(ai)) P.out.push({raw:a.raw, why:a.why}); });
+    return P;
+  };
+  /* the combat route follows its setting (and is only kept when the plan needs combat or it is no slower) */
+  const P = withCombatRoute(make, o);
   return spread(P.out, start, []);
 }
 function lisIndices(seq){
@@ -957,7 +1198,7 @@ function parseLines(text){
   return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'))
     .map(l => l.replace(/^[-*]\s+/, '').replace(/^:\w+:\s*/, '').replace(/\s+-\s+(QUEST|DIARY|SKILL)/, ' $1').trim())
     .map(l => { const a = l.match(/(ACQUIRE:.+)$/i); if(a) return fixAcquireRaw(a[1].trim());   /* item names have spaces */
-      const m = l.match(/((?:QUEST|DIARY|SKILL|MINIGAME|REPEATING|MILESTONE|HUNTER_FARM):[^\s]+)/i); return m ? m[1] : l; });
+      const m = l.match(/((?:QUEST|DIARY|SKILL|MINIGAME|REPEATING|MILESTONE|HUNTER_FARM|SLAYER_FARM):[^\s]+)/i); return m ? m[1] : l; });
 }
 function doImport(mode){
   const lines = parseLines($('#importText').value);
@@ -1016,6 +1257,7 @@ function bind(){
     const i = +card.dataset.i;
     if(e.target.closest('.delete-btn')){ pushUndo(); tasks.splice(i, 1); renderAll(); return; }
     if(e.target.closest('.fix-btn')){ fixRow(i); return; }
+    if(e.target.closest('.lamp-btn')){ openLamp(i); return; }
     if(e.target.closest('.order-box, .drag-handle')) return;
     openEdit(i);
   });
@@ -1113,16 +1355,23 @@ function bind(){
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
-    ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
     $('#set_questPref').value = settings.questPref;
     openModal('#settingsModal');
   });
-  ['questXp','enforceRec','partner','wintertodt','autoStarter','spread'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
+  $('#set_gatherFirst').addEventListener('change', e => {
+    settings.gatherFirst = e.target.checked; save();
+    if(!(settings.acquire && settings.mode === 'iron')){ toast(settings.gatherFirst ? 'Gather all items first on (applies to ironman lists with Gather quest items on)' : 'Gather all items first off'); return; }
+    pushUndo();
+    tasks = addAcquires(tasks, startState(), opts());
+    renderAll();
+    toast(settings.gatherFirst ? 'Quest items now gathered up front. Undo is available.' : 'Quest items now gathered right before each quest. Undo is available.'); });
   $('#pureToggle').addEventListener('change', e => { settings.defPure = e.target.checked; renderAll();
     toast(settings.defPure ? 'Pure on: no Defence training, no Defence XP from quests or lamps' : 'Pure off'); });
   $('#set_questPref').addEventListener('change', e => { settings.questPref = e.target.value; save(); });
@@ -1183,6 +1432,8 @@ function bind(){
 
   /* Modals */
   $$('[data-close]').forEach(b => b.addEventListener('click', () => closeModal('#' + b.dataset.close)));
+  bindLamp();
+  bindLampPrio();
   $$('.modal-backdrop').forEach(m => m.addEventListener('mousedown', e => { if(e.target === m) m.classList.add('modal-hidden'); }));
   $('#paramOk').addEventListener('click', () => paramCb && paramCb());
   $('#paramModal').addEventListener('keydown', e => { if(e.key === 'Enter') paramCb && paramCb(); });
@@ -1227,6 +1478,18 @@ function bind(){
   $('#taskList').innerHTML = opts2;
 }
 
+/* Any error while planning shows as a message instead of the click silently doing nothing */
+window.addEventListener('error', e => {
+  try {
+    /* the functions it happened in (Firefox: name@file, Chrome: at name (file)), repeats folded, so a
+       screenshot shows where to look */
+    const names = ((e.error && e.error.stack) || '').split(/\r?\n/).filter(l => l.trim().startsWith('at ') || l.includes('@')).map(l => { const f = l.trim(); return f.startsWith('at ') ? f.slice(3).split(' ')[0] : f.split('@')[0]; }).filter(Boolean);
+    const chain = [];
+    names.forEach(n => { if(chain[chain.length - 1] !== n && !chain.includes(n)) chain.push(n); });
+    toast(`Something went wrong: ${e.message}${chain.length ? ` (in ${chain.slice(0, 8).join(' < ')})` : ''}. Reload the page; if it keeps happening, share this message.`, 'warn', 20000);
+    console.error(e.error || e.message);
+  } catch(x){}
+});
 load();
 bind();
 renderAll();
@@ -1360,7 +1623,7 @@ $('#shopCopy').addEventListener('click', () => {
 function shuffleList(){
   if(tasks.length < 3){ toast('Add some tasks first'); return; }
   const start = startState(), o = opts();
-  const isGather = t => { const w = t.why || ''; return w.startsWith(ACQUIRE_WHY) || w.startsWith(COIN_WHY); };
+  const isGather = t => { const w = t.why || ''; return w.startsWith(ACQUIRE_WHY) || isCoinWhy(w) || w.startsWith(GP_WHY); };
   const b2b = s => s.rows.filter((r, i) => i && r.p.skill && r.p.level && s.rows[i - 1].p.skill === r.p.skill && s.rows[i - 1].p.level).length;
   const measure = list => { const s = simulate(list, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
   const m0 = measure(tasks);

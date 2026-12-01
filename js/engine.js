@@ -37,12 +37,83 @@ function pureBlocked(k, S, seen){
   for(const p of e.pre){ const b = pureBlocked(p, S, seen); if(b) return b; }
   return null;
 }
-/* Ironman defaults: Client of Kourend's two lamps (1,000 XP) take Magic from 1 to 9 on their own,
-   so X Marks the Spot's lamp goes on Slayer. A lamp suffix typed by hand is kept. */
-const IRON_LAMP_SKILL = {X_MARKS_THE_SPOT:'SLAYER', CLIENT_OF_KOUREND:'MAGIC'};
-function fixedLampSkill(e, o){ return (o && o.mode === 'iron' && e && IRON_LAMP_SKILL[e.id]) || null; }
-/* lampGain, respecting the fixed ironman choices */
-function lampGainFor(e, s, S, o){ const f = fixedLampSkill(e, o); return f && f !== s ? 0 : lampGain(e, s, S); }
+/* ---------------- Lamp rules ----------------
+   The user sets these in the Lamp priority window (settings.lampCfg, passed as o.lampCfg):
+   - order: skills in priority order, each with an optional "until" level (Prayer until 43 by default).
+     Ironmen's lamps, and any-skill lamps that need the skill at 30+ on every account, go on the first
+     skill in the order the lamp allows at the account's level and that is still under its "until".
+   - combat: the order for lamps limited to some skills (combat lamps: Demon Slayer, Black Knights' Fortress,
+     Mudfoot's Big Adventure, The Ides of Milk, Shadow of the Storm, Monkey Madness II, The Fremennik Isles),
+     on every account; pures never put lamps on Defence.
+   - quests: a skill per quest or diary that overrides the order for its lamps (default: The Tourist
+     Trap on Agility, Client of Kourend on Magic for 1 to 9 Magic and Witch's House, Shadow of the Storm
+     on Ranged).
+   Slayer is skipped while its XP quests are still to do. A lamp with no skill it can go on yet stays
+   unassigned (no suffix, nothing counted), so it can be picked by hand with the lamp button. A suffix
+   typed or picked by hand is always kept. Regular accounts' other lamps go where they save the most
+   training (never Slayer). */
+/* combat skills belong to the combat list only; Prayer can be in both */
+const LAMP_COMBAT_ONLY = ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC', 'HITPOINTS'];
+const DEFAULT_LAMP_CFG = {order:[{s:'PRAYER', until:43}, {s:'HERBLORE'}, {s:'SAILING'}],
+  combat:[{s:'PRAYER', until:43}, {s:'RANGED'}, {s:'MAGIC'}, {s:'STRENGTH'}, {s:'ATTACK'}, {s:'DEFENCE'}, {s:'HITPOINTS'}],
+  quests:{THE_TOURIST_TRAP:'AGILITY', CLIENT_OF_KOUREND:'MAGIC', SHADOW_OF_THE_STORM:'RANGED'}};
+const PRAYER_VALUE = 3;
+const LAMP_NEED = 'lamps needed here';   /* reason text of lamps the account can't do without (kept by every lamp pass) */      /* ironmen: weight of Prayer XP from quests and lamps against training it */
+const SLAYER_QUESTS = ['NATURAL_HISTORY_QUIZ', 'A_PORCINE_OF_INTEREST', 'RFD_DWARF'];
+function lampCfg(o){
+  const c = o && o.lampCfg;
+  if(!c || !Array.isArray(c.order)) return DEFAULT_LAMP_CFG;
+  if(!c.quests){
+    /* settings saved before per-quest choices: the two switches become quest choices */
+    c.quests = {};
+    if(c.tourist !== false) c.quests.THE_TOURIST_TRAP = 'AGILITY';
+    if(c.client !== false) c.quests.CLIENT_OF_KOUREND = 'MAGIC';
+    c.quests.SHADOW_OF_THE_STORM = 'RANGED';
+  }
+  if(!Array.isArray(c.combat)) c.combat = DEFAULT_LAMP_CFG.combat.map(x => Object.assign({}, x));
+  /* the lamp XP list never holds combat skills (kept apart for organisation) */
+  if(c.order.some(x => LAMP_COMBAT_ONLY.includes(x.s))) c.order = c.order.filter(x => !LAMP_COMBAT_ONLY.includes(x.s));
+  return c;
+}
+/* the "until" level of Prayer in the order (0 when Prayer isn't in it): Prayer quests are pulled forward,
+   and Prayer XP from quests counts extra, until it */
+function prayerTop(o){ const e = lampCfg(o).order.find(x => x.s === 'PRAYER'); return e ? (e.until || 99) : 0; }
+function lamp30(e){ const ls = e && e.lamps || []; return !!(ls.length && ls.every(l => !l.skills && l.min >= 30)); }
+/* the order a lamp follows ([{s, until}]), or null when it is free (regular accounts' low-level lamps) */
+function lampOrder(e, o){
+  if(!e || !(e.lamps || []).length) return null;
+  const c = lampCfg(o);
+  if(o && o.mode === 'iron' && e.id === 'CLIENT_OF_KOUREND' && !c.quests[e.id] && !((o && o.mode === 'iron') || lamp30(e))) return [{s:'MAGIC'}];
+  if(c.quests[e.id]) return [{s:c.quests[e.id]}];
+  if(e.lamps.some(l => l.skills)) return c.combat;   /* combat lamps, every account */
+  if((o && o.mode === 'iron') || lamp30(e)) return c.order;
+  return null;
+}
+function fixedLampSkill(e, o, S){
+  /* ironmen have no way to train Magic below 7 except quest XP: Client of Kourend's two lamps (1 to 9
+     Magic) always go on Magic while it is under 7, whatever the lamp settings say */
+  if(e && e.id === 'CLIENT_OF_KOUREND' && o && o.mode === 'iron' && (!S || lvl(S, 'MAGIC') < 7) && (!S || lampGain(e, 'MAGIC', S) > 0)) return 'MAGIC';
+  const order = lampOrder(e, o);
+  if(!order || !order.length) return null;
+  if(!S) return order[0].s;
+  const slayerQuests = lvl(S, 'SLAYER') < 20 && SLAYER_QUESTS.some(id => !S.done.has('QUEST:' + id));
+  const pick = order.find(x => !(order.length > 1 && ((x.s === 'SLAYER' && slayerQuests) || (x.until && lvl(S, x.s) >= x.until)))
+    && !(o && o.defPure && x.s === 'DEFENCE') && lampGain(e, x.s, S) > 0);
+  return pick ? pick.s : null;
+}
+/* the skill lamps that need 30+ would go on next (the first entry still under its "until"), for the
+   "bring it to 30 first" step */
+function lampNextSkill(o, S){
+  const x = lampCfg(o).order.find(x => !(x.until && lvl(S, x.s) >= x.until));
+  return x ? x.s : null;
+}
+function lampOrdered(e, o){ return !!lampOrder(e, o); }
+/* lampGain, respecting the fixed choices */
+function lampGainFor(e, s, S, o){
+  const f = fixedLampSkill(e, o, S);
+  if(!f && lampOrdered(e, o)) return 0;
+  return f && f !== s ? 0 : lampGain(e, s, S);
+}
 /* Task string that tells the backend which skill to use the lamps on */
 function lampRaw(e, s){ return `${e.raw}:${s === 'RUNECRAFT' ? 'RC' : s}`; }
 
@@ -57,10 +128,40 @@ function newState(levels){
   SKILLS.forEach(s => xp[s] = 0);
   xp.HITPOINTS = XP[10];
   if(levels) Object.entries(levels).forEach(([s, l]) => { if(s in xp && l) xp[s] = Math.max(xp[s], XP[Math.max(1, Math.min(99, l))]); });
-  return {xp, done:new Set(), qp:0, items:{}};
+  return {xp, done:new Set(), qp:0, items:{}, bg:{}};
 }
 /* items: bank stock of gathered items (lowercase backend name -> amount), for ACQUIRE min-max */
-function cloneState(S){ return {xp:{...S.xp}, done:new Set(S.done), qp:S.qp, items:{...(S.items || {})}}; }
+function cloneState(S){ return {xp:{...S.xp}, done:new Set(S.done), qp:S.qp, items:{...(S.items || {})},
+  bg:Object.fromEntries(Object.entries(S.bg || {}).map(([k, v]) => [k, {...v}]))}; }
+/* Background XP from repeating tasks over `minutes` of list time, up to each task's target level */
+function bgRate(S, skill){
+  let r = 0;
+  for(const [k, b] of Object.entries(S.bg || {})){
+    const d = BG_RATES[k];
+    if(!d || d.skill !== skill || lvl(S, skill) >= b.target) continue;
+    const band = d.rates.filter(([l]) => l <= lvl(S, skill)).pop();
+    if(band) r += band[1];
+  }
+  return r;
+}
+function tickBg(S, minutes){
+  if(!S.bg || !(minutes > 0)) return;
+  const skills = new Set(Object.keys(S.bg).map(k => BG_RATES[k] && BG_RATES[k].skill).filter(Boolean));
+  for(const s of skills){
+    const top = Math.max(...Object.entries(S.bg).filter(([k]) => BG_RATES[k] && BG_RATES[k].skill === s).map(([, b]) => xpFor(b.target)));
+    let left = minutes;
+    /* level by level, so a new tree or herb tier speeds things up */
+    for(let g = 0; g < 50 && left > 0 && S.xp[s] < top; g++){
+      const r = bgRate(S, s);
+      if(!r) break;
+      const nextXp = Math.min(top, XP[Math.min(99, lvl(S, s) + 1)] || top);
+      const need = nextXp - S.xp[s];
+      const t = need / r * 60;
+      if(t >= left){ S.xp[s] += r * left / 60; left = 0; }
+      else { S.xp[s] = nextXp; left -= t; }
+    }
+  }
+}
 function lvl(S, s){ return lvlOf(S.xp[s]); }
 function combatLevel(S){
   const L = s => lvl(S, s);
@@ -76,7 +177,10 @@ function raise(S, s, l){
 }
 function applyStarter(S){
   STARTER.quests.forEach(id => { const k = 'QUEST:' + id; if(!S.done.has(k)){ S.done.add(k); S.qp += (DB[k] ? DB[k].qp : 0); } });
-  Object.entries(STARTER.levels).forEach(([s, l]) => { if(S.xp[s] < XP[l]) S.xp[s] = XP[l]; });
+  /* levels are floors; the starter's quests may give more XP than the floor (RFD Goblins: 1,000 Farming) */
+  const qx = {};
+  STARTER.quests.forEach(id => { const e = DB['QUEST:' + id]; if(e) Object.entries(e.xp).forEach(([s, x]) => qx[s] = (qx[s] || 0) + x); });
+  Object.entries(STARTER.levels).forEach(([s, l]) => { S.xp[s] = Math.max(S.xp[s], XP[l], qx[s] || 0); });
   S.done.add('IRON_STARTER_PART1');
 }
 
@@ -86,6 +190,7 @@ function parseRaw(raw){
   const U = r.toUpperCase();
   const parts = U.split(':');
   if(U === 'IRON_STARTER_PART1') return {kind:'STARTER', key:'IRON_STARTER_PART1', entry:DB.IRON_STARTER_PART1, raw:r};
+  if(DB[U] && DB[U].type === 'ACTIVITY' && U.startsWith('SKILL:')) return {kind:'ACTIVITY', key:U, entry:DB[U], raw:r, group:DB[U].group};
   if(parts[0] === 'QUEST' || parts[0] === 'DIARY' || parts[0] === 'MILESTONE'){
     let id = parts[1] || '';
     if(QUEST_ALIAS[id]) id = QUEST_ALIAS[id];
@@ -124,6 +229,9 @@ function mergedReqs(e, o){
   });
   add(e.req, false);
   if(o.mode === 'iron') add(e.ireq, false);
+  /* a recommended Prayer level (43 for Protect from Melee) is always required: the quest waits for it */
+  const pr = Math.max((e.rec || {}).PRAYER || 0, o.mode === 'iron' ? (e.irec || {}).PRAYER || 0 : 0);
+  if(pr) add({PRAYER:pr}, false);
   if(o.enforceRec || o.showRec){ add(e.rec, true); if(o.mode === 'iron') add(e.irec, true); }
   return out;
 }
@@ -139,6 +247,7 @@ function missingReqs(e, S, o){
     else if(SKILLS.includes(k)){ const h = lvl(S, k); if(h < v) out.push({t:'skill', skill:k, need:v, have:h, rec}); }
   }
   for(const p of e.pre) if(!S.done.has(p)) out.push({t:'pre', key:p});
+  if(o.mode === 'iron') for(const p of (e.ipre || [])) if(!S.done.has(p)) out.push({t:'pre', key:p});
   if(e.any){ const [n, list] = e.any; const have = list.filter(k => S.done.has(k)).length; if(have < n) out.push({t:'any', n, have, list}); }
   return out;
 }
@@ -146,9 +255,20 @@ function missingReqs(e, S, o){
 /* ---------------- Methods and time ---------------- */
 function methRate(m, o){ return o.mode === 'iron' ? m.irate : m.rate; }
 function methLabel(m, o){ return (o.mode === 'iron' && m.ilabel) ? m.ilabel : m.label; }
+/* XP an ironman can get from banked items with a stock-limited method: gold bars at the Blast Furnace
+   give 22.5 XP each, 56.2 with goldsmith gauntlets (Family Crest); banked blessed bone shards 5 each */
+function stockXp(m, S){
+  if(!m.stock || !S.items) return 0;
+  const per = m.stockPer || (S.done.has('QUEST:FAMILY_CREST') ? 56.2 : 22.5);
+  return Math.floor(S.items[m.stock.toLowerCase()] || 0) * per;
+}
+/* Highest level the banked ore takes the skill to */
+function stockLevel(m, S){ return lvlOf(S.xp[m.skill] + stockXp(m, S)); }
 function methodUsable(m, l, S, o, ignoreQuests){
   if(!(m.from <= l && l < m.to)) return false;
   if(!methRate(m, o)) return false;
+  if(m.stock && o.mode === 'iron' && stockLevel(m, S) <= lvl(S, m.skill)) return false;
+  if(m.ifallback && o.mode === 'iron' && o.farmRoute !== false && o.farmRuns !== false) return false;
   if(m.toggle === 'wintertodt' && !o.wintertodt) return false;
   for(const [k, v] of Object.entries(m.req)) if(lvl(S, k) < v) return false;
   if(!ignoreQuests && m.pre.some(p => !S.done.has(p))) return false;
@@ -161,12 +281,14 @@ function isAlt(m, o){ return m.alt === true || (m.alt === 'main' && o.mode !== '
 function methodBetter(m, best, o){
   if(!best) return true;
   if(o.mode === 'iron' && m.gp !== best.gp) return !m.gp;
+  /* ironman-preferred methods (Motherlode Mine banks ores) win over faster ones that bank nothing */
+  if(o.mode === 'iron' && m.ipref !== best.ipref) return m.ipref;
   return methRate(m, o) > methRate(best, o);
 }
-function bestMethod(s, l, S, o, ignoreQuests, plainOnly){
+function bestMethod(s, l, S, o, ignoreQuests, plainOnly, noStock){
   let best = null;
   for(const m of (METHODS[s] || [])){
-    if(isAlt(m, o)) continue;
+    if(isAlt(m, o) || noStock && m.stock) continue;
     if(plainOnly && m.raw) continue;
     if(!methodUsable(m, l, S, o, ignoreQuests)) continue;
     if(methodBetter(m, best, o)) best = m;
@@ -180,7 +302,9 @@ function trainMinutes(S, s, target, o, methodId){
   for(let l = lvlOf(cur); l < target; l++){
     const lo = Math.max(cur, XP[l]), hi = XP[l + 1];
     if(hi <= lo) continue;
-    const m = methodId ? methodById(methodId, l) : bestMethod(s, l, S, o, false, true);
+    let m = methodId ? methodById(methodId, l) : bestMethod(s, l, S, o, false, true);
+    /* banked stock only covers the levels it reaches */
+    if(!methodId && m && m.stock && o.mode === 'iron' && l >= stockLevel(m, S)) m = bestMethod(s, l, S, o, false, true, true);
     const r = m ? methRate(m, o) : 0;
     if(!r) return Infinity;
     t += (hi - lo) / r * 60;
@@ -215,10 +339,13 @@ function applyTask(S, p){
       break;
     case 'ACTIVITY':
       S.done.add(p.key);
+      if(BG_RATES[p.key]){ if(!S.bg) S.bg = {}; S.bg[p.key] = {target:parseInt(p.raw.split(':')[2], 10) || 99}; }
+      if(p.skill && p.level && p.methodId === 'MLM' && typeof mlmOres === 'function') mlmOres(S, p.level);
       if(p.skill && p.level) raise(S, p.skill, p.level);
       if(p.key === 'ACQUIRE' && typeof acquireXp === 'function') acquireXp(S, p.raw);
       break;
     case 'SKILL':
+      if(p.skill === 'THIEVING' && p.level && typeof valuablesShards === 'function') valuablesShards(S, p.level);
       if(p.skill && p.level && lvl(S, p.skill) < p.level && typeof consumeTraining === 'function') consumeTraining(S, p.skill, xpFor(p.level) - S.xp[p.skill]);
       if(p.skill && p.level) raise(S, p.skill, p.level);
       break;
@@ -262,6 +389,9 @@ function simulate(tasks, start, o){
         row.warns = miss.filter(m => m.rec);
       }
     } else if(p.kind === 'STARTER' && S.done.has('IRON_STARTER_PART1')) row.redundant = 'Starter already applied';
+    /* a gather the account can't do yet at this point (oak logs below 15 Woodcutting) */
+    if(p.key === 'ACQUIRE' && typeof acquireBlocked === 'function')
+      for(const x of acquireBlocked(p.raw, S)) row.issues.push({t:'text', text:`Can't gather ${x.item} yet: needs ${x.needs}`});
     if(p.skill && p.level){
       const cur = lvl(S, p.skill);
       if(cur >= p.level){ if(p.kind === 'SKILL') row.redundant = `Already level ${cur}`; }
@@ -328,6 +458,7 @@ function simulate(tasks, start, o){
     if(row.issues.length) issues++;
     if(row.warns.length) warns++;
     applyTask(S, p);
+    tickBg(S, row.minutes);
     rows.push(row);
   });
   return {rows, states, end:S, total, training, issues, warns, untimed};
@@ -392,6 +523,7 @@ function createPlanner(start, o){
   const J = [0, 3, 7, 12][o.variety || 0];
   const jit = {};
   const unlockTried = new Set();
+  const unlockTries = new Map();
   const bonusKeys = new Set();   /* quests added for their XP: resolved before the quest that wanted it */
   const rawFor = {};             /* task string overrides, e.g. lamp skill suffix */
   const P = {S, out, minutes:0, notes:[], skipped:new Map()};
@@ -403,8 +535,64 @@ function createPlanner(start, o){
     const m = taskMinutes(S, p, o);
     P.minutes += isFinite(m) ? m : 0;
     applyTask(S, p);
+    tickBg(S, isFinite(m) ? m : 0);
     out.push({raw, why: why || ''});
     if(o.onEmit) o.onEmit(p, P);
+    if(o.mode === 'iron' && o.farmRuns && !settingUp && !runsOn() && lvl(S, 'FARMING') >= 22 && S.done.has('QUEST:BONE_VOYAGE'))
+      startRuns('Farm runs start as soon as the account can do them');
+  }
+  /* ---- Repeating farm runs ----
+     Ironmen need seeds (Wintertodt supply crates) and super compost (compost runs: Bone Voyage and
+     22 Farming) before herb and tree runs. */
+  let settingUp = false;
+  const runsOn = () => !!(S.bg && (S.bg['REPEATING:HERB_RUNS'] || S.bg['REPEATING:TREE_RUNS']));
+  const RUNS_WHY = 'Farm runs: ';
+  function startRuns(why){
+    if(settingUp || runsOn()) return false;
+    settingUp = true;
+    try {
+      if(o.mode === 'iron'){
+        if(lvl(S, 'FARMING') < 22) return false;
+        if(!S.done.has('QUEST:BONE_VOYAGE')){ if(excluded('QUEST:BONE_VOYAGE')) return false; achieve([{key:'QUEST:BONE_VOYAGE', why:RUNS_WHY + 'Bone Voyage for compost runs (super compost)'}]); }
+        if(!S.done.has('MINIGAME:WINTERTODT')){
+          const fm = lvl(S, 'FIREMAKING');
+          P.addActivity('MINIGAME:WINTERTODT', `MINIGAME:WINTERTODT:${Math.max(60, fm + 1)}`, RUNS_WHY + 'Wintertodt supply crates for herb and tree seeds');
+        }
+        if(!S.done.has('QUEST:BONE_VOYAGE') || !S.done.has('MINIGAME:WINTERTODT')) return false;
+        emit('REPEATING:COMPOST_RUNS', RUNS_WHY + 'super compost for herb and tree patches (' + why.toLowerCase() + ')');
+      }
+      const f = lvl(S, 'FARMING');
+      if(f >= 9) emit('REPEATING:HERB_RUNS:99', RUNS_WHY + 'herb runs between tasks (background Farming XP)');
+      if(f >= 15) emit('REPEATING:TREE_RUNS:99', RUNS_WHY + 'tree runs between tasks (background Farming XP)');
+      return runsOn();
+    } finally { settingUp = false; }
+  }
+  P.startRuns = startRuns;
+  /* Farming needed above what quests give: switch the runs on, then let them earn the XP. A goal level
+     (bgOk) is left to the runs; a quest that needs the level now gets Wintertodt while they catch up
+     (more seeds, Firemaking XP). */
+  function farmRunsStep(s, cur, T, bgOk){
+    if(s !== 'FARMING') return null;
+    if(cur < 36 && (o.mode !== 'iron' || !o.farmRoute || !o.farmRuns)) return null;   /* bagged plants */
+    if(!runsOn()){
+      if(o.mode === 'iron' && !o.farmRuns) return {stall:true};
+      startRuns('Farming needed');
+      if(!runsOn()) return {stall:true};
+      if(lvl(S, s) >= T) return {skip:true};
+    }
+    if(bgOk) return {stall:true};
+    const r = bgRate(S, 'FARMING');
+    const fm = lvl(S, 'FIREMAKING');
+    if(!r || fm >= 99) return {stall:true};
+    /* Wintertodt needs 50 Firemaking: train it first (the runs keep earning meanwhile) */
+    if(fm < 50) return skillChunk('FIREMAKING', 50, `Firemaking 50 for Wintertodt while farm runs earn ${T} Farming`);
+    const hours = (xpFor(T) - S.xp.FARMING) / r;
+    const wt = methodById('WT', fm), rate = wt ? methRate(wt, o) : 0;
+    if(!rate) return {stall:true};
+    const want = Math.min(hours * 60, o.capMin || 120);
+    let b = fm + 1;
+    while(b < 99 && (xpFor(b) - S.xp.FIREMAKING) / rate * 60 < want) b++;
+    return {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${T} Farming (about ${Math.ceil(hours)}h of runs left): more seeds`};
   }
   P.emit = emit;
 
@@ -422,15 +610,24 @@ function createPlanner(start, o){
     return false;
   }
   P.excluded = excluded;
+  /* prerequisite quests, plus ironman-only ones (The Feud's adamant scimitar before Shadow of the Storm) */
+  const preOf = e => o.mode === 'iron' && (e.ipre || []).length ? e.pre.concat(e.ipre) : e.pre;
   function preDone(k){
     const e = DB[k];
     if(!e) return true;
-    if(e.pre.some(p => !S.done.has(p))) return false;
+    if(preOf(e).some(p => !S.done.has(p))) return false;
     if(e.any){ const [n, list] = e.any; if(list.filter(x => S.done.has(x)).length < n) return false; }
     return true;
   }
   const miss = k => {
     const m = missingReqs(DB[k], S, o).filter(x => x.t !== 'pre' && x.t !== 'any');
+    /* Farming earned in the background by farm runs depends on how long the list takes, which later
+       steps (lamps, gathers) can shorten a little: a task waiting on it waits for half a level more */
+    if(runsOn() && DB[k]){
+      const fr = mergedReqs(DB[k], o).FARMING, need = fr && !fr.rec ? fr.v : 0;
+      if(need && need < 99 && lvl(S, 'FARMING') >= need && S.xp.FARMING < (xpFor(need) + xpFor(need + 1)) / 2)
+        m.push({t:'skill', skill:'FARMING', need, have:lvl(S, 'FARMING'), margin:true});
+    }
     if(!o.gatherReqs || typeof gatherNeeds !== 'function') return m;
     for(const g of gatherNeeds(DB[k], S, o)){
       const cur = m.find(x => x.t === 'skill' && x.skill === g.skill);
@@ -446,7 +643,7 @@ function createPlanner(start, o){
     const e = DB[k];
     if(!e) return acc;
     acc.set(k, parent ? `Required for ${DB[parent].name}` : why);
-    e.pre.forEach(p => closure(p, why, acc, k));
+    preOf(e).forEach(p => closure(p, why, acc, k));
     if(e.any){
       const [n, list] = e.any;
       let have = list.filter(x => S.done.has(x) || acc.has(x)).length;
@@ -484,7 +681,10 @@ function createPlanner(start, o){
     const saveFor = (sk, use) => {
       if(use <= 0) return 0;
       if(sk === 'HITPOINTS'){ const r = rateFor(sk, lvl(S, sk)); return r > 0 ? use / r * 60 : 999; }
-      return xpMinutes(S, sk, use, o);
+      /* ironmen: Prayer training costs bones the hours don't show, so Prayer from quests and lamps
+         (One Small Favour's 20,000 after Holy Grail) counts three times toward 43 */
+      /* ...and Smithing too: smelting is only the Blast Furnace (coins), so Smithing from quests counts extra */
+      return xpMinutes(S, sk, use, o) * (o.mode === 'iron' && ((sk === 'PRAYER' && lvl(S, 'PRAYER') < prayerTop(o)) || sk === 'SMITHING') ? PRAYER_VALUE : 1);
     };
     const factor = o.questFactor === undefined ? 0.5 : o.questFactor;
     const cands = [];
@@ -499,6 +699,9 @@ function createPlanner(start, o){
       /* lamps: on the short skill where they save the most */
       let lampSkill = null, lampSave = 0, lampUse = 0;
       for(const sk of skills){
+        /* no lamps on a skill whose early-level quests (QUEST_ROUTES) are still to do: Slayer 1-18 comes
+           from Natural History Quiz, A Porcine of Interest and RFD Mountain Dwarf first */
+        if(routeLeft(sk) || sk === 'SLAYER') continue;   /* Slayer: quests, then slayer tasks, never lamps */
         const lx = lampGainFor(e, sk, S, o);
         if(!lx) continue;
         const left = defXp[sk] - (gains[sk] || 0);
@@ -560,7 +763,8 @@ function createPlanner(start, o){
         const all = unlockKeys(zero, o).filter(k => !S.done.has(k) && !unlockTried.has(k) && !excluded(k));
         /* only as many unlock quests as it takes to reach a trainable level: biggest XP first,
            a quest's unfinished prerequisites from the list come with it (Client of Kourend needs X Marks the Spot) */
-        const gain = k => (DB[k].xp[s] || 0) + lampGainFor(DB[k], s, S, o);
+        /* the only way to these levels: lamps go on this skill whatever the lamp settings say */
+        const gain = k => (DB[k].xp[s] || 0) + lampGain(DB[k], s, S);
         const needXp = xpFor(zero.to) - S.xp[s];
         const keys = [];
         let got = 0;
@@ -573,8 +777,15 @@ function createPlanner(start, o){
         /* keep the planner's prerequisite order */
         keys.sort((a, b) => all.indexOf(a) - all.indexOf(b));
         if(keys.length){
-          keys.forEach(k => { unlockTried.add(k); if(lampGainFor(DB[k], s, S, o) > 0) rawFor[k] = lampRaw(DB[k], s); });   /* any-skill lamps go on this skill */
-          return {keys, why:`Quest XP to unlock ${SKILL_LABEL(s)} training`};
+          /* any-skill lamps go on this skill, biggest first, only as many as it takes */
+          keys.forEach(k => unlockTried.add(k));
+          let left = needXp - keys.reduce((a, k) => a + (DB[k].xp[s] || 0), 0);
+          for(const k of keys.slice().sort((a, b) => lampGain(DB[b], s, S) - lampGain(DB[a], s, S))){
+            const g = lampGain(DB[k], s, S);
+            if(left <= 0 || g <= 0) break;
+            rawFor[k] = lampRaw(DB[k], s); left -= g;
+          }
+          return {keys, why:`Quest XP to unlock ${SKILL_LABEL(s)} training (${LAMP_NEED})`};
         }
         return null;
       }
@@ -614,8 +825,46 @@ function createPlanner(start, o){
     else { const nm = nextMilestone(s, b); goal = nm && nm.lvl <= T && !ironTool(nm.label) ? `Toward ${nm.label} at ${nm.lvl}` : `Toward ${why.replace(/^(Goal|Your goal): /, '')}`; }
     return `${goal} | ${ml2}`;
   }
-  function skillChunk(s, T, why, forced){
+  /* Ironman farming route: before any Farming training below 34, the next route quest not done yet
+     (its prerequisite quests come with it), instead of gp-heavy bagged plants */
+  function farmRouteStep(s, cur, T){
+    if(s !== 'FARMING' || o.mode !== 'iron' || !o.farmRoute || cur >= FARM_ROUTE_TOP) return null;
+    for(const [id, why] of IRON_FARM_ROUTE){
+      const k = 'QUEST:' + id;
+      if(S.done.has(k) || unlockTried.has(k) || excluded(k, true)) continue;
+      /* in order: never skip ahead past a route quest the account can't start yet */
+      if((DB[k].req.FARMING || 0) > cur) return null;
+      unlockTried.add(k);
+      return {unlock:[k], why:ROUTE_FARM_WHY + why};
+    }
+    return null;
+  }
+  /* Early levels that quests give faster than training, done in order before any training:
+     Fishing below 24: Sea Slug (7,175 Fishing XP; its 30 Firemaking is planned with it, ironmen chop
+     their logs a chunk at a time). Slayer below 20: Natural History Quiz, A Porcine of Interest and
+     RFD: Freeing the Mountain Dwarf (1,000 Slayer XP each) instead of low-level slayer tasks. */
+  function routeLeft(sk){
+    const r = QUEST_ROUTES[sk];
+    return !!(r && o.questXp && lvl(S, sk) < r.top && r.steps.some(([id]) => { const k = 'QUEST:' + id; return !S.done.has(k) && !excluded(k, true); }));
+  }
+  function questRouteStep(s, cur){
+    const r = QUEST_ROUTES[s];
+    if(!r || !o.questXp || cur >= r.top) return null;
+    for(const [id, why] of r.steps){
+      const k = 'QUEST:' + id;
+      if(S.done.has(k) || unlockTried.has(k) || excluded(k, true)) continue;
+      if((DB[k].req[s] || 0) > cur) continue;   /* opens up later (Queen of Thieves at 20 Thieving) */
+      if(o.defPure && DB[k].req.CB) continue;     /* pures: no route quest that needs a combat level */
+      if(r.lamp && fixedLampSkill(DB[k], o, S) !== s) continue;   /* the quest's lamp must go on this skill */
+      unlockTried.add(k);
+      return {unlock:[k], why};
+    }
+    return null;
+  }
+  function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
+    if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
+    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk); if(fr) return fr; }
     /* A forced minigame method can't start below its entry level (e.g. Motherlode Mine at 30):
        train normally up to it first */
     if(forced){
@@ -634,6 +883,8 @@ function createPlanner(start, o){
     const nm = nextMilestone(s, cur);
     if(nm && nm.lvl < b) b = nm.lvl;
     if(meth && meth.to > cur && meth.to < b) b = meth.to;
+    const stockCap = () => { if(meth && meth.stock && o.mode === 'iron') b = Math.max(cur + 1, Math.min(b, stockLevel(meth, S))); };
+    stockCap();
     if(!forced){
       for(const m of (METHODS[s] || [])){
         if(isAlt(m, o) || m.from <= cur || m.from >= b) continue;
@@ -656,7 +907,9 @@ function createPlanner(start, o){
       let nb = T;
       const n2 = nextMilestone(s, b);
       if(n2 && n2.lvl < nb) nb = n2.lvl;
-      const fixed = !!(forced || meth.raw);
+      /* ironman training that uses gathered supplies (logs to burn) keeps each tier its own task, so
+         the gathers stay small: logs to 15 Firemaking, then oak logs */
+      const fixed = !!(forced || meth.raw || (o.mode === 'iron' && (meth.stock || meth.gp)));
       if(fixed) nb = meth.to > b ? Math.min(nb, meth.to) : b;
       else for(let l = b; l < nb; l++){
         const m2 = bestMethod(s, l, S, o);
@@ -669,12 +922,14 @@ function createPlanner(start, o){
         if(endM && endM !== meth && methLabel(endM, o) !== methLabel(meth, o)) methText = `${methLabel(meth, o)}, then ${methLabel(endM, o)}`;
       }
     }
+    stockCap();
     b = Math.max(cur + 1, Math.min(99, b));
     const raw = meth && meth.raw ? meth.raw.replace('{L}', b)
       : `SKILL:${RAW_SKILL(s)}:${b}${o.mode === 'iron' && meth && meth.isuffix ? meth.isuffix : ''}`;
     return {raw, why: chunkLabel(s, b, T, why, meth, methText)};
   }
   function jobDone(j){
+    if(j.stalled) return true;
     if(j.special === 'hp') return lvl(S, 'HITPOINTS') >= j.target;
     if(j.special === 'cb') return combatLevel(S) >= j.target;
     if(j.special === 'sum') return lvl(S, 'ATTACK') + lvl(S, 'STRENGTH') >= j.target;
@@ -698,17 +953,26 @@ function createPlanner(start, o){
       const s = a <= st ? 'ATTACK' : 'STRENGTH';
       return skillChunk(s, Math.min(99, lvl(S, s) + (j.target - a - st)), j.why);
     }
-    return skillChunk(j.skill, j.target, j.why, j.forced);
+    return skillChunk(j.skill, j.target, j.why, j.forced, j.bgOk);
   }
   function runJob(j){
     const r = nextChunk(j);
-    if(r.unlock){ achieve(r.unlock.map(k => ({key:k, why:r.why}))); return; }
+    if(r.unlock){
+      achieve(r.unlock.map(k => ({key:k, why:r.why})));
+      /* a route or unlock quest that didn't get placed (planning nested too deep) can be tried again */
+      r.unlock.forEach(k => { if(!S.done.has(k)){ const n = (unlockTries.get(k) || 0) + 1; unlockTries.set(k, n); if(n < 3) unlockTried.delete(k); } });
+      return;
+    }
+    if(r.stall){ j.stalled = true; return; }
+    if(r.skip) return;
     emit(r.raw, r.why);
   }
   function trainMany(jobs){
     if(o.defPure) jobs = jobs.filter(j => j.skill !== 'DEFENCE');
     let act = jobs.filter(j => !jobDone(j));
     if(!act.length) return;
+    /* with farm runs on, Farming goes last: the other training passes time while the runs earn XP */
+    if(runsOn()) act.sort((a, b) => (a.skill === 'FARMING') - (b.skill === 'FARMING'));
     let guard = 0;
     if(!J){
       for(const j of act){ while(!jobDone(j) && guard++ < 600) runJob(j); }
@@ -736,6 +1000,62 @@ function createPlanner(start, o){
     }
     const sk = m.filter(x => x.t === 'skill' || x.t === 'cb' || x.t === 'sum');
     if(!sk.length) return false;
+    /* ironmen short of Prayer: a quest already in the plan that gives Prayer XP or lamps (One Small Favour
+       after Holy Grail) is done now, before any Prayer training */
+    if(o.mode === 'iron' && depth <= 1 && sk.some(x => x.t === 'skill' && x.skill === 'PRAYER') && lvl(S, 'PRAYER') < prayerTop(o)){
+      let best = null;
+      /* quests already in the plan first; then any other quest that gives Prayer XP or lamps when it and
+         every quest it needs can be done right now with no training (A Tail of Two Cats after Icthlarin's
+         Little Helper) */
+      const ready = q => { for(const x of closure(q, '', new Map()).keys()) if(!S.done.has(x) && (excluded(x) || missingReqs(DB[x], S, o).some(m => !m.rec && m.t !== 'pre'))) return false; return true; };
+      for(const pass of [planned, Object.keys(DB)]){
+        for(const q of pass){
+          if(q === k || S.done.has(q) || pulledFor.has(q) || !DB[q] || DB[q].type !== 'QUEST') continue;
+          const gain = (DB[q].xp.PRAYER || 0) + lampGainFor(DB[q], 'PRAYER', S, o);
+          if(gain <= 0) continue;
+          if(closure(q, '', new Map()).has(k)) continue;   /* it needs this quest first */
+          if(pass !== planned && (excluded(q) || !ready(q))) continue;
+          if(!best || gain > best.gain) best = {q, gain};
+        }
+        if(best) break;
+      }
+      /* then quests whose requirements need some training: on an ironman, training the skills a Prayer
+         quest needs beats grinding Prayer (bones are scarce). Best Prayer XP per hour of what it takes
+         (the quests and the training); never one that needs more Prayer itself (Swan Song, Rum Deal). */
+      if(!best){
+        let bestRate = 0;
+        for(const q of Object.keys(DB)){
+          const e = DB[q];
+          if(q === k || e.type !== 'QUEST' || S.done.has(q) || pulledFor.has(q) || excluded(q)) continue;
+          const gain = (e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o);
+          if(gain < 2000) continue;
+          const acc = closure(q, '', new Map());
+          if(acc.has(k)) continue;
+          const need = {};
+          let mins = 0, bad = false;
+          for(const x of acc.keys()){
+            if(S.done.has(x) || excluded(x)){ if(excluded(x)) bad = true; continue; }
+            mins += entryMinutes(DB[x], o);
+            for(const [sk, v] of Object.entries(mergedReqs(DB[x], o))) if(SKILLS.includes(sk) && !v.rec) need[sk] = Math.max(need[sk] || 0, v.v);
+          }
+          if(bad || (need.PRAYER || 0) > lvl(S, 'PRAYER')) continue;
+          for(const [sk, v] of Object.entries(need)){ const t = reqTrainMinutes(S, sk, v, o); if(!isFinite(t)){ bad = true; break; } mins += t; }
+          if(bad) continue;
+          const rate = gain / Math.max(10, mins);
+          if(rate > bestRate){ bestRate = rate; best = {q, gain, mins}; }
+        }
+        /* only when it beats training Prayer itself at the ironman weight */
+        if(best){
+          const pm = xpMinutes(S, 'PRAYER', Math.min(best.gain, xpFor(prayerTop(o)) - S.xp.PRAYER), o) * PRAYER_VALUE;
+          if(best.mins > Math.max(pm, 1) * 8) best = null;
+        }
+      }
+      if(best){
+        pulledFor.add(best.q);
+        achieve([{key:best.q, why:`Prayer toward ${prayerTop(o)} for ${e.name}: ${Math.round(best.gain).toLocaleString()} Prayer XP from this quest${lampGainFor(DB[best.q], 'PRAYER', S, o) ? ' (incl. lamps)' : ''}`}]);
+        return true;
+      }
+    }
     if(o.questXp){
       const defs = sk.filter(dd => dd.t === 'skill').map(dd => ({skill:dd.skill, need:dd.need}));
       const b = defs.length ? bestBonus(defs, needed) : null;
@@ -753,6 +1073,7 @@ function createPlanner(start, o){
       if(dd.t === 'sum') return {special:'sum', target:dd.need, why:`${e.name} needs Attack + Strength ${dd.need}`};
       if(dd.skill === 'HITPOINTS') return {special:'hp', target:dd.need, why:`${e.name} needs ${dd.need} Hitpoints`};
       if(dd.gather) return {skill:dd.skill, target:dd.need, why:`Gather ${dd.gather} for ${e.name}: needs ${dd.need} ${SKILL_LABEL(dd.skill)}`};
+      if(dd.margin) return {skill:dd.skill, target:Math.min(99, dd.need + 1), why:`${e.name} needs ${dd.need} ${SKILL_LABEL(dd.skill)} (farm runs: with a margin)`};
       return {skill:dd.skill, target:dd.need, why:`${e.name} needs ${dd.need} ${SKILL_LABEL(dd.skill)}`};
     });
     trainMany(jobs);
@@ -803,12 +1124,18 @@ function createPlanner(start, o){
   /* Ironman with Magic below 7 has no Magic method at all: any lamp that can go on Magic does */
   function lampDefault(k){
     const e = DB[k];
-    const f = fixedLampSkill(e, o);
+    const f = fixedLampSkill(e, o, S);
     if(f) return lampRaw(e, f);
     if(o.mode !== 'iron' || !e || !e.lamps || !e.lamps.length || lvl(S, 'MAGIC') >= 7) return null;
+    /* Client of Kourend's lamps alone take Magic to 9: while it is still to do, other lamps keep the
+       ironman default (Prayer) instead of going on Magic too */
+    const ck = 'QUEST:CLIENT_OF_KOUREND';
+    if(k !== ck && !S.done.has(ck) && !excluded(ck)) return null;
     return lampGain(e, 'MAGIC', S) > 0 ? lampRaw(e, 'MAGIC') : null;
   }
-  let depth = 0;
+  let depth = 0, herbPrep = false;
+  const pulledFor = new Set();   /* quests pulled forward for their Prayer XP (tried once) */
+  const planned = new Set();     /* every quest any part of this plan needs (nested planning sees them all) */
   function achieve(targets){
     if(depth > 4) return;
     depth++;
@@ -830,6 +1157,7 @@ function createPlanner(start, o){
     prefillQp(needed);
     let guard = 0;
     while(guard++ < 5000){
+      for(const q of needed.keys()) planned.add(q);
       const pending = [...needed.keys()].filter(k => !S.done.has(k));
       if(!pending.length) break;
       const avail = pending.filter(preDone);
@@ -839,8 +1167,28 @@ function createPlanner(start, o){
         continue;
       }
       const ready = avail.filter(k => miss(k).length === 0).sort(byPri);
-      if(ready.length){ const k = ready[0]; emit(finalRaw[k] || rawFor[k] || lampDefault(k) || DB[k].raw, needed.get(k)); continue; }
-      avail.sort((a, b) => ((bonusKeys.has(b) ? 1 : 0) - (bonusKeys.has(a) ? 1 : 0)) || byPri(a, b));
+      if(ready.length){
+        /* ironmen: a quest whose 30+ lamps would go on Prayer waits while Prayer is still under the lamp's
+           minimum and a quest in this plan that gives Prayer XP (Holy Grail) can come first */
+        if(o.mode === 'iron' && ready.length > 1 && lvl(S, 'PRAYER') < prayerTop(o) && lampNextSkill(o, S) === 'PRAYER'){
+          const prayerAhead = [...needed.keys()].some(q => !S.done.has(q) && DB[q] && DB[q].xp.PRAYER > 0);
+          const holds = q => prayerAhead && lamp30(DB[q]) && lvl(S, 'PRAYER') < Math.min(...DB[q].lamps.map(l => l.min)) && !(DB[q].xp.PRAYER > 0);
+          const go = ready.filter(q => !holds(q));
+          if(go.length) ready.splice(0, ready.length, ...go);
+        }
+        const k = ready[0];
+        /* ironmen: once Prayer has its 43, lamps that need 30+ go on Herblore: the first time one comes
+           up, Herblore is brought to 30 right before it (Herblore quests first, then a little training) */
+        const nx = o.mode === 'iron' && !herbPrep && lamp30(DB[k]) && !finalRaw[k] ? lampNextSkill(o, S) : null;
+        if(nx && nx !== 'PRAYER' && lvl(S, nx) < 30 && (METHODS[nx] || []).length){
+          herbPrep = true;
+          P.addSkill(nx, 30, `${SKILL_LABEL(nx)} 30 so lamps go on ${SKILL_LABEL(nx)} (next in your lamp priority)`);
+          continue;
+        }
+        emit(finalRaw[k] || rawFor[k] || lampDefault(k) || DB[k].raw, needed.get(k)); continue;
+      }
+      const waits = k => { if(!runsOn()) return 0; const m = miss(k); return m.length && m.every(x => x.t === 'skill' && x.skill === 'FARMING') ? 1 : 0; };
+      avail.sort((a, b) => (waits(a) - waits(b)) || ((bonusKeys.has(b) ? 1 : 0) - (bonusKeys.has(a) ? 1 : 0)) || byPri(a, b));
       const blk = avail[0];
       const before = out.length + S.qp + needed.size;
       const ok = resolve(blk, needed);
@@ -868,13 +1216,26 @@ function createPlanner(start, o){
       }
     }
     if(skill === 'HITPOINTS') trainMany([{special:'hp', target:level, why}]);
-    else trainMany([{skill, target:level, why}]);
+    else trainMany([{skill, target:level, why, bgOk:true}]);
+  };
+  /* Ironman combat route: quests in a fixed order that slingshot an account past the early combat levels */
+  P.combatRoute = function(){
+    for(const [id, why] of IRON_COMBAT_ROUTE){
+      const k = 'QUEST:' + id;
+      if(S.done.has(k) || excluded(k, true)) continue;
+      achieve([{key:k, why:ROUTE_WHY + why}]);
+    }
   };
   /* Add a minigame / repeating / other backend task after meeting its requirements */
   P.addActivity = function(key, raw, why){
     const e = DB[key];
     const p = parseRaw(raw);
     if(e && e.pre.length) achieve(e.pre.map(k => ({key:k, why:`Required for ${e.name}`})));
+    if(e && o.mode === 'iron' && (e.ipre || []).some(k => !S.done.has(k)) && /RUNS/.test(key)){
+      if(lvl(S, 'FARMING') < 22) trainMany([{skill:'FARMING', target:22, why:`Compost runs for ${e.name} need 22 Farming`}]);
+      startRuns(`for ${e.name}`);
+      if(S.done.has(key)) return;
+    }
     if(e){
       const m = missingReqs(e, S, o).filter(x => x.t === 'skill' || x.t === 'cb');
       if(m.length) trainMany(m.map(dd => dd.t === 'cb'
@@ -886,6 +1247,85 @@ function createPlanner(start, o){
     else emit(raw, why);
   };
   return P;
+}
+
+/* ---------------- Ironman combat route ----------------
+   Instead of training early combat on crabs, a fresh ironman does these quests in this order:
+   X Marks the Spot and Client of Kourend (lamps take Magic to 9), Witch's House
+   (Hitpoints to 24), Waterfall Quest (30 Attack and Strength), Tree Gnome Village and Fight Arena
+   (40 Attack, Thieving XP). */
+const IRON_COMBAT_ROUTE = [
+  ['X_MARKS_THE_SPOT', 'quick quest, needed for Client of Kourend'],
+  ['CLIENT_OF_KOUREND', "lamps take Magic to 9 for Witch's House"],
+  ['WITCHS_HOUSE', 'Hitpoints for Waterfall, Tree Gnome Village and Fight Arena'],
+  ['WATERFALL_QUEST', 'Attack and Strength to 30'],
+  ['TREE_GNOME_VILLAGE', 'Attack XP'],
+  ['FIGHT_ARENA', 'Attack to 40 and Thieving XP']];
+const ROUTE_WHY = 'Ironman combat route: ';
+const QUEST_ROUTES = {
+  FISHING:{top:24, steps:[['SEA_SLUG', 'Sea Slug skips the early Fishing grind (30 Firemaking, then 7,175 Fishing XP)']]},
+  SLAYER:{top:20, steps:[
+    ['NATURAL_HISTORY_QUIZ', 'Slayer XP from quests before slayer tasks: Natural History Quiz (1,000 Slayer XP)'],
+    ['A_PORCINE_OF_INTEREST', 'Slayer XP from quests before slayer tasks: A Porcine of Interest (1,000 Slayer XP)'],
+    ['RFD_DWARF', 'Slayer XP from quests before slayer tasks: RFD Freeing the Mountain Dwarf (1,000 Slayer XP)']]},
+  /* Ranged below 30: Shadow of the Storm's 10,000 XP lamp (Ranged 27 on its own), while that lamp is set
+     to go on Ranged (its default) */
+  RANGED:{top:30, lamp:true, steps:[
+    ['SHADOW_OF_THE_STORM', "Ranged from Shadow of the Storm's 10,000 XP lamp before training it"]]},
+  /* Smithing below 40: smithing is slow and costly on an ironman with this backend (smelting is only the
+     Blast Furnace, which needs coins), so quests first: The Knight's Sword (12,725: 1 to 29), Sleeping
+     Giants (6,000), Elemental Workshop I (5,000) and Prince Ali Rescue (500) */
+  SMITHING:{top:40, steps:[
+    ['THE_KNIGHTS_SWORD', "Smithing XP from quests before training it: The Knight's Sword (12,725)"],
+    ['SLEEPING_GIANTS', 'Smithing XP from quests before training it: Sleeping Giants (6,000)'],
+    ['ELEMENTAL_WORKSHOP_I', 'Smithing XP from quests before training it: Elemental Workshop I (5,000)'],
+    ['PRINCE_ALI_RESCUE', 'Smithing XP from quests before training it: Prince Ali Rescue (500)']]},
+  /* Herblore below 30: quests give about 6,500 XP (Herblore 23); the rest is a short training */
+  HERBLORE:{top:30, steps:[
+    ['DRUIDIC_RITUAL', 'Herblore XP from quests before training it: Druidic Ritual (250)'],
+    ['JUNGLE_POTION', 'Herblore XP from quests before training it: Jungle Potion (775)'],
+    ['RECRUITMENT_DRIVE', 'Herblore XP from quests before training it: Recruitment Drive (1,000)'],
+    ['THE_DIG_SITE', 'Herblore XP from quests before training it: The Dig Site (2,000)'],
+    ['A_SHELL_OF_A_FRIEND', 'Herblore XP from quests before training it: A Shell of a Friend (2,500)']]},
+  THIEVING:{top:50, steps:[
+    ['HAZEEL_CULT', 'Thieving XP from quests before training it: Hazeel Cult (1,500)'],
+    ['BIOHAZARD', 'Thieving XP from quests before training it: Biohazard (1,250)'],
+    ['THE_QUEEN_OF_THIEVES', 'Thieving XP from quests before training it: The Queen of Thieves (2,000)'],
+    ['TRIBAL_TOTEM', 'Thieving XP from quests before training it: Tribal Totem (1,775)']]}
+};
+/* Ironman farming route: bagged plants cost a fortune on an ironman, so early Farming comes from
+   quests: Fairytale I (17), RFD Another Cook's Quest and Freeing the Goblin Generals (20),
+   The Garden of Death (30) and Garden of Tranquillity (34), then farm runs. */
+const IRON_FARM_ROUTE = [
+  ['FAIRYTALE_I', 'Farming XP (Fairytale I)'],
+  ['RFD_COOK', "unlocks RFD: Freeing the Goblin Generals"],
+  ['RFD_GOBLINS', 'Farming to 20 for The Garden of Death'],
+  ['THE_GARDEN_OF_DEATH', 'Farming to 30'],
+  ['GARDEN_OF_TRANQUILLITY', 'Farming to 34']];
+const FARM_ROUTE_TOP = 34;
+const ROUTE_FARM_WHY = 'Ironman farming route: ';
+/* Builds the plan without and with the combat route (make(route) returns a planner) and keeps the
+   route when it is no slower: it replaces crab training, or moves quests the plan needs anyway
+   to the front so everything after them starts with 40 Attack. */
+function withCombatRoute(make, o){
+  const a = make(false);
+  if(o.mode !== 'iron' || !o.combatRoute) return a;
+  const b = make(true);
+  /* an ironman plan that fights or needs combat stats at all gets the route even when it adds time:
+     40 Attack and 30 Strength early carry the whole account into the mid game */
+  if(needsCombat(a.out)) return b;
+  return b.minutes <= a.minutes * 1.02 + 10 ? b : a;
+}
+const COMBAT_KEYS = new Set(['ATTACK', 'STRENGTH', 'DEFENCE', 'HITPOINTS', 'RANGED', 'CB', 'ATTSTR']);
+const ROUTE_KEYS = new Set(IRON_COMBAT_ROUTE.slice(2).map(([id]) => 'QUEST:' + id));
+function needsCombat(list){
+  return list.some(t => {
+    const p = parseRaw(t.raw);
+    if(p.skill && COMBAT_KEYS.has(p.skill)) return true;
+    if(p.key && ROUTE_KEYS.has(p.key)) return true;
+    const e = p.entry;
+    return !!(e && p.kind !== 'STARTER' && [e.req, e.rec, e.ireq, e.irec].some(r => Object.keys(r || {}).some(k => COMBAT_KEYS.has(k))));
+  });
 }
 
 /* ---------------- Variety across plans ---------------- */
@@ -949,7 +1389,8 @@ function spreadTraining(list, start, o, recent){
   (recent || []).forEach((s, k, arr) => { if(s) lastAt[s] = k - arr.length; });
   let placed = 0, prevSkill = recent && recent.length ? recent[recent.length - 1] : null;
   const place = it => {
-    applyTask(S, it.p); out.push(it.t);
+    const m = taskMinutes(S, it.p, o);
+    applyTask(S, it.p); tickBg(S, isFinite(m) ? m : 0); out.push(it.t);
     if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; } else prevSkill = null;
   };
   const mainReady = it => !it.p.entry || it.p.kind === 'STARTER' || reqCount(it.p.entry, S) <= (it.base || 0);
@@ -967,6 +1408,9 @@ function spreadTraining(list, start, o, recent){
       const e = main[k].p.entry;
       if(!e) continue;
       if((e.xp && e.xp[it.p.skill]) || main[k].p.kind === 'STARTER') return false;
+      /* farm runs earn by list time from when they start: training (Wintertodt while the runs catch up)
+         stays after them */
+      if(BG_RATES[main[k].p.key]) return false;
       const ms = METHODS[it.p.skill] || [];
       if(ms.some(m => m.pre.includes(e.key))) return false;
     }
@@ -1013,7 +1457,8 @@ function spreadTraining(list, start, o, recent){
     streams[pick.p.skill].shift();
     place(pick);
   }
-  return out;
+  /* never trade a valid order for a spread-out one that leaves a task short */
+  return simulate(out, start, o).issues > base.issues ? list.slice() : out;
 }
 
 /* Minutes of training that `gain` XP replaces, starting from the account's current XP */
@@ -1029,6 +1474,47 @@ function xpMinutes(S, s, gain, o){
   return t;
 }
 
+/* Last pass over a finished list: a task still short only on Farming that farm runs earn in the
+   background (later steps such as gathers can shorten the list a little) gets a Wintertodt session
+   right before it, long enough for the runs to catch up (more seeds, Firemaking XP). */
+function fixFarmWaits(list, start, o){
+  let out = list.slice();
+  for(let g = 0; g < 12; g++){
+    const s = simulate(out, start, o);
+    const i = s.rows.findIndex(r => r.issues.length && r.issues.every(m => m.t === 'skill' && m.skill === 'FARMING'));
+    if(i < 0) break;
+    const S = s.states[i], need = s.rows[i].issues[0].need;
+    const r = bgRate(S, 'FARMING'), fm = lvl(S, 'FIREMAKING');
+    if(!r || fm < 50 || fm >= 99) break;
+    const wt = methodById('WT', fm), rate = wt ? methRate(wt, o) : 0;
+    if(!rate) break;
+    const mins = ((xpFor(need) + xpFor(Math.min(99, need + 1))) / 2 - S.xp.FARMING) / r * 60;
+    let b = fm + 1;
+    while(b < 99 && (xpFor(b) - S.xp.FIREMAKING) / rate * 60 < mins) b++;
+    const name = s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw;
+    out.splice(i, 0, {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${need} Farming for ${name}: more seeds`});
+  }
+  return out;
+}
+/* Last pass over a finished list: lamps still left open (no skill reached the lamp's minimum when
+   they were first assigned) get their skill, unless that would leave any task short (lamp XP shortens
+   training, and farm runs earn Farming by list time) */
+function assignOpenLamps(list, start, o){
+  /* lamps under the fixed rules are checked again at their final place (reordering can change which
+     skill the rules pick); lamps picked with the lamp button are left alone */
+  const s0 = simulate(list, start, o);
+  const fixed = list.map((t, i) => {
+    const p = s0.rows[i].p, e = p.entry;
+    if(!e || !(p.kind === 'QUEST' || p.kind === 'DIARY') || !lampOrdered(e, o) || (t.why || '').includes('(your pick)') || (t.why || '').includes(LAMP_NEED) || s0.rows[i].redundant) return t;
+    const f = fixedLampSkill(e, o, s0.states[i]);
+    if((f || null) === (p.lampSkill || null)) return t;
+    const base = (t.why || '').split(' | ')[0];
+    return Object.assign({}, t, {raw: f ? lampRaw(e, f) : e.raw, why: f ? `${base} | Lamps on ${SKILL_LABEL(f)} (default)` : base});
+  });
+  const next = assignLamps(fixed, start, o);
+  if(next.every((t, i) => t.raw === list[i].raw)) return list;
+  return simulate(next, start, o).issues > s0.issues ? list : next;
+}
 /* Quests with XP lamps that have no skill chosen yet get the skill whose later training the
    lamps shorten the most (suffix such as QUEST:THE_TOURIST_TRAP:SMITHING). */
 function assignLamps(list, start, o){
@@ -1037,12 +1523,13 @@ function assignLamps(list, start, o){
   const parsed = out.map(t => parseRaw(t.raw));
   for(let i = 0; i < out.length; i++){
     const p = parsed[i];
-    if(p.kind === 'QUEST' && p.entry && fixedLampSkill(p.entry, o) && !S.done.has(p.key) && !p.lampSkill){
-      out[i].raw = lampRaw(p.entry, fixedLampSkill(p.entry, o));
-      out[i].why = (out[i].why ? out[i].why.split(' | ')[0] : 'Quest') + ` | Lamps on ${SKILL_LABEL(fixedLampSkill(p.entry, o))} (ironman default)`;
+    const fixed = (p.kind === 'QUEST' || p.kind === 'DIARY') && p.entry && !S.done.has(p.key) && !p.lampSkill ? fixedLampSkill(p.entry, o, S) : null;
+    if(fixed){
+      out[i].raw = lampRaw(p.entry, fixed);
+      out[i].why = (out[i].why ? out[i].why.split(' | ')[0] : 'Quest') + ` | Lamps on ${SKILL_LABEL(fixed)} (default)`;
       parsed[i] = parseRaw(out[i].raw);
     }
-    else if(p.kind === 'QUEST' && p.entry && p.entry.lamps.length && !p.lampSkill && !S.done.has(p.key)){
+    else if((p.kind === 'QUEST' || p.kind === 'DIARY') && p.entry && p.entry.lamps.length && !p.lampSkill && !S.done.has(p.key)){
       const later = {};
       for(let j = i + 1; j < out.length; j++){
         const q = parsed[j];
@@ -1050,9 +1537,12 @@ function assignLamps(list, start, o){
       }
       const after = cloneState(S); applyTask(after, p);
       let best = null;
-      for(const [s, top] of Object.entries(later)){
+      /* Ironmen: lamps go on Prayer whenever the lamp allows it: Prayer is the slowest and costliest
+         skill for an ironman to train (bones are scarce). Lamps a quest needs for a level are already set. */
+      if(o.mode === 'iron' && lampGainFor(p.entry, 'PRAYER', after, o) > 0) best = {s:'PRAYER', sv:0};
+      if(!best) for(const [s, top] of Object.entries(later)){
         /* combat-skill training also gives Hitpoints that later combat levels count on: leave it alone */
-        if(COMBAT_TRAIN.has(s)) continue;
+        if(COMBAT_TRAIN.has(s) || s === 'SLAYER') continue;
         const use = Math.min(lampGainFor(p.entry, s, after, o), Math.max(0, xpFor(top) - after.xp[s]));
         if(use <= 0) continue;
         const sv = xpMinutes(after, s, use, o);

@@ -50,29 +50,35 @@ function q(id, name, qp, len, req, pre, xp, ex){
   ex = ex || {};
   const key = 'QUEST:' + id;
   DB[key] = {key, id, type:'QUEST', name, qp, len, raw:key,
-    req:parseKV(req), pre:keyList(pre), xp:parseKV(xp),
+    req:parseKV(req), pre:keyList(pre), xp:parseKV(xp), ipre:keyList(ex.ipre),
     rec:parseKV(ex.rec), ireq:parseKV(ex.ireq), irec:parseKV(ex.irec),
     any: ex.any ? [ex.any[0], ex.any[1].map(normKey)] : null,
     partner:!!ex.partner, mini:!!ex.mini, noIron:!!ex.noIron, series:ex.series || '', note:ex.note || '', lamp:ex.lamp || '',
     /* XP lamps: [xp, count, allowed skills (null = any), minimum level in that skill] */
     lamps:(ex.lamps || []).map(l => ({xp:l[0], n:l[1], skills:l[2] ? l[2].split(',').map(k => SHORT[k] || k) : null, min:l[3] || 1}))};
 }
+/* Diary antique lamps: easy 2,500 XP in a skill of 30+, medium 7,500 XP in a skill of 40+
+   (Karamja: easy 1,000 XP in any skill, medium 5,000 XP in a skill of 30+) */
+const DIARY_LAMP = {EASY:[2500,1,null,30], MEDIUM:[7500,1,null,40], KARAMJA_EASY:[1000,1], KARAMJA_MEDIUM:[5000,1,null,30]};
 function d(id, name, req, pre, len, ex){
   ex = ex || {};
   const key = 'DIARY:' + id;
+  const l = DIARY_LAMP[id] || DIARY_LAMP[id.split('_').pop()];
   DB[key] = {key, id, type:'DIARY', name, qp:0, len:len || 'i', raw:key, req:parseKV(req), pre:keyList(pre), xp:{},
-    rec:{}, ireq:{}, irec:{}, any: ex.any ? [ex.any[0], ex.any[1].map(normKey)] : null, note:ex.note || '', approx:!!ex.approx};
+    rec:{}, ireq:parseKV(ex.ireq), irec:{}, any: ex.any ? [ex.any[0], ex.any[1].map(normKey)] : null, note:ex.note || '', approx:!!ex.approx,
+    lamp: l ? `${l[0].toLocaleString()} XP lamp` : '', lamps: l ? [{xp:l[0], n:l[1], skills:null, min:l[3] || 1}] : []};
 }
 function ms(id, name, req, pre, len, ex){
   ex = ex || {};
   const key = 'MILESTONE:' + id;
   DB[key] = {key, id, type:'MILESTONE', name, qp:0, len:len || 'e', raw:key, req:parseKV(req), pre:keyList(pre), xp:{},
-    rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || ''};
+    rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', lamps:[]};
 }
 function act(key, name, ex){
   ex = ex || {};
   DB[key] = {key, id:key, type:'ACTIVITY', name, qp:0, len:'n', raw:key, req:parseKV(ex.req), pre:keyList(ex.pre), xp:{},
     rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', skill:ex.skill || null, method:ex.method || null,
+    ipre:keyList(ex.ipre),
     param:ex.param || null, options:ex.options || null, example:ex.example || '', group:ex.group || 'Minigames',
     defaultParam:ex.defaultParam || '', background:!!ex.background};
 }
@@ -86,13 +92,13 @@ q('DRUIDIC_RITUAL','Druidic Ritual',4,'n','','','HER:250');
 q('IMP_CATCHER','Imp Catcher',1,'n','','','MAG:875',{noIron:1,note:'Imp beads only drop from imps, which ACQUIRE cannot gather: not planned on ironmen'});
 q('DWARF_CANNON','Dwarf Cannon',1,'i','','','CRA:750');
 q('NATURAL_HISTORY_QUIZ','Natural History Quiz',0,'s','','','HUN:1000,SLA:1000',{mini:1});
-q('ROMEO_AND_JULIET','Romeo & Juliet',5,'n','','','');
+q('ROMEO_AND_JULIET','Romeo & Juliet',5,'n','','','',{lamp:'500 XP lamp',lamps:[[500,1]]});
 q('SEA_SLUG','Sea Slug',1,'i','FM:30','','FIS:7175');
 q('SHEEP_SHEARER','Sheep Shearer',1,'n','','','CRA:150');
 q('THE_FEUD','The Feud',1,'i','THI:30,HP:15,MAG:35','','THI:15000');
 q('WITCHS_HOUSE',"Witch's House",4,'i','MAG:9','','HP:6325');
 q('WITCHS_POTION',"Witch's Potion",1,'n','','','MAG:325');
-q('BLACK_KNIGHTS_FORTRESS',"Black Knights' Fortress",3,'n','QP:12','','');
+q('BLACK_KNIGHTS_FORTRESS',"Black Knights' Fortress",3,'n','QP:12','','',{lamp:'2 x 1,000 XP lamps (combat or Prayer)',lamps:[[1000,2,'ATT,STR,DEF,HP,RNG,MAG,PRA']]});
 q('GERTRUDES_CAT',"Gertrude's Cat",1,'n','','','COO:1525');
 q('HORROR_FROM_THE_DEEP','Horror from the Deep',2,'e','AGI:35,MAG:35','BARCRAWL','MAG:4662,RNG:4662,STR:4662');
 q('ELEMENTAL_WORKSHOP_I','Elemental Workshop I',1,'n','MIN:20,SMI:20,CRA:20','','CRA:5000,SMI:5000');
@@ -108,7 +114,7 @@ q('WATERFALL_QUEST','Waterfall Quest',1,'i','HP:20','','ATT:13750,STR:13750',{no
 q('PLAGUE_CITY','Plague City',1,'n','','','MIN:2425');
 q('BIOHAZARD','Biohazard',3,'n','MAG:9','PLAGUE_CITY','THI:1250');
 q('THE_KNIGHTS_SWORD',"The Knight's Sword",1,'i','MIN:10','','SMI:12725');
-q('ERNEST_THE_CHICKEN','Ernest the Chicken',4,'n','','','');
+q('ERNEST_THE_CHICKEN','Ernest the Chicken',4,'n','','','',{lamp:'500 XP lamp',lamps:[[500,1]]});
 q('MONKS_FRIEND',"Monk's Friend",1,'n','','','WC:2000');
 q('FIGHT_ARENA','Fight Arena',2,'e','MAG:9,HP:20','','ATT:12175,THI:2175');
 q('TREE_GNOME_VILLAGE','Tree Gnome Village',2,'i','MAG:9,HP:20','','ATT:11450');
@@ -135,16 +141,17 @@ q('THE_ASCENT_OF_ARCEUUS','The Ascent of Arceuus',1,'i','HUN:12,MAG:39','CLIENT_
 q('SHILO_VILLAGE','Shilo Village',2,'e','CRA:20,AGI:32','JUNGLE_POTION','CRA:3875');
 q('ONE_SMALL_FAVOUR','One Small Favour',2,'e','AGI:36,CRA:25,HER:18,SMI:30','SHILO_VILLAGE,RUNE_MYSTERIES,DRUIDIC_RITUAL','',{lamp:'2 x 10,000 XP lamps',lamps:[[10000,2,null,30]]});
 q('MURDER_MYSTERY','Murder Mystery',3,'n','','','CRA:1406');
-q('KINGS_RANSOM',"King's Ransom",1,'e','DEF:65,MAG:45','BLACK_KNIGHTS_FORTRESS,HOLY_GRAIL,MURDER_MYSTERY,ONE_SMALL_FAVOUR','DEF:33000,MAG:5000');
+q('KINGS_RANSOM',"King's Ransom",1,'e','DEF:65,MAG:45','BLACK_KNIGHTS_FORTRESS,HOLY_GRAIL,MURDER_MYSTERY,ONE_SMALL_FAVOUR','DEF:33000,MAG:5000',{lamp:'5,000 XP lamp (skill of 50+)',lamps:[[5000,1,null,50]]});
 q('THE_TOURIST_TRAP','The Tourist Trap',2,'i','FLE:10,SMI:20','','',{lamp:'2 x 4,650 XP lamps (Agility, Fletching, Smithing or Thieving)',lamps:[[4650,2,'AGI,FLE,SMI,THI']]});
 q('TEMPLE_OF_IKOV','Temple of Ikov',1,'e','THI:42,RNG:40,PRA:43','','FLE:8000,RNG:10500');
 q('DESERT_TREASURE_I','Desert Treasure I',3,'m','MAG:62,FM:50,SLA:10,THI:53,PRA:43,HP:28','THE_DIG_SITE,TEMPLE_OF_IKOV,THE_TOURIST_TRAP,TROLL_STRONGHOLD,PRIEST_IN_PERIL,WATERFALL_QUEST','MAG:20000');
 q('THE_FREMENNIK_TRIALS','The Fremennik Trials',3,'i','PRA:43,MAG:29','','AGI:2812,ATT:2812,CRA:2812,DEF:2812,FIS:2812,FLE:2812,HP:2812,STR:2812,THI:2812');
 q('OBSERVATORY_QUEST','Observatory Quest',2,'n','HP:20,MAG:20','','CRA:2250');
-q('DEMON_SLAYER','Demon Slayer',3,'n','','','',{rec:'ATT:20,STR:20,HP:20'});
+q('DEMON_SLAYER','Demon Slayer',3,'n','','','',{rec:'ATT:20,STR:20,HP:20',lamp:'2 x 1,000 XP lamps (combat or Prayer)',lamps:[[1000,2,'ATT,STR,DEF,HP,RNG,MAG,PRA']]});
 q('UNDERGROUND_PASS','Underground Pass',5,'e','RNG:25,PRA:43,AGI:50','BIOHAZARD','AGI:3000,ATT:3000',{note:'80+ combat recommended so spiders do not aggro'});
 q('THE_GOLEM','The Golem',1,'n','CRA:20,THI:25','','CRA:1000,THI:1000');
-q('SHADOW_OF_THE_STORM','Shadow of the Storm',1,'i','CRA:30','THE_GOLEM,DEMON_SLAYER','',{lamp:'10,000 combat XP',lamps:[[10000,1,'ATT,STR,DEF,HP,RNG,MAG']]});
+q('SHADOW_OF_THE_STORM','Shadow of the Storm',1,'i','CRA:30','THE_GOLEM,DEMON_SLAYER','',{lamp:'10,000 combat XP',lamps:[[10000,1,'ATT,STR,DEF,HP,RNG,MAG']],
+  rec:'CB:50', ireq:'ATT:40,STR:30', note:'Agrith-Naar (level 100) is fought in melee with Silverlight: melee stats first'});
 q('GHOSTS_AHOY','Ghosts Ahoy',2,'i','AGI:25,COO:20','PRIEST_IN_PERIL,THE_RESTLESS_GHOST','PRA:2400');
 q('MAKING_HISTORY','Making History',3,'i','','PRIEST_IN_PERIL,THE_RESTLESS_GHOST','CRA:1000,PRA:1000');
 q('MOUNTAIN_DAUGHTER','Mountain Daughter',2,'i','AGI:20,MAG:9','','ATT:1000,PRA:2000');
@@ -166,8 +173,8 @@ q('RFD_PIRATE','RFD: Freeing Pirate Pete',1,'i','COO:31','RFD_COOK','COO:1000,CR
 q('RFD_GUIDE','RFD: Freeing the Lumbridge Guide',1,'i','COO:40','RFD_COOK,BIG_CHOMPY_BIRD_HUNTING,BIOHAZARD,DEMON_SLAYER,MURDER_MYSTERY,NATURE_SPIRIT,WITCHS_HOUSE','COO:2500,MAG:2500',{series:'RFD'});
 q('RFD_MONKEY','RFD: Freeing King Awowogei',1,'e','COO:70,AGI:48','RFD_COOK,MONKEY_MADNESS_I','AGI:10000,COO:10000',{series:'RFD',rec:'MAG:55'});
 q('RFD_AMIK_VARZE','RFD: Freeing Sir Amik Varze',1,'e','QP:107,AGI:50,CRA:50,HER:45,MAG:56,MIN:52,PRA:42,SMI:50,STR:50,THI:50,WC:50','RFD_COOK,FAMILY_CREST,HEROES_QUEST,SHILO_VILLAGE,UNDERGROUND_PASS,WATERFALL_QUEST','COO:4000,HP:4000',{series:'RFD',note:"Starts Legends' Quest automatically for jungle access"});
-q('RFD_CULINAROMANCER','RFD: Defeating the Culinaromancer',1,'m','QP:175','RFD_COOK,RFD_DWARF,RFD_GOBLINS,RFD_PIRATE,RFD_GUIDE,RFD_EVIL_DAVE,RFD_OGRE,RFD_AMIK_VARZE,RFD_MONKEY','',{series:'RFD',note:'Auto-buys Barrows gloves afterwards'});
-q('SHIELD_OF_ARRAV','Shield of Arrav',1,'n','','','',{partner:1,note:'Websocket matchmaking partner'});
+q('RFD_CULINAROMANCER','RFD: Defeating the Culinaromancer',1,'m','QP:175','RFD_COOK,RFD_DWARF,RFD_GOBLINS,RFD_PIRATE,RFD_GUIDE,RFD_EVIL_DAVE,RFD_OGRE,RFD_AMIK_VARZE,RFD_MONKEY','',{series:'RFD',note:'Auto-buys Barrows gloves afterwards',lamp:'20,000 XP lamp (skill of 50+)',lamps:[[20000,1,null,50]]});
+q('SHIELD_OF_ARRAV','Shield of Arrav',1,'n','','','',{partner:1,note:'Websocket matchmaking partner',lamp:'500 XP lamp',lamps:[[500,1]]});
 q('HEROES_QUEST',"Heroes' Quest",1,'e','QP:55,COO:53,FIS:53,HER:25,MIN:50','SHIELD_OF_ARRAV,LOST_CITY,MERLINS_CRYSTAL,DRAGON_SLAYER_I','ATT:3075,COO:2825,DEF:3075,FM:1575,FIS:2725,HER:1325,HP:3075,MIN:2575,RNG:2075,SMI:2275,STR:3075,WC:1575',{partner:1,note:'Websocket matchmaking partner'});
 q('TOWER_OF_LIFE','Tower of Life',2,'i','CON:10','','CON:1000,CRA:500,THI:500');
 q('CLOCK_TOWER','Clock Tower',1,'n','','','FM:1000');
@@ -187,7 +194,7 @@ q('SLEEPING_GIANTS','Sleeping Giants',1,'n','SMI:15','','SMI:6000');
 q('TROLL_ROMANCE','Troll Romance',2,'e','AGI:28,PRA:43','TROLL_STRONGHOLD','AGI:8000,STR:4000');
 q('THE_LOST_TRIBE','The Lost Tribe',1,'i','AGI:13,THI:13,MIN:17','GOBLIN_DIPLOMACY,RUNE_MYSTERIES','MIN:3000');
 q('RECRUITMENT_DRIVE','Recruitment Drive',1,'n','','BLACK_KNIGHTS_FORTRESS,DRUIDIC_RITUAL','AGI:1000,HER:1000,PRA:1000',{rec:'ATT:5,STR:5'});
-q('A_KINGDOM_DIVIDED','A Kingdom Divided',2,'e','AGI:54,CRA:38,HER:50,MAG:50,MIN:42,THI:52,WC:52,ATT:50,STR:50,RNG:50','THE_DEPTHS_OF_DESPAIR,THE_QUEEN_OF_THIEVES,THE_ASCENT_OF_ARCEUUS,THE_FORSAKEN_TOWER,TALE_OF_THE_RIGHTEOUS','',{lamp:'XP lamps'});
+q('A_KINGDOM_DIVIDED','A Kingdom Divided',2,'e','AGI:54,CRA:38,HER:50,MAG:50,MIN:42,THI:52,WC:52,ATT:50,STR:50,RNG:50','THE_DEPTHS_OF_DESPAIR,THE_QUEEN_OF_THIEVES,THE_ASCENT_OF_ARCEUUS,THE_FORSAKEN_TOWER,TALE_OF_THE_RIGHTEOUS','',{lamp:'2 x 10,000 XP lamps (skill of 40+)',lamps:[[10000,2,null,40]]});
 q('DEATH_ON_THE_ISLE','Death on the Isle',2,'i','AGI:32,THI:34','CHILDREN_OF_THE_SUN','AGI:7500,CRA:5000,THI:10000');
 q('WANTED','Wanted!',1,'i','QP:32','RECRUITMENT_DRIVE,THE_LOST_TRIBE,PRIEST_IN_PERIL,ENTER_THE_ABYSS','SLA:5000');
 q('TWILIGHTS_PROMISE',"Twilight's Promise",1,'i','','CHILDREN_OF_THE_SUN','THI:3000',{rec:'CB:30'});
@@ -213,17 +220,17 @@ q('EADGARS_RUSE',"Eadgar's Ruse",1,'e','HER:31','DRUIDIC_RITUAL,TROLL_STRONGHOLD
 q('GARDEN_OF_TRANQUILLITY','Garden of Tranquillity',2,'i','FAR:25','CREATURE_OF_FENKENSTRAIN','FAR:5000');
 q('A_SOULS_BANE',"A Soul's Bane",1,'n','RNG:30','','DEF:500,HP:500');
 q('SHADOWS_OF_CUSTODIA','Shadows of Custodia',1,'i','SLA:54,CON:41,FIS:45,HUN:36','CHILDREN_OF_THE_SUN','CON:3000,FIS:3000,HUN:4000,SLA:10000');
-q('MONKEY_MADNESS_II','Monkey Madness II',4,'g','AGI:55,CRA:70,FM:60,HUN:60,SLA:69,THI:55','ENLIGHTENED_JOURNEY,THE_EYES_OF_GLOUPHRIE,RFD_MONKEY,TROLL_STRONGHOLD,WATCHTOWER,MONKEY_MADNESS_I','AGI:60000,HUN:50000,SLA:80000,THI:50000',{irec:'RNG:70'});
+q('MONKEY_MADNESS_II','Monkey Madness II',4,'g','AGI:55,CRA:70,FM:60,HUN:60,SLA:69,THI:55','ENLIGHTENED_JOURNEY,THE_EYES_OF_GLOUPHRIE,RFD_MONKEY,TROLL_STRONGHOLD,WATCHTOWER,MONKEY_MADNESS_I','AGI:60000,HUN:50000,SLA:80000,THI:50000',{irec:'RNG:70',lamp:'2 x 50,000 XP lamps (combat)',lamps:[[50000,2,'ATT,STR,DEF,HP,RNG,MAG']]});
 q('TAI_BWO_WANNAI_TRIO','Tai Bwo Wannai Trio',2,'e','AGI:15,COO:30,FIS:5','JUNGLE_POTION','ATT:2500,COO:5000,FIS:5000,STR:2500',{irec:'FIS:65'});
 q('BARBARIAN_TRAINING','Barbarian Training',0,'i','AGI:15,STR:35,FIS:55,FAR:15,SMI:5','TAI_BWO_WANNAI_TRIO,DRUIDIC_RITUAL','',{mini:1,note:'Fishing, farming and hasta parts only'});
-q('THE_FREMENNIK_ISLES','The Fremennik Isles',1,'e','CON:20,PRA:43','THE_FREMENNIK_TRIALS','CON:5000,CRA:5000',{ireq:'WC:56,CRA:46'});
+q('THE_FREMENNIK_ISLES','The Fremennik Isles',1,'e','CON:20,PRA:43','THE_FREMENNIK_TRIALS','CON:5000,CRA:5000',{ireq:'WC:56,CRA:46',lamp:'2 x 10,000 XP lamps (melee or Hitpoints)',lamps:[[10000,2,'ATT,STR,DEF,HP']]});
 q('PANDEMONIUM','Pandemonium',1,'n','','','SAI:300');
 q('PRYING_TIMES','Prying Times',1,'i','SAI:12,SMI:30','PANDEMONIUM,THE_KNIGHTS_SWORD','SAI:800,SMI:1000');
 q('CURRENT_AFFAIRS','Current Affairs',1,'i','SAI:22,FIS:10','PANDEMONIUM','FIS:1000,SAI:1400');
 q('MA1','Mage Arena I',0,'i','MAG:60,PRA:43','','',{mini:1,note:'Also unlocks all god staves and capes'});
 q('MA2','Mage Arena II',0,'e','MAG:75,PRA:43','MA1','',{mini:1});
 q('SONG_OF_THE_ELVES','Song of the Elves',4,'g','AGI:70,CON:70,FAR:70,HER:70,HUN:70,MIN:70,SMI:70,WC:70,PRA:43,MAG:80','MOURNINGS_END_PART_II,MAKING_HISTORY','AGI:40000,CON:40000,FAR:40000,HER:40000,HUN:40000,MIN:40000,SMI:40000');
-q('DARKNESS_OF_HALLOWVALE','Darkness of Hallowvale',2,'e','CON:5,MIN:20,THI:22,AGI:26,CRA:32,MAG:33,STR:40','IN_AID_OF_THE_MYREQUE','AGI:7000,CON:2000,THI:6000');
+q('DARKNESS_OF_HALLOWVALE','Darkness of Hallowvale',2,'e','CON:5,MIN:20,THI:22,AGI:26,CRA:32,MAG:33,STR:40','IN_AID_OF_THE_MYREQUE','AGI:7000,CON:2000,THI:6000',{lamp:'3 x 2,000 XP lamps (skill of 30+)',lamps:[[2000,3,null,30]]});
 q('DEVIOUS_MINDS','Devious Minds',1,'e','SMI:65,FLE:50,RC:50','WANTED,TROLL_STRONGHOLD,DORICS_QUEST,ENTER_THE_ABYSS','FLE:5000,RC:5000,SMI:6500');
 q('COLD_WAR','Cold War',1,'e','HUN:10,THI:15,AGI:30,CRA:30,CON:34','','AGI:5000,CON:1500,CRA:2000',{note:'Needs a player-owned house'});
 q('MY_ARMS_BIG_ADVENTURE',"My Arm's Big Adventure",1,'e','WC:10,FAR:29','EADGARS_RUSE,THE_FEUD,JUNGLE_POTION','FAR:5000,HER:10000');
@@ -237,24 +244,29 @@ q('CRAB_QUEST','Crab Quest',1,'i','SAI:40,FIS:30','PANDEMONIUM','FIS:3000,SAI:10
 q('RIBBITING_TALE','The Ribbiting Tale of a Lily Pad Labour Dispute',1,'n','WC:15','CHILDREN_OF_THE_SUN','WC:2000');
 q('TEARS_OF_GUTHIX','Tears of Guthix',1,'i','QP:43,FM:49,CRA:20,MIN:20','','CRA:1000');
 q('RAG_AND_BONE_MAN_I','Rag and Bone Man I',1,'n','','','COO:500,PRA:500');
-q('THE_IDES_OF_MILK','The Ides of Milk',1,'n','','','',{lamp:'XP lamp (Prayer on ironmen)'});
+q('THE_IDES_OF_MILK','The Ides of Milk',1,'n','','','',{lamp:'1,000 XP lamp (combat or Prayer)',lamps:[[1000,1,'ATT,STR,DEF,HP,RNG,MAG,PRA']]});
 q('TROUBLED_TORTUGANS','Troubled Tortugans',1,'e','SLA:51,CON:48,SAI:45,HUN:45,WC:40,CRA:34','PANDEMONIUM','SAI:10000,SLA:8000');
 q('FALLEN_FROM_GRACE','Fallen from Grace',1,'e','SAI:62,CRA:60,RC:47,MIN:53','PANDEMONIUM','CRA:10000,MIN:5000,RC:5000,SAI:12500');
-q('FAIRYTALE_II','Fairytale II - Cure a Queen',2,'e','THI:40,FAR:49,HER:57,CB:70','FAIRYTALE_I','HER:3500,THI:2500');
+q('FAIRYTALE_II','Fairytale II - Cure a Queen',2,'e','THI:40,FAR:49,HER:57,CB:70','FAIRYTALE_I','HER:3500,THI:2500',{lamp:'2,500 XP lamp (skill of 30+)',lamps:[[2500,1,null,30]]});
 q('MEAT_AND_GREET','Meat and Greet',1,'i','PRA:43,CB:60','CHILDREN_OF_THE_SUN','COO:8000');
 q('A_TAIL_OF_TWO_CATS','A Tail of Two Cats',2,'i','','ICTHLARINS_LITTLE_HELPER','',{lamp:'2 x 2,500 XP lamps',lamps:[[2500,2,null,30]],irec:'COO:50'});
 q('DEFENDER_OF_VARROCK','Defender of Varrock',2,'e','SMI:55,HUN:52,MIN:14,CB:65','SHIELD_OF_ARRAV,TEMPLE_OF_IKOV,BELOW_ICE_MOUNTAIN,FAMILY_CREST,GARDEN_OF_TRANQUILLITY,WHAT_LIES_BELOW,ROMEO_AND_JULIET,DEMON_SLAYER','HUN:15000,SMI:15000');
-q('MUDFOOTS_BIG_ADVENTURE',"Mudfoot's Big Adventure",1,'n','','','',{lamp:'XP lamp'});
+q('MUDFOOTS_BIG_ADVENTURE',"Mudfoot's Big Adventure",1,'n','','','',{lamp:'4 x 500 XP lamps (combat or Prayer)',lamps:[[500,4,'ATT,STR,DEF,HP,RNG,MAG,PRA']]});
 q('A_SHELL_OF_A_FRIEND','A Shell of a Friend',1,'i','HER:16,CON:15,CB:40','PRIEST_IN_PERIL','CON:2500,HER:2500');
 q('SKIPPY_AND_THE_MOGRES','Skippy and the Mogres',0,'s','COO:20','','',{mini:1});
+q('DEATH_TO_THE_DORGESHUUN','Death to the Dorgeshuun',1,'i','AGI:23,THI:23','THE_LOST_TRIBE','RNG:2000,THI:2000',{rec:'CB:30'});
+q('GRIM_TALES','Grim Tales',1,'m','FAR:45,HER:52,THI:58,AGI:59,WC:71','WITCHS_HOUSE','WC:60000,AGI:25000,THI:25000,HER:15000,FAR:10000,HP:5000',{rec:'CB:55,PRA:43'});
+q('MAKING_FRIENDS_WITH_MY_ARM','Making Friends with My Arm',2,'m','FM:66,MIN:72,CON:35,AGI:68','MY_ARMS_BIG_ADVENTURE,SWAN_SONG,COLD_WAR,ROMEO_AND_JULIET','AGI:50000,MIN:50000,FM:40000,CON:10000',{rec:'CB:65'});
+q('LAIR_OF_TARN_RAZORLOR','Lair of Tarn Razorlor',0,'e','SLA:40','HAUNTED_MINE','SLA:5000',{mini:1,rec:'CB:50,PRA:43'});
 
-const QUEST_ALIAS = {SOTE:'SONG_OF_THE_ELVES', MAGE_ARENA_I:'MA1', MAGE_ARENA_II:'MA2'};
+const QUEST_ALIAS = {SOTE:'SONG_OF_THE_ELVES', MAGE_ARENA_I:'MA1', MAGE_ARENA_II:'MA2',
+  THE_RIBBITING_TALE_OF_A_LILY_PAD_LABOUR_DISPUTE:'RIBBITING_TALE', TARNS_LAIR:'LAIR_OF_TARN_RAZORLOR'};
 
 /* Achievement diaries supported by the backend */
-d('ARDOUGNE_EASY','Ardougne Easy','THI:5','BIOHAZARD,RUNE_MYSTERIES','i');
-d('ARDOUGNE_MEDIUM','Ardougne Medium','AGI:39,CRA:49,FAR:31,FM:50,MAG:51,STR:38,THI:38','DIARY:ARDOUGNE_EASY,ENLIGHTENED_JOURNEY,FAIRYTALE_I,THE_HAND_IN_THE_SAND,SEA_SLUG,TOWER_OF_LIFE,WATCHTOWER','e',{approx:1});
+d('ARDOUGNE_EASY','Ardougne Easy','THI:5','BIOHAZARD,RUNE_MYSTERIES','i',{ireq:'THI:15',note:'Ironmen need 15 Thieving'});
+d('ARDOUGNE_MEDIUM','Ardougne Medium','AGI:39,CRA:49,FAR:31,FM:50,MAG:51,STR:38,THI:38','DIARY:ARDOUGNE_EASY,ENLIGHTENED_JOURNEY,FAIRYTALE_I,THE_HAND_IN_THE_SAND,SEA_SLUG,TOWER_OF_LIFE,WATCHTOWER','e',{approx:1,ireq:'SMI:59,FLE:59',note:'Ironmen need 59 Smithing and 59 Fletching to make a mith grapple'});
 d('LUMBRIDGE_EASY','Lumbridge & Draynor Easy','SLA:7,RC:5,WC:15,FM:15,MIN:15','COOKS_ASSISTANT,RUNE_MYSTERIES','i');
-d('LUMBRIDGE_MEDIUM','Lumbridge & Draynor Medium','AGI:20,CRA:38,FIS:30,HUN:42,MAG:31,RNG:50,STR:19,THI:38,WC:30','DIARY:LUMBRIDGE_EASY,LOST_CITY,FAIRYTALE_I,ANIMAL_MAGNETISM','e',{approx:1,note:'Ironmen need to be able to make a mithril grapple'});
+d('LUMBRIDGE_MEDIUM','Lumbridge & Draynor Medium','AGI:20,CRA:38,FIS:30,HUN:42,MAG:31,RNG:50,STR:19,THI:38,WC:30','DIARY:LUMBRIDGE_EASY,LOST_CITY,FAIRYTALE_I,ANIMAL_MAGNETISM','e',{approx:1,ireq:'SMI:59,FLE:59',note:'Ironmen need 59 Smithing and 59 Fletching to make a mith grapple'});
 d('VARROCK_EASY','Varrock Easy','AGI:13,MIN:15,FIS:20,THI:5,CRA:8,RC:9','NATURAL_HISTORY_QUIZ','i',{any:[2,KUDOS],note:'Needs 50 kudos'});
 d('VARROCK_MEDIUM','Varrock Medium','AGI:30,CRA:36,FAR:30,FM:40,HER:10,MAG:25,THI:25','DIARY:VARROCK_EASY,BONE_VOYAGE,GERTRUDES_CAT,ENLIGHTENED_JOURNEY,GARDEN_OF_TRANQUILLITY,A_SOULS_BANE,TREE_GNOME_VILLAGE','e',{approx:1,note:'Needs 2FA or Jagex account, possibly 30 slayer points'});
 d('KARAMJA_EASY','Karamja Easy','AGI:15,MIN:40','','i');
@@ -263,7 +275,10 @@ d('KOUREND_EASY','Kourend & Kebos Easy','CON:25,MIN:15,FIS:20,HER:12,THI:25','DR
 d('KOUREND_MEDIUM','Kourend & Kebos Medium','AGI:49,CON:30,CRA:30,FAR:45,FM:50,FIS:43,HUN:53,MIN:42,WC:50,CB:50','DIARY:KOUREND_EASY,EAGLES_PEAK,THE_DEPTHS_OF_DESPAIR,THE_QUEEN_OF_THIEVES,TALE_OF_THE_RIGHTEOUS,THE_FORSAKEN_TOWER,THE_ASCENT_OF_ARCEUUS','e');
 d('FALADOR_EASY','Falador Easy','AGI:5,MIN:10,SMI:13,CON:16','DORICS_QUEST,THE_KNIGHTS_SWORD,RUNE_MYSTERIES','i');
 d('WESTERN_EASY','Western Provinces Easy','RNG:30,FLE:20,HUN:9,MIN:15,CB:40','BIG_CHOMPY_BIRD_HUNTING,RUNE_MYSTERIES','i');
-d('MORYTANIA_EASY','Morytania Easy','CRA:15,COO:12,SLA:15,FAR:23,CB:20','PRIEST_IN_PERIL,NATURE_SPIRIT','i');
+d('MORYTANIA_EASY','Morytania Easy','CRA:15,COO:12,SLA:15,FAR:23,CB:20','PRIEST_IN_PERIL,NATURE_SPIRIT','i',{ireq:'FAR:47',note:'Ironmen need 47 Farming to grow a watermelon for the scarecrow'});
+d('MORYTANIA_MEDIUM','Morytania Medium','HUN:29,AGI:40,WC:45,SLA:42,COO:40,SMI:35,HER:22','DIARY:MORYTANIA_EASY,LAIR_OF_TARN_RAZORLOR,CABIN_FEVER,DWARF_CANNON,GHOSTS_AHOY,IN_AID_OF_THE_MYREQUE','e',{note:'Trouble Brewing needs at least one other player in the game'});
+d('KANDARIN_EASY','Kandarin Easy','FIS:16,FAR:13,AGI:20','','i',{ireq:'CRA:42',note:'Ironmen need 42 Crafting (or Skippy and the Mogres with 32 Slayer) for the fishbowl'});
+d('FREMENNIK_EASY','Fremennik Easy','HUN:11,CRA:23,MIN:20,SMI:20,THI:5,WC:15,FM:15','THE_FREMENNIK_TRIALS,DEATH_PLATEAU','i',{approx:1,note:'Also enters the Troll Stronghold (Troll Stronghold, part way) and Keldagrim (The Giant Dwarf, started)'});
 
 /* Milestones */
 ms('DRAGON_DEFENDER','Dragon defender','ATTSTR:130','','e',{note:'Warriors Guild'});
@@ -282,21 +297,23 @@ act('MINIGAME:WINTERTODT','Wintertodt',{skill:'FIREMAKING',method:'WT',req:'FM:5
 act('MINIGAME:MLM','Motherlode Mine',{skill:'MINING',method:'MLM',req:'MIN:30',param:'level',options:['COALBAG','GEMBAG','SET','HAT','TOP','LEGS','BOOTS'],defaultParam:'60'});
 act('MINIGAME:GF',"Giant's Foundry",{skill:'SMITHING',method:'GF',req:'SMI:15',param:'level',options:['MOULD','TOP','LEGS','GLOVES','BOOTS','COLOSSAL'],defaultParam:'60'});
 act('MINIGAME:LIBRARY','Arceuus Library',{skill:'MAGIC',method:'LIB_MAG',pre:'X_MARKS_THE_SPOT',param:'level',defaultParam:'55',note:'Add :RC after the level to train Runecraft'});
-act('MINIGAME:RUMOURS','Hunter Rumours',{skill:'HUNTER',method:'RUMOURS',req:'HUN:46',param:'level',defaultParam:'70'});
+act('MINIGAME:RUMOURS','Hunter Rumours',{skill:'HUNTER',method:'RUMOURS',req:'HUN:46',param:'level',defaultParam:'70',note:'Or a number of rumours instead of a level: MINIGAME:RUMOURS:COUNT:50'});
 act('MINIGAME:HUNTER_RUMOURS','Hunter Rumours (alt)',{skill:'HUNTER',method:'RUMOURS',req:'HUN:46',param:'level',defaultParam:'70'});
 act('MINIGAME:VALE_TOTEMS','Vale Totems',{skill:'FLETCHING',method:'VALE',param:'level',defaultParam:'60'});
 act('MINIGAME:MTA','Mage Training Arena',{param:'option',options:['GREENLOG','EFFICIENT','ROBES','B2P','WAND','BOOK','TOP','BOTTOM','HAT','BOOTS','GLOVES','POUCH'],defaultParam:'EFFICIENT'});
 act('MINIGAME:PEST_CONTROL','Pest Control',{req:'CB:40',param:'number',defaultParam:'250',note:'Target points; add :RANGED, :MAGIC etc. for style'});
 act('REPEATING:BIRDHOUSES','Birdhouse runs',{group:'Repeating',pre:'BONE_VOYAGE',req:'HUN:9',param:'level',defaultParam:'99',background:1});
-act('REPEATING:TREE_RUNS','Tree runs',{group:'Repeating',req:'FAR:15',param:'level',defaultParam:'99',background:1});
-act('REPEATING:HERB_RUNS','Herb runs',{group:'Repeating',req:'FAR:9',param:'level',defaultParam:'99',background:1});
+act('REPEATING:TREE_RUNS','Tree runs',{group:'Repeating',req:'FAR:15',ipre:'REPEATING:COMPOST_RUNS,MINIGAME:WINTERTODT',param:'level',defaultParam:'99',background:1,note:'Ironmen: seeds from Wintertodt, super compost from compost runs'});
+act('REPEATING:HERB_RUNS','Herb runs',{group:'Repeating',req:'FAR:9',ipre:'REPEATING:COMPOST_RUNS,MINIGAME:WINTERTODT',param:'level',defaultParam:'99',background:1,note:'Ironmen: seeds from Wintertodt, super compost from compost runs'});
 act('REPEATING:SEAWEED_RUNS','Seaweed runs',{group:'Repeating',pre:'BONE_VOYAGE',req:'FAR:22',param:'level',defaultParam:'99',background:1});
 act('REPEATING:HOP_RUNS','Hop runs',{group:'Repeating',req:'FAR:13',param:'level',defaultParam:'99',background:1});
 act('REPEATING:COMPOST_RUNS','Compost runs',{group:'Repeating',pre:'BONE_VOYAGE',req:'FAR:22',background:1});
 act('REPEATING:HESPORI','Hespori',{group:'Repeating',req:'FAR:65,MAG:59',background:1});
 act('REPEATING:TOG','Tears of Guthix (repeating)',{group:'Repeating',pre:'TEARS_OF_GUTHIX',background:1});
 act('REPEATING:KINGDOM','Kingdom of Miscellania',{group:'Repeating',pre:'THRONE_OF_MISCELLANIA',param:'text',defaultParam:'MAHOG:HERB',background:1,note:'Two worker choices: HERB MINE WOOD TEAK MAHOG FISH FARM'});
-act('HUNTER_FARM','Hunter farm (single creature)',{group:'Other',param:'text',defaultParam:'RED_CHINCHOMPA'});
+act('HUNTER_FARM','Hunter farm (single creature)',{group:'Other',param:'text',defaultParam:'RED_CHINCHOMPA',note:'Add a level to stop at, e.g. RED_CHINCHOMPA:99'});
+act('SLAYER_FARM','Slayer farm (single task)',{group:'Other',param:'text',defaultParam:'VAMPYRES',note:"Kills one task's monsters on repeat; add a style to force it, e.g. VAMPYRES:MELEE_PRAYER"});
+act('SKILL:COOKING:BANK','Cook banked raw food',{group:'Other',note:'Cooks all raw food in the bank at the current level, without training'});
 act('ACQUIRE','Acquire item',{group:'Other',param:'text',defaultParam:'Oak logs,50-800',note:'ItemName,min-max; join several with &'});
 
 /* Ironman starter end state (IRON_STARTER_PART1) */
@@ -316,23 +333,23 @@ OBSERVATORY_QUEST A_RUFF_SITUATION ROMEO_AND_JULIET PRIEST_IN_PERIL NATURE_SPIRI
 JUNGLE_POTION A_PORCINE_OF_INTEREST RAG_AND_BONE_MAN_I DEATH_PLATEAU THE_QUEEN_OF_THIEVES THE_FORSAKEN_TOWER
 THE_DEPTHS_OF_DESPAIR TALE_OF_THE_RIGHTEOUS THE_ASCENT_OF_ARCEUUS THE_GRAND_TREE MOUNTAIN_DAUGHTER SHIELD_OF_ARRAV
 THE_DIG_SITE THE_GOLEM ETHICALLY_ACQUIRED_ANTIQUITIES TWILIGHTS_PROMISE DEATH_ON_THE_ISLE RFD_COOK GOBLIN_DIPLOMACY
-THE_LOST_TRIBE RFD_GOBLINS THE_KNIGHTS_SWORD PRINCE_ALI_RESCUE THE_FEUD THE_CORSAIR_CURSE ICTHLARINS_LITTLE_HELPER
+THE_LOST_TRIBE DEATH_TO_THE_DORGESHUUN RFD_GOBLINS THE_KNIGHTS_SWORD PRINCE_ALI_RESCUE THE_FEUD THE_CORSAIR_CURSE ICTHLARINS_LITTLE_HELPER
 SHADOW_OF_THE_STORM SEA_SLUG FISHING_CONTEST RFD_DWARF RIBBITING_TALE LOST_CITY FAIRYTALE_I MILESTONE:FAIRY_RINGS
 RFD_EVIL_DAVE GHOSTS_AHOY CREATURE_OF_FENKENSTRAIN MAKING_HISTORY TEMPLE_OF_IKOV BONE_VOYAGE THE_TOURIST_TRAP WANTED
 ERNEST_THE_CHICKEN ANIMAL_MAGNETISM DIARY:KARAMJA_EASY IMP_CATCHER WATCHTOWER BIG_CHOMPY_BIRD_HUNTING ZOGRE_FLESH_EATERS
 DIARY:VARROCK_EASY SPIRITS_OF_THE_ELID DRAGON_SLAYER_I HORROR_FROM_THE_DEEP THE_GARDEN_OF_DEATH ENLIGHTENED_JOURNEY
 GARDEN_OF_TRANQUILLITY IN_SEARCH_OF_THE_MYREQUE IN_AID_OF_THE_MYREQUE DARKNESS_OF_HALLOWVALE A_TAIL_OF_TWO_CATS
-TOWER_OF_LIFE DIARY:FALADOR_EASY TAI_BWO_WANNAI_TRIO DIARY:KARAMJA_MEDIUM TROLL_STRONGHOLD EADGARS_RUSE
-MY_ARMS_BIG_ADVENTURE THE_FREMENNIK_TRIALS SHILO_VILLAGE TROLL_ROMANCE THE_EYES_OF_GLOUPHRIE ELEMENTAL_WORKSHOP_I
+TOWER_OF_LIFE DIARY:FALADOR_EASY DIARY:KANDARIN_EASY TAI_BWO_WANNAI_TRIO DIARY:KARAMJA_MEDIUM TROLL_STRONGHOLD EADGARS_RUSE
+MY_ARMS_BIG_ADVENTURE THE_FREMENNIK_TRIALS DIARY:FREMENNIK_EASY SHILO_VILLAGE TROLL_ROMANCE THE_EYES_OF_GLOUPHRIE ELEMENTAL_WORKSHOP_I
 PRYING_TIMES SLEEPING_GIANTS RFD_PIRATE A_SHELL_OF_A_FRIEND THE_FREMENNIK_ISLES GETTING_AHEAD MEAT_AND_GREET RFD_GUIDE
 RFD_OGRE HAUNTED_MINE MONKEY_MADNESS_I TEARS_OF_GUTHIX ONE_SMALL_FAVOUR THE_SLUG_MENACE COLD_WAR UNDERGROUND_PASS
-SKIPPY_AND_THE_MOGRES CURRENT_AFFAIRS CRAB_QUEST RUM_DEAL CABIN_FEVER THE_HAND_IN_THE_SAND ENAKHRAS_LAMENT HEROES_QUEST
+SKIPPY_AND_THE_MOGRES LAIR_OF_TARN_RAZORLOR CURRENT_AFFAIRS CRAB_QUEST RUM_DEAL CABIN_FEVER THE_HAND_IN_THE_SAND ENAKHRAS_LAMENT HEROES_QUEST
 THRONE_OF_MISCELLANIA ROYAL_TROUBLE DESERT_TREASURE_I FAMILY_CREST RFD_AMIK_VARZE DIARY:LUMBRIDGE_EASY DIARY:KOUREND_EASY
 DIARY:MORYTANIA_EASY DIARY:WESTERN_EASY DIARY:ARDOUGNE_MEDIUM A_SOULS_BANE DIARY:VARROCK_MEDIUM FAIRYTALE_II
 A_KINGDOM_DIVIDED RFD_MONKEY REGICIDE ROVING_ELVES MOURNINGS_END_PART_I MOURNINGS_END_PART_II LUNAR_DIPLOMACY
-WHAT_LIES_BELOW KINGS_RANSOM MILESTONE:UNLOCK_PIETY SWAN_SONG RFD_CULINAROMANCER EAGLES_PEAK AT_FIRST_LIGHT
-DEFENDER_OF_VARROCK DIARY:KOUREND_MEDIUM DIARY:LUMBRIDGE_MEDIUM DEVIOUS_MINDS TROUBLED_TORTUGANS FALLEN_FROM_GRACE
-SHADOWS_OF_CUSTODIA MONKEY_MADNESS_II SONG_OF_THE_ELVES`.split(/\s+/);
+WHAT_LIES_BELOW KINGS_RANSOM MILESTONE:UNLOCK_PIETY SWAN_SONG GRIM_TALES RFD_CULINAROMANCER EAGLES_PEAK AT_FIRST_LIGHT
+DEFENDER_OF_VARROCK DIARY:KOUREND_MEDIUM DIARY:LUMBRIDGE_MEDIUM DIARY:MORYTANIA_MEDIUM DEVIOUS_MINDS TROUBLED_TORTUGANS FALLEN_FROM_GRACE
+SHADOWS_OF_CUSTODIA MAKING_FRIENDS_WITH_MY_ARM MONKEY_MADNESS_II SONG_OF_THE_ELVES`.split(/\s+/);
 
 const GUIDE_MAIN = `COOKS_ASSISTANT SHEEP_SHEARER PRINCE_ALI_RESCUE THE_RESTLESS_GHOST RUNE_MYSTERIES IMP_CATCHER WITCHS_POTION
 GERTRUDES_CAT CHILDREN_OF_THE_SUN NATURAL_HISTORY_QUIZ DADDYS_HOME DWARF_CANNON MUDFOOTS_BIG_ADVENTURE ERNEST_THE_CHICKEN
@@ -341,7 +358,7 @@ BLACK_KNIGHTS_FORTRESS THE_KNIGHTS_SWORD THE_TOURIST_TRAP DRUIDIC_RITUAL RECRUIT
 FIGHT_ARENA PLAGUE_CITY MONKS_FRIEND HAZEEL_CULT SHEEP_HERDER BIOHAZARD TOWER_OF_LIFE TRIBAL_TOTEM DEATH_PLATEAU
 MERLINS_CRYSTAL HOLY_GRAIL MURDER_MYSTERY THE_GRAND_TREE DIARY:ARDOUGNE_EASY A_RUFF_SITUATION RAG_AND_BONE_MAN_I
 PRIEST_IN_PERIL NATURE_SPIRIT PIRATES_TREASURE GHOSTS_AHOY MAKING_HISTORY THE_IDES_OF_MILK THE_CORSAIR_CURSE CLOCK_TOWER
-SEA_SLUG THE_LOST_TRIBE ELEMENTAL_WORKSHOP_I ICTHLARINS_LITTLE_HELPER THE_GOLEM RIBBITING_TALE LOST_CITY FAIRYTALE_I
+SEA_SLUG THE_LOST_TRIBE DEATH_TO_THE_DORGESHUUN ELEMENTAL_WORKSHOP_I ICTHLARINS_LITTLE_HELPER THE_GOLEM RIBBITING_TALE LOST_CITY FAIRYTALE_I
 MILESTONE:FAIRY_RINGS RFD_COOK RFD_GOBLINS PANDEMONIUM PRYING_TIMES CURRENT_AFFAIRS FISHING_CONTEST RFD_DWARF
 MOUNTAIN_DAUGHTER THE_FEUD DEATH_ON_THE_ISLE BARCRAWL SCORPION_CATCHER THE_DIG_SITE ENTER_THE_ABYSS TEMPLE_OF_THE_EYE
 X_MARKS_THE_SPOT CLIENT_OF_KOUREND THE_QUEEN_OF_THIEVES THE_DEPTHS_OF_DESPAIR A_PORCINE_OF_INTEREST WANTED SHIELD_OF_ARRAV
@@ -350,16 +367,16 @@ BIG_CHOMPY_BIRD_HUNTING JUNGLE_POTION SHILO_VILLAGE DIARY:KARAMJA_EASY ZOGRE_FLE
 SPIRITS_OF_THE_ELID GARDEN_OF_TRANQUILLITY ENLIGHTENED_JOURNEY TEARS_OF_GUTHIX IN_SEARCH_OF_THE_MYREQUE
 IN_AID_OF_THE_MYREQUE SKIPPY_AND_THE_MOGRES TROLL_STRONGHOLD TROLL_ROMANCE DARKNESS_OF_HALLOWVALE A_SHELL_OF_A_FRIEND
 UNDERGROUND_PASS REGICIDE DRAGON_SLAYER_I THE_FREMENNIK_TRIALS THE_FREMENNIK_ISLES RFD_EVIL_DAVE RFD_PIRATE
-TAI_BWO_WANNAI_TRIO TEMPLE_OF_IKOV THE_EYES_OF_GLOUPHRIE ONE_SMALL_FAVOUR THE_ASCENT_OF_ARCEUUS TALE_OF_THE_RIGHTEOUS
-THE_FORSAKEN_TOWER THE_SLUG_MENACE GETTING_AHEAD COLD_WAR THE_HAND_IN_THE_SAND ENAKHRAS_LAMENT EADGARS_RUSE
+TAI_BWO_WANNAI_TRIO DIARY:KANDARIN_EASY TEMPLE_OF_IKOV THE_EYES_OF_GLOUPHRIE ONE_SMALL_FAVOUR THE_ASCENT_OF_ARCEUUS TALE_OF_THE_RIGHTEOUS
+THE_FORSAKEN_TOWER DIARY:FREMENNIK_EASY THE_SLUG_MENACE GETTING_AHEAD COLD_WAR THE_HAND_IN_THE_SAND ENAKHRAS_LAMENT EADGARS_RUSE
 MY_ARMS_BIG_ADVENTURE THE_GARDEN_OF_DEATH CRAB_QUEST RUM_DEAL CABIN_FEVER MEAT_AND_GREET RFD_GUIDE RFD_OGRE HEROES_QUEST
-THRONE_OF_MISCELLANIA ROYAL_TROUBLE HAUNTED_MINE MONKEY_MADNESS_I ETHICALLY_ACQUIRED_ANTIQUITIES TWILIGHTS_PROMISE
+THRONE_OF_MISCELLANIA ROYAL_TROUBLE HAUNTED_MINE LAIR_OF_TARN_RAZORLOR MONKEY_MADNESS_I ETHICALLY_ACQUIRED_ANTIQUITIES TWILIGHTS_PROMISE
 ROVING_ELVES MOURNINGS_END_PART_I MOURNINGS_END_PART_II DESERT_TREASURE_I FAMILY_CREST WHAT_LIES_BELOW EAGLES_PEAK
 A_TAIL_OF_TWO_CATS RFD_AMIK_VARZE A_KINGDOM_DIVIDED AT_FIRST_LIGHT DIARY:LUMBRIDGE_EASY DIARY:KOUREND_EASY
 DIARY:MORYTANIA_EASY DIARY:WESTERN_EASY DIARY:FALADOR_EASY DIARY:VARROCK_EASY DIARY:ARDOUGNE_MEDIUM DIARY:VARROCK_MEDIUM
 FAIRYTALE_II RFD_MONKEY RFD_CULINAROMANCER LUNAR_DIPLOMACY KINGS_RANSOM MILESTONE:UNLOCK_PIETY SWAN_SONG
-DEFENDER_OF_VARROCK DEVIOUS_MINDS DIARY:KARAMJA_MEDIUM DIARY:KOUREND_MEDIUM DIARY:LUMBRIDGE_MEDIUM A_SOULS_BANE
-SHADOWS_OF_CUSTODIA TROUBLED_TORTUGANS FALLEN_FROM_GRACE MONKEY_MADNESS_II SONG_OF_THE_ELVES`.split(/\s+/);
+DEFENDER_OF_VARROCK DEVIOUS_MINDS GRIM_TALES DIARY:KARAMJA_MEDIUM DIARY:KOUREND_MEDIUM DIARY:LUMBRIDGE_MEDIUM DIARY:MORYTANIA_MEDIUM A_SOULS_BANE
+SHADOWS_OF_CUSTODIA TROUBLED_TORTUGANS FALLEN_FROM_GRACE MONKEY_MADNESS_II MAKING_FRIENDS_WITH_MY_ARM SONG_OF_THE_ELVES`.split(/\s+/);
 
 /* ---------------- Training methods (backend capabilities) ----------------
    rate = XP/hour on a regular account, irate = XP/hour on an ironman (0 = not used).
@@ -369,7 +386,7 @@ function M(from, to, rate, label, o){
   return Object.assign({from, to, rate, irate: o.irate !== undefined ? o.irate : rate, label,
     pre: keyList(o.pre || ''), req: parseKV(o.req || ''), raw: o.raw || null, id: o.id || null,
     alt: o.alt === 'main' ? 'main' : !!o.alt, toggle: o.toggle || null, unlock: keyList(o.unlock || ''), iunlock: keyList(o.iunlock || ''), ilabel: o.ilabel || null,
-    gp: !!o.gp, isuffix: o.isuffix || ''}, {});
+    gp: !!o.gp, isuffix: o.isuffix || '', ipref: !!o.ipref, stock: o.stock || null, stockPer: o.stockPer || 0, ifallback: !!o.ifallback}, {});
 }
 const CRAB = [[1,10,8000],[10,20,13000],[20,30,18000],[30,40,24000],[40,50,30000],[50,60,36000],[60,70,42000],[70,80,48000],[80,99,55000]];
 const crabs = () => CRAB.map(([a,b,r]) => M(a,b,r,'Crabs'));
@@ -378,7 +395,9 @@ const METHODS = {
   RANGED: CRAB.map(([a,b,r]) => M(a,b,Math.round(r*1.05),'Crabs (ranged)')),
   HITPOINTS: [],
   PRAYER: [M(1,99,250000,'Dragon bones at gilded altar',{irate:8000,ilabel:'Bones at altar (limited supply)',gp:1}),
-           M(30,99,0,'Blessed bone shards',{irate:55000})],
+           M(30,99,0,'Blessed bone shards',{irate:55000,isuffix:':SHARDS'}),
+           /* shards already banked from stealing valuables (blessed bone statuettes): offering them is quick */
+           M(30,99,0,'Banked blessed bone shards',{irate:200000,isuffix:':SHARDS',stock:'Blessed bone shards',stockPer:5,ilabel:'Blessed bone shards (banked from stealing valuables)'})],
   /* Ironmen skip Imp Catcher (imp bead drops): Witch's Potion plus the X Marks the Spot and Client of Kourend lamps on Magic reach 10 */
   MAGIC: [M(1,7,0,'No method: quest XP',{unlock:'WITCHS_POTION,IMP_CATCHER',iunlock:'WITCHS_POTION,X_MARKS_THE_SPOT,CLIENT_OF_KOUREND'}),
           M(7,27,25000,'Enchant sapphire jewellery',{irate:10000,gp:1}), M(27,49,40000,'Enchant emerald jewellery',{irate:14000,gp:1}),
@@ -394,7 +413,12 @@ const METHODS = {
   WOODCUTTING: [M(1,15,8000,'Regular trees'), M(15,35,20000,'Oak trees near Varrock'), M(35,60,45000,'Teak trees'), M(60,99,65000,'Teak trees')],
   MINING: [M(1,15,9000,'Powermine copper (Varrock east)'), M(15,30,20000,'Powermine iron (Isle of Souls)'),
            M(30,45,30000,'Powermine iron (Isle of Souls)'), M(45,60,40000,'Powermine iron (Isle of Souls)'),
-           M(60,99,55000,'Iron ore (Mining Guild)'), M(30,99,30000,'Motherlode Mine',{alt:1,id:'MLM',raw:'MINIGAME:MLM:{L}'})],
+           M(60,99,55000,'Iron ore (Mining Guild)'),
+           /* Ironmen: default from 30 (ipref). Slower than powermining iron, but every pay-dirt is an ore
+              for the bank (coal, gold from 40, mithril from 55), which Smithing and quests use later.
+              Regular accounts: variety alternative */
+           ...[[30,45,30000],[45,60,38000],[60,72,45000],[72,99,52000]].map(([a,b,r]) => M(a,b,r,'Motherlode Mine',
+             {alt:'main',ipref:1,id:'MLM',raw:'MINIGAME:MLM:{L}',ilabel:'Motherlode Mine (banks coal, gold and mithril ore)'}))],
   FISHING: [M(1,20,6000,'Shrimps and anchovies'), M(20,40,22000,'Trout and salmon'), M(40,99,35000,'Trout and salmon'),
             M(58,70,50000,'Barbarian fishing',{req:'STR:30,AGI:30',pre:'BARBARIAN_TRAINING'}),
             M(70,99,62000,'Barbarian fishing',{req:'STR:45,AGI:45',pre:'BARBARIAN_TRAINING'})],
@@ -428,10 +452,15 @@ const METHODS = {
   SMITHING: [M(1,99,30000,'Anvil smithing (Varrock west)',{irate:20000,gp:1}),
              M(15,99,60000,"Giant's Foundry",{irate:50000,id:'GF',raw:'MINIGAME:GF:{L}'}),
              M(30,99,0,'Steel bars (Blast Furnace)',{irate:65000,req:'MIN:50',gp:1}),
-             M(40,99,280000,'Gold bars (Blast Furnace)',{irate:0,req:'MIN:50'})],
+             /* Ironmen: the backend smelts banked gold ore here (plain SKILL:SMITHING task), so it only
+                runs as far as the gold ore banked from Motherlode Mine goes (stock) */
+             M(40,99,280000,'Gold bars (Blast Furnace)',{irate:120000,req:'MIN:50',stock:'Gold ore',ilabel:'Gold bars at Blast Furnace (banked gold ore)'})],
   CONSTRUCTION: [M(1,20,25000,'Mahogany Homes',{irate:20000,pre:'PLAGUE_CITY',gp:1}), M(20,50,45000,'Mahogany Homes',{irate:35000,pre:'PLAGUE_CITY',gp:1}),
                  M(50,99,70000,'Mahogany Homes',{irate:50000,pre:'PLAGUE_CITY',gp:1})],
-  FARMING: [M(1,36,60000,'Bagged plants',{irate:20000,ilabel:'Bagged plants (gp heavy on ironmen)',gp:1}), M(36,99,40000,'Farm runs',{irate:20000})],
+  /* SKILL:FARMING is bagged plants only (1-36), never on ironmen. Above that, and on ironmen, Farming
+     comes from the repeating farm runs, which earn XP in the background (BG_RATES) */
+  /* ironmen only fall back on bagged plants when the farming route or farm runs setting is off */
+  FARMING: [M(1,36,60000,'Bagged plants',{irate:20000,gp:1,ifallback:1,ilabel:'Bagged plants (farming route or farm runs is off)'})],
   SAILING: [M(1,17,15000,'Sea charting',{pre:'PANDEMONIUM'}), M(17,34,25000,'Cargo tasks',{pre:'PANDEMONIUM'}),
             M(34,99,40000,'Charting and barracuda trials',{pre:'PANDEMONIUM'})]
 };
@@ -442,6 +471,17 @@ function methodById(id, l){
   for(const list of Object.values(METHODS)) for(const m of list) if(m.id === id && m.from <= l && l < m.to) return m;
   return METHOD_BY_ID[id] || null;
 }
+
+/* Repeating tasks run between the other tasks until their target level: XP per hour of list time,
+   by level (estimates: tree runs every few hours with the best tree the level allows, herb runs every
+   80 minutes with Wintertodt herb seeds, four birdhouses about once an hour) */
+const BG_RATES = {
+  'REPEATING:HERB_RUNS':{skill:'FARMING', rates:[[9,300],[32,800],[62,1500]]},
+  'REPEATING:TREE_RUNS':{skill:'FARMING', rates:[[15,700],[30,1450],[45,3200],[60,5300],[75,8600]]},
+  'REPEATING:SEAWEED_RUNS':{skill:'FARMING', rates:[[23,250]]},
+  'REPEATING:HOP_RUNS':{skill:'FARMING', rates:[[13,200]]},
+  'REPEATING:BIRDHOUSES':{skill:'HUNTER', rates:[[5,1100],[14,1700],[24,2200],[34,2800],[44,3300],[49,3800],[59,4100],[74,4500],[89,4800]]}
+};
 
 /* Goal levels: gear and method unlocks used to split training into meaningful chunks */
 const MILESTONES = {
