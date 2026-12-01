@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-11-30 23:06</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-11-30 23:33</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -3050,6 +3050,10 @@ function fightsIn(e){
 const foodCost = e => fightsIn(e) ? FOOD_PER_FIGHT * FOOD_PRICE : 0;
 const GP_WHY = 'Coins: ';
 const UNLOCK_CHUNK_MIN = 30;
+/* Coins from stealing valuables come in chunks of 30 to 60 minutes spread through the list (at most
+   one per 90 minutes of other tasks) while the tasks coming up soon cost more than the bank holds, so the money is there before each purchase without one long Thieving block. A purchase that
+   is still short gets just its shortfall right before it. */
+const COIN_CHUNK_MIN = 30, COIN_CHUNK_MAX = 60, COIN_GAP_MIN = 90, COIN_AHEAD_TASKS = 40;   /* chunks earn for the costs of the next 40 tasks */
 const THIEF_QUESTS = ['HAZEEL_CULT', 'PLAGUE_CITY', 'BIOHAZARD', 'THE_QUEEN_OF_THIEVES', 'TRIBAL_TOTEM'];   /* longest Thieving task on the way to 50 */
 const COIN_WHY = 'Coin quest';
 const COIN_WHY_OLD = 'Coins for steel tools';   /* lists saved before the label changed */
@@ -3527,20 +3531,42 @@ function addAcquires(list, start, o){
     /* then stealing valuables: just enough Thieving XP to cover the shortfall (+10%) */
     if(coins < need && reason) finishUnlock();
     if(coins >= need || !reason || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
-    /* make money once for what is coming: the rest of the plan's coin costs and food, up to one
-       max-length task, and at least this shortfall (+10%) */
-    const ahead = base.slice(pos).reduce((a, t) => { const q = parseRaw(t.raw); return a + (q.kind === 'QUEST' && q.entry && !S.done.has(q.key) ? questCost(q.entry.id) + foodCost(q.entry) : 0); }, 0);
+    /* just this shortfall (+10%), stretched to a normal chunk while the rest of the plan needs more */
     const xpFor$ = c => S.xp.THIEVING + c / GP_PER_THIEVING_XP;
     const lvAt = xp => { let L = lvlOf(xp); if(XP[L] < xp) L++; return Math.min(99, Math.max(lvl(S, 'THIEVING') + 1, L)); };
-    const minL = lvAt(xpFor$((need - coins) * 1.1));
-    let L = Math.max(minL, lvAt(xpFor$(Math.max(0, ahead - coins))));
-    while(L > minL && trainMinutes(S, 'THIEVING', L, o) > (o.capMin || 120)) L--;
+    let L = lvAt(xpFor$((need - coins) * 1.1));
+    const want = coinsAhead(pos) - coins;
+    L = chunkEnd(L, want);
+    coinTask(L, reason);
+  };
+  /* coins the next COIN_AHEAD_TASKS tasks spend (quest costs and shop items, food) from task `from` on */
+  const coinsAhead = from => base.slice(from, from + COIN_AHEAD_TASKS).reduce((a, t) => { const q = parseRaw(t.raw); return a + (q.kind === 'QUEST' && q.entry && !S.done.has(q.key) ? questCost(q.entry.id) + foodCost(q.entry) : 0); }, 0);
+  const gpAt = L => Math.round((xpFor(L) - Math.max(S.xp.THIEVING, XP[50])) * GP_PER_THIEVING_XP);
+  /* stretch a chunk to at least COIN_CHUNK_MIN, then on while more is wanted, up to COIN_CHUNK_MAX */
+  const chunkEnd = (L, want) => {
+    const mins = l => trainMinutes(S, 'THIEVING', l, o);
+    while(L < 99 && mins(L + 1) <= COIN_CHUNK_MAX && (mins(L) < COIN_CHUNK_MIN || gpAt(L) < want * 1.1)) L++;
+    return L;
+  };
+  let sinceCoin = 0;   /* minutes of other tasks since the last coin chunk */
+  const coinTask = (L, reason) => {
     const raw = `SKILL:THIEVING:${L}`;
-    const got = Math.round((xpFor(L) - S.xp.THIEVING) * GP_PER_THIEVING_XP), sh = valuablesShardsFor(S, L);
+    const got = gpAt(L), sh = valuablesShardsFor(S, L);
     out.push({raw, why:`${GP_WHY}stealing valuables in Varlamore for ${reason} (about ${got.toLocaleString()} coins${sh ? `, plus about ${sh} blessed bone shards for Prayer` : ''})`});
     applyTask(S, parseRaw(raw));
     coins += got;
+    sinceCoin = 0;
   };
+  /* a short coin chunk between tasks, ahead of time, while the rest of the plan costs more than the bank */
+  const coinChunk = () => {
+    if(earning || sinceCoin < COIN_GAP_MIN || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
+    const want = coinsAhead(pos + 1) - coins;
+    if(want <= 0) return;
+    let L = lvl(S, 'THIEVING') + 1;
+    L = chunkEnd(L, want);
+    coinTask(L, `the quests ahead (about ${want.toLocaleString()} coins still to make)`);
+  };
+  const placed = (p, mins) => { sinceCoin += mins; };
   /* Does the plan need more coins than the account has and the quests pay? Then stealing valuables
      is unlocked early (Children of the Sun, 50 Thieving), right after the starter / opening route. */
   const questCost = id => (QUEST_ITEMS[id] || []).reduce((a, it) => a + (it.name === 'Coins' ? it.qty : (SHOP_PRICE[it.name] || 0) * (TOOL_ITEMS.has(it.name) ? 1 : it.qty)), 0);
@@ -3653,7 +3679,7 @@ function addAcquires(list, start, o){
     if(p.skill && p.level && STEEL_TOOL[p.skill] && (p.kind === 'SKILL' || p.kind === 'ACTIVITY') && lvl(S, p.skill) < p.level) ensureSteel(p.skill);
     if(p.methodId === 'WT' && lvl(S, 'WOODCUTTING') >= 50 && lvl(S, 'FIREMAKING') < (p.level || 0)) wtWithWc = true;
     if(p.kind === 'QUEST' && p.key === 'QUEST:SHEEP_HERDER' && !S.done.has(p.key) && coins < 100) earnCoins(100, 'Sheep Herder (100 coins)');
-    if(p.kind === 'QUEST' && p.entry && !S.done.has(p.key)){ doQuest(t, p); unlockChunk(); continue; }
+    if(p.kind === 'QUEST' && p.entry && !S.done.has(p.key)){ const m = taskMinutes(S, p, o); doQuest(t, p); placed(p, m); if(!unlockChunk()) coinChunk(); continue; }
     /* birdhouse seeds (hops and allotment seeds from shops) before the runs start */
     if(p.kind === 'ACTIVITY' && p.key === 'REPEATING:BIRDHOUSES' && !birdSeeds){
       birdSeeds = true;
@@ -3678,9 +3704,11 @@ function addAcquires(list, start, o){
           + `, ${min} kept so it does not trigger again`);
       }
     }
+    const m = taskMinutes(S, p, o);
     out.push(t);
     applyTask(S, p);
-    if(!(t.why || '').startsWith(GP_WHY)) unlockChunk();
+    if(p.kind === 'SKILL' && p.skill === 'THIEVING' && lvl(S, 'THIEVING') >= 50) sinceCoin = 0; else placed(p, m);
+    if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
   }
   finishUnlock();
   return o.gatherFirst ? gatherFirst(out, start, o) : out;
