@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-11-30 23:33</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-11-30 23:35</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -1133,7 +1133,10 @@ const METHODS = {
               ...[[1,30,15000],[30,50,25000],[50,70,35000],[70,99,45000]].map(([a,b,r]) => M(a,b,r,'Arceuus Library',{alt:'main',id:'LIB_RC',raw:'MINIGAME:LIBRARY:{L}:RC',pre:'X_MARKS_THE_SPOT'}))],
   THIEVING: [M(1,5,3000,'Pickpocket men'), M(5,99,15000,'Cake stall'), M(25,99,45000,'Fruit stalls',{pre:'CLIENT_OF_KOUREND'}),
              M(45,99,150000,'Blackjacking',{irate:0,pre:'THE_FEUD'}),
-             M(50,99,0,'Stealing valuables',{irate:110000,pre:'CHILDREN_OF_THE_SUN'})],
+             /* Stealing valuables: 45 XP and 55 coins per valuable. The OSRS Wiki estimates 72k XP/h at 50,
+                80k at 60, 93k at 70, 95k at 80, 100k at 90; without the rogue outfit (double house keys, so
+                more time burgling) about 15% less: about 62k XP and 76k coins an hour at 50 */
+             ...[[50,60,62000],[60,70,68000],[70,80,79000],[80,90,81000],[90,99,85000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN'}))],
   SLAYER: [M(1,30,10000,'Slayer tasks (point boosting)'), M(30,60,18000,'Slayer tasks'), M(60,99,28000,'Slayer tasks (burst, cannon)')],
   HUNTER: [M(1,9,5000,'Crimson swifts (Isle of Souls)'), M(9,15,8000,'Copper longtails (Isle of Souls)'),
            M(15,43,22000,'Ruby harvest and bird snaring (Piscatoris)'), M(43,99,55000,'Falconry'),
@@ -3012,12 +3015,13 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
   'Lobster pot':20, 'Saw':13, 'Knife':6, 'Rake':6, 'Seed dibber':6, 'Secateurs':5, 'Watering can':8, 'Gardening trowel':12,
   'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5};
 /* Stealing valuables (Civitas illa Fortis, 50 Thieving, Children of the Sun) is the ironman coin
-   method: about 15.8M coins over 50 to 99 Thieving (OSRS Wiki), so about 1.2 coins per XP. The backend
+   method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
 const GP_PER_THIEVING_XP = 1.2;
 /* Stealing valuables also drops blessed bone statuettes: 12/6,250 per container searched (wardrobe,
    chest, jewellery case), each broken into 125 blessed bone shards (OSRS Wiki). At about 250 searches
-   in an hour of about 87,500 XP that is about 60 shards an hour, so 0.0007 shards per Thieving XP:
+   in an hour of about 87,500 XP that is about 60 shards an hour (fewer at lower levels), so 0.0007
+   shards per Thieving XP:
    slow, but they bank up for Prayer (30+, 5 XP each at the Teomat). */
 const SHARDS_PER_THIEVING_XP = 0.0007;
 function valuablesShardsFor(S, target){

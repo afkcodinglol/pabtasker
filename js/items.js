@@ -215,12 +215,13 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
   'Lobster pot':20, 'Saw':13, 'Knife':6, 'Rake':6, 'Seed dibber':6, 'Secateurs':5, 'Watering can':8, 'Gardening trowel':12,
   'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5};
 /* Stealing valuables (Civitas illa Fortis, 50 Thieving, Children of the Sun) is the ironman coin
-   method: about 15.8M coins over 50 to 99 Thieving (OSRS Wiki), so about 1.2 coins per XP. The backend
+   method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
 const GP_PER_THIEVING_XP = 1.2;
 /* Stealing valuables also drops blessed bone statuettes: 12/6,250 per container searched (wardrobe,
    chest, jewellery case), each broken into 125 blessed bone shards (OSRS Wiki). At about 250 searches
-   in an hour of about 87,500 XP that is about 60 shards an hour, so 0.0007 shards per Thieving XP:
+   in an hour of about 87,500 XP that is about 60 shards an hour (fewer at lower levels), so 0.0007
+   shards per Thieving XP:
    slow, but they bank up for Prayer (30+, 5 XP each at the Teomat). */
 const SHARDS_PER_THIEVING_XP = 0.0007;
 function valuablesShardsFor(S, target){

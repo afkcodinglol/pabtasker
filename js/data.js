@@ -444,7 +444,10 @@ const METHODS = {
               ...[[1,30,15000],[30,50,25000],[50,70,35000],[70,99,45000]].map(([a,b,r]) => M(a,b,r,'Arceuus Library',{alt:'main',id:'LIB_RC',raw:'MINIGAME:LIBRARY:{L}:RC',pre:'X_MARKS_THE_SPOT'}))],
   THIEVING: [M(1,5,3000,'Pickpocket men'), M(5,99,15000,'Cake stall'), M(25,99,45000,'Fruit stalls',{pre:'CLIENT_OF_KOUREND'}),
              M(45,99,150000,'Blackjacking',{irate:0,pre:'THE_FEUD'}),
-             M(50,99,0,'Stealing valuables',{irate:110000,pre:'CHILDREN_OF_THE_SUN'})],
+             /* Stealing valuables: 45 XP and 55 coins per valuable. The OSRS Wiki estimates 72k XP/h at 50,
+                80k at 60, 93k at 70, 95k at 80, 100k at 90; without the rogue outfit (double house keys, so
+                more time burgling) about 15% less: about 62k XP and 76k coins an hour at 50 */
+             ...[[50,60,62000],[60,70,68000],[70,80,79000],[80,90,81000],[90,99,85000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN'}))],
   SLAYER: [M(1,30,10000,'Slayer tasks (point boosting)'), M(30,60,18000,'Slayer tasks'), M(60,99,28000,'Slayer tasks (burst, cannon)')],
   HUNTER: [M(1,9,5000,'Crimson swifts (Isle of Souls)'), M(9,15,8000,'Copper longtails (Isle of Souls)'),
            M(15,43,22000,'Ruby harvest and bird snaring (Piscatoris)'), M(43,99,55000,'Falconry'),
