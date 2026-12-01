@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-01 17:50</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-01 17:57</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -3014,7 +3014,10 @@ const TOOL_ITEMS = new Set(['Hammer','Pickaxe','Spade','Chisel','Knife','Tinderb
 const STEEL_TOOL = {MINING:'Steel pickaxe', WOODCUTTING:'Steel axe'};
 const TOOL_PRICE = {'Steel pickaxe':500, 'Steel axe':200};
 /* Coin rewards from quests (OSRS Wiki), and the quick coin quests in the order they are used */
-const COIN_REWARDS = {ERNEST_THE_CHICKEN:300, X_MARKS_THE_SPOT:200, DORICS_QUEST:180, SHEEP_SHEARER:60, PRINCE_ALI_RESCUE:700, SHEEP_HERDER:3100};
+/* coin rewards (OSRS Wiki quest reward sections; Pirate's Treasure's casket holds 450) */
+const COIN_REWARDS = {ERNEST_THE_CHICKEN:300, X_MARKS_THE_SPOT:200, DORICS_QUEST:180, SHEEP_SHEARER:60, PRINCE_ALI_RESCUE:700, SHEEP_HERDER:3100,
+  HAZEEL_CULT:2000, THE_QUEEN_OF_THIEVES:2000, FIGHT_ARENA:1000, CLOCK_TOWER:500, MURDER_MYSTERY:2000, PIRATES_TREASURE:450,
+  SHIELD_OF_ARRAV:600, A_PORCINE_OF_INTEREST:5000, RECRUITMENT_DRIVE:3000};
 const COIN_QUESTS = ['ERNEST_THE_CHICKEN', 'X_MARKS_THE_SPOT', 'SHEEP_HERDER'];
 /* Approximate shop prices for what an ironman buys (ACQUIRE from NPC shops); items not listed are
    counted as free */
@@ -3054,8 +3057,11 @@ const FIGHT_QUESTS = new Set(['WITCHS_HOUSE', 'DEMON_SLAYER', 'VAMPYRE_SLAYER', 
   'THE_GRAND_TREE', 'LOST_CITY', 'MERLINS_CRYSTAL', 'HOLY_GRAIL', 'HEROES_QUEST', 'FAMILY_CREST', 'DESERT_TREASURE_I', 'HORROR_FROM_THE_DEEP',
   'THE_FREMENNIK_TRIALS', 'REGICIDE', 'UNDERGROUND_PASS', 'HAUNTED_MINE', 'RFD_CULINAROMANCER', 'RFD_EVIL_DAVE', 'RFD_MONKEY', 'RFD_AMIK_VARZE',
   'SONG_OF_THE_ELVES', 'MOURNINGS_END_PART_I', 'ROVING_ELVES', 'SHILO_VILLAGE', 'KINGS_RANSOM', 'GRIM_TALES', 'FAIRYTALE_I', 'NATURE_SPIRIT']);
+/* quests whose combat requirement is only there to survive, with no fight to buy food for: Waterfall
+   Quest is safe with the Hitpoints from Witch's House */
+const NO_FOOD_QUESTS = new Set(['WATERFALL_QUEST']);
 function fightsIn(e){
-  if(!e || e.type !== 'QUEST') return false;
+  if(!e || e.type !== 'QUEST' || NO_FOOD_QUESTS.has(e.id)) return false;
   if(FIGHT_QUESTS.has(e.id)) return true;
   if(/combat|food|weapon|melee|ranged|magic gear/i.test(QUEST_GEAR[e.id] || '')) return true;
   return [e.req, e.rec, e.ireq, e.irec].some(r => Object.keys(r || {}).some(k => COMBAT_REQ.has(k)));
@@ -3692,7 +3698,24 @@ function addAcquires(list, start, o){
     applyTask(S, parseRaw(raw));
     return true;
   };
-  const finishUnlock = () => { for(let g = 0; g < 40 && unlockChunk(); g++); };
+  /* Finishing the unlock all at once (coins are needed before it is done) would put the Thieving
+     chunks back to back: a quest from later in the list goes between them when it is ready now, needs
+     no coins or food and its items can be gathered (its later copy is then skipped) */
+  const fillerQuest = () => {
+    for(let j = pos + 1; j < base.length; j++){
+      const t = base[j], q = parseRaw(t.raw);
+      if(t.hc || q.kind !== 'QUEST' || !q.entry || S.done.has(q.key) || busy.has(q.key)) continue;
+      const e = q.entry;
+      if(foodCost(e) || questCost(e.id) > coins || e.pre.some(k => !S.done.has(k))) continue;
+      if(missingReqs(e, S, o).some(m => !m.rec) || (o.defPure && pureBlocked(q.key, S))) continue;
+      if((QUEST_ITEMS[e.id] || []).some(it => it.name !== 'Coins' && !canAcquire(it.name, S))) continue;
+      coinKeys.add(q.key);
+      doQuest({raw:t.raw, why:t.why}, q);
+      return true;
+    }
+    return false;
+  };
+  const finishUnlock = () => { for(let g = 0; g < 40 && unlockChunk(); g++) if(lvl(S, 'THIEVING') < 50) fillerQuest(); };
   const ensureSteel = skill => {
     const tool = STEEL_TOOL[skill];
     if(!tool || gotTool.has(tool)) return;
