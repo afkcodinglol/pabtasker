@@ -298,7 +298,8 @@ const SUPPLIES = {
   'FIREMAKING|Willow logs': {items:[['Willow logs', 90]], tools:['Tinderbox']},
   'FIREMAKING|Maple and yew logs': {items:[['Maple logs', 135, 45, 60], ['Yew logs', 202.5, 60, 99]], tools:['Tinderbox']},
   'FIREMAKING|Wintertodt': {hourly:[['Food (Wintertodt)', 12]], tools:['Axe', 'Tinderbox', 'Hammer', 'Knife']},
-  'CRAFTING|Glassblowing': {items:[['Molten glass', 40]], tools:['Glassblowing pipe']},
+  /* made: XP the gather itself gives per item (the backend makes molten glass at a furnace, 20 XP each) */
+  'CRAFTING|Glassblowing': {items:[['Molten glass', 40]], made:{'Molten glass':20}, tools:['Glassblowing pipe']},
   'CRAFTING|Cutting gems': {items:[['Uncut sapphire', 50, 20, 27], ['Uncut emerald', 67.5, 27, 34], ['Uncut ruby', 85, 34, 43], ['Uncut diamond', 107.5, 43, 99]], tools:['Chisel']},
   'FLETCHING|Headless arrows': {items:[['Arrow shaft', 1], ['Feather', 1]]},
   'FLETCHING|Stringing shortbows and longbows': {items:[['Longbow (u)', 10, 10, 20], ['Oak shortbow (u)', 16.5, 20, 25], ['Oak longbow (u)', 25, 25, 35],
@@ -451,8 +452,33 @@ const GATHER_XP = {
   'Clay':['MINING',5], 'Copper ore':['MINING',17.5], 'Tin ore':['MINING',17.5], 'Iron ore':['MINING',35], 'Coal':['MINING',50],
   'Gold ore':['MINING',65], 'Granite':['MINING',50],
   'Iron bar':['SMITHING',12.5], 'Silver bar':['SMITHING',13.7], 'Steel bar':['SMITHING',17.5],
-  'Gold bar':['SMITHING',22.5], 'Mithril bar':['SMITHING',30]
+  'Gold bar':['SMITHING',22.5], 'Mithril bar':['SMITHING',30],
+  /* the backend makes molten glass from sand and soda ash at a furnace (it is sold in no shop), and
+     glassblows items from banked molten glass */
+  'Molten glass':['CRAFTING',20], 'Empty oil lamp':['CRAFTING',25], 'Empty fishbowl':['CRAFTING',42.5],
+  'Unpowered orb':['CRAFTING',52.5], 'Lantern lens':['CRAFTING',55], 'Empty light orb':['CRAFTING',70]
 };
+/* Ironman Crafting past 20: the best glass item to blow per level band [item, XP, from, to] (OSRS Wiki).
+   Vials (33) are left out: quests gather vials too. */
+const GLASS_TIERS = [['Empty oil lamp', 25, 20, 42], ['Empty fishbowl', 42.5, 42, 46], ['Unpowered orb', 52.5, 46, 49],
+  ['Lantern lens', 55, 49, 87], ['Empty light orb', 70, 87, 99]];
+const GLASS_IDS = new Set(GLASS_TIERS.map(g => g[0].toLowerCase()));
+const GLASS_WHY = 'Crafting (glassblowing): ';
+/* minutes an ACQUIRE task takes, for the gathers that are training: about 1,500 molten glass made and
+   1,750 items blown an hour */
+function acquireMinutes(S, raw){
+  let t = 0;
+  raw.slice(8).split('&').forEach(part => {
+    const m = part.match(/^(.*),\s*(\d+)\s*(?:-\s*(\d+))?$/);
+    if(!m) return;
+    const id = m[1].trim().toLowerCase(), min = parseInt(m[2], 10) || 0, max = Math.max(min, parseInt(m[3] || m[2], 10) || 0);
+    const have = (S.items || {})[id] || 0;
+    if(have >= min) return;
+    if(id === 'molten glass') t += (max - have) / 1500 * 60;
+    else if(GLASS_IDS.has(id)) t += (max - have) / 1750 * 60;
+  });
+  return t;
+}
 /* Motherlode Mine: every pay-dirt becomes one ore, rolled by Mining level from the best ore down
    (OSRS Wiki pay-dirt chart: [ore, level, low, high, bonus XP]); coal when every roll fails.
    Each pay-dirt gives 60 XP plus the ore's bonus XP. */
@@ -498,6 +524,8 @@ function acquireXp(S, raw){
     if(!name) return;
     const [s, x] = GATHER_XP[name];
     S.xp[s] += (max - have) * x;
+    /* glassblown items use up banked molten glass */
+    if(GLASS_IDS.has(id)) S.items['molten glass'] = Math.max(0, (S.items['molten glass'] || 0) - (max - have));
   });
 }
 /* A quest uses up its items (tools are kept) */
@@ -548,7 +576,7 @@ function trainingSupplies(S, p, o, bridge){
   const T = cloneState(S);
   const startXp = T.xp[p.skill];
   if(xpFor(p.level) <= startXp) return [];
-  const need = new Map();
+  const need = new Map(), madeXp = new Set();
   const add = (n, q) => need.set(n, (need.get(n) || 0) + q);
   for(let l = lvlOf(startXp); l < p.level; l++){
     const lo = Math.max(startXp, XP[l]), hi = XP[l + 1];
@@ -567,7 +595,9 @@ function trainingSupplies(S, p, o, bridge){
     if(!def) continue;
     (def.items || []).forEach(([n, per, a, b]) => {
       if(a !== undefined && !(l >= a && l < (b || 99))) return;
-      if(canAcquire(n, T)) add(n, gain / per);
+      const made = (def.made || {})[n] || 0;
+      if(made) madeXp.add(n);
+      if(canAcquire(n, T)) add(n, gain / (per + made));
     });
   }
   /* Firemaking reaching a better log's level: if Woodcutting is still short of chopping it, chop a
@@ -584,7 +614,7 @@ function trainingSupplies(S, p, o, bridge){
       br = {name:cur[0], extra, wc:next[2], log:next[0]};
     }
   }
-  return [...need.entries()].map(([name, q]) => ({name, qty:Math.ceil(q), bridge:br && br.name === name ? br : null})).filter(x => x.qty > 0);
+  return [...need.entries()].map(([name, q]) => ({name, qty:Math.ceil(q), made:madeXp.has(name), bridge:br && br.name === name ? br : null})).filter(x => x.qty > 0);
 }
 /* Skill levels an ironman still needs to gather this quest's items itself (ACQUIRE), e.g. 15 Mining
    for Doric's Quest's iron ore. Items behind an unfinished quest (gems need Shilo Village) are left
@@ -619,6 +649,14 @@ function gatherNeeds(e, S, o){
    Tools are gathered once. Runs again from scratch each time (earlier auto tasks are removed). */
 function addAcquires(list, start, o){
   let birdSeeds = false;
+  /* ironman glassblowing tasks go back to the Crafting task they were made from, and are made again */
+  const seenGlass = new Set();
+  list = list.flatMap(t => {
+    if(!t.glass) return [t];
+    if(seenGlass.has(t.glass.id)) return [];
+    seenGlass.add(t.glass.id);
+    return [{raw:t.glass.raw, why:t.glass.why}];
+  });
   const base = list.filter(t => !((t.raw.toUpperCase().startsWith('ACQUIRE:') || t.raw.toUpperCase().startsWith('MINIGAME:WINTERTODT:')) && (t.why || '').startsWith(ACQUIRE_WHY))
     && !(t.why || '').startsWith(GP_WHY));
   if(o.mode !== 'iron') return base;
@@ -889,6 +927,53 @@ function addAcquires(list, start, o){
       birdSeeds = true;
       out.push({raw:BIRDHOUSE_SEEDS, why:`${ACQUIRE_WHY}birdhouse runs: seeds`});
     }
+    /* ironman Crafting past 20: the backend would cut (bought) gems, so it becomes molten glass and
+       glassblowing ACQUIRE tasks; the part below 20 stays a Crafting task (glassblowing) */
+    if(p.kind === 'SKILL' && p.skill === 'CRAFTING' && p.level > 20 && lvl(S, 'CRAFTING') < p.level){
+      const glass = {id:'g' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
+      if(lvl(S, 'CRAFTING') < 20){
+        const p20 = parseRaw('SKILL:CRAFTING:20');
+        gatherSupplies(p20);
+        const m = taskMinutes(S, p20, o);
+        out.push({raw:'SKILL:CRAFTING:20', why:t.why, glass}); applyTask(S, p20); placed(p20, m);
+      }
+      glassTasks(p.level, glass);
+      if(!unlockChunk()) coinChunk();
+      continue;
+    }
+    gatherSupplies(p);
+    const m = taskMinutes(S, p, o);
+    out.push(t);
+    applyTask(S, p);
+    if(p.kind === 'SKILL' && p.skill === 'THIEVING' && lvl(S, 'THIEVING') >= 50) sinceCoin = 0; else placed(p, m);
+    if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
+  }
+  finishUnlock();
+  return o.gatherFirst ? gatherFirst(out, start, o) : out;
+
+  /* Crafting `to` from glass: enough molten glass for every band (20 XP each when made), then one
+     ACQUIRE per glass item, the amount its band needs (glass XP + blowing XP per item) */
+  function glassTasks(to, glass){
+    const cur = S.xp.CRAFTING, plan = [];
+    for(const [name, x, a, b] of GLASS_TIERS){
+      const lo = Math.max(cur, xpFor(a)), hi = Math.min(xpFor(to), xpFor(b));
+      if(hi > lo) plan.push([name, Math.ceil((hi - lo) / (x + 20))]);
+    }
+    const push = (raw, why) => { const m = taskMinutes(S, parseRaw(raw), o); out.push({raw, why, glass}); applyTask(S, parseRaw(raw)); placed(null, m); };
+    /* one glass-then-blow pair per band, split so no pair runs past the max task length */
+    const maxQ = Math.max(100, Math.floor((o.capMin || 120) / 60 / (1 / 1500 + 1 / 1750)));
+    for(const [name, all] of plan){
+      for(let left = all; left > 0;){
+        const q = Math.min(left, maxQ); left -= q;
+        const g0 = stock('Molten glass');
+        push(`ACQUIRE:Molten glass,${g0 + 1}-${g0 + 1 + q}`, `${GLASS_WHY}Crafting ${to}: make ${q} molten glass for ${name.toLowerCase()} (sand and soda ash at a furnace, 20 XP each), ${g0 + 1} kept so it does not trigger again`);
+        const h = stock(name);
+        push(`ACQUIRE:${acquireName(name)},${h + 1}-${h + 1 + q}`, `${GLASS_WHY}Crafting ${to}: blow ${q} ${name.toLowerCase()}`);
+      }
+    }
+    if(lvl(S, 'CRAFTING') < to) raise(S, 'CRAFTING', to);
+  }
+  function gatherSupplies(p){
     /* ironman training that burns or uses supplies: gather them right before the task */
     if(p.kind === 'SKILL' && p.skill && p.level && lvl(S, p.skill) < p.level){
       const moreSame = base.slice(pos + 1).some(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === p.skill; });
@@ -900,22 +985,17 @@ function addAcquires(list, start, o){
            (+ any extra chopped for Woodcutting), which leaves at least min banked once the goal level
            is reached, so the task never re-triggers. */
         const extra = it.bridge ? it.bridge.extra : 0, use = it.qty - extra;
-        const unit = INV_UNIT[p.skill] || 27, inv = Math.ceil(use / unit);
+        /* a gather that gives XP itself (molten glass made at a furnace) is exact: rounding it up to
+           inventories could reach the goal level on its own and leave the training task empty */
+        const unit = it.made ? 1 : INV_UNIT[p.skill] || 27, inv = Math.ceil(use / unit);
         const min = have + 1, max = min + inv * unit + extra;
         pushGather(`ACQUIRE:${acquireName(it.name)},${min}-${max}`,
-          `${ACQUIRE_WHY}${SKILL_LABEL(p.skill)} ${p.level}: ${use} to use = ${inv} inventor${inv === 1 ? 'y' : 'ies'} of ${unit}`
+          `${ACQUIRE_WHY}${SKILL_LABEL(p.skill)} ${p.level}: ${use} to ${it.made ? 'make and use' : `use = ${inv} inventor${inv === 1 ? 'y' : 'ies'} of ${unit}`}`
           + (extra ? `, +${extra} so Woodcutting reaches ${it.bridge.wc} for ${it.bridge.log.toLowerCase()}` : '')
           + `, ${min} kept so it does not trigger again`);
       }
     }
-    const m = taskMinutes(S, p, o);
-    out.push(t);
-    applyTask(S, p);
-    if(p.kind === 'SKILL' && p.skill === 'THIEVING' && lvl(S, 'THIEVING') >= 50) sinceCoin = 0; else placed(p, m);
-    if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
   }
-  finishUnlock();
-  return o.gatherFirst ? gatherFirst(out, start, o) : out;
 }
 
 /* "Gather all task items before starting": every quest-item gather moves into one block at the start

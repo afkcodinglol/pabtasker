@@ -158,7 +158,7 @@ q('MOUNTAIN_DAUGHTER','Mountain Daughter',2,'i','AGI:20,MAG:9','','ATT:1000,PRA:
 q('HAZEEL_CULT','Hazeel Cult',1,'n','','','THI:1500');
 q('CHILDREN_OF_THE_SUN','Children of the Sun',1,'n','','','');
 q('PRINCE_ALI_RESCUE','Prince Ali Rescue',3,'n','','','CRA:500,SMI:500');
-q('ICTHLARINS_LITTLE_HELPER',"Icthlarin's Little Helper",2,'i','','GERTRUDES_CAT','AGI:4000,THI:4500',{rec:'MAG:35'});
+q('ICTHLARINS_LITTLE_HELPER',"Icthlarin's Little Helper",2,'i','','GERTRUDES_CAT','AGI:4000,THI:4500',{rec:'MAG:35,PRA:43',note:'43 Prayer (Protect from Melee) for the fights: too hard without it'});
 q('ENTER_THE_ABYSS','Enter the Abyss',0,'s','','RUNE_MYSTERIES','RC:1000',{mini:1});
 q('TEMPLE_OF_THE_EYE','Temple of the Eye',1,'i','RC:10','ENTER_THE_ABYSS','RC:5000');
 q('CREATURE_OF_FENKENSTRAIN','Creature of Fenkenstrain',2,'i','CRA:20,THI:25','PRIEST_IN_PERIL,THE_RESTLESS_GHOST','THI:1000');
@@ -428,8 +428,13 @@ const METHODS = {
   FIREMAKING: [M(1,15,25000,'Normal logs',{irate:8000,ilabel:'Chop and burn logs',gp:1}), M(15,30,45000,'Oak logs',{irate:10000,ilabel:'Chop and burn oak logs',gp:1}),
                M(30,45,70000,'Willow logs',{irate:20000,ilabel:'Chop and burn willow logs',gp:1}), M(45,99,150000,'Maple and yew logs',{irate:22000,ilabel:'Chop and burn maple logs',gp:1}),
                M(50,99,150000,'Wintertodt',{irate:120000,id:'WT',raw:'MINIGAME:WINTERTODT:{L}',toggle:'wintertodt'})],
-  CRAFTING: [M(1,20,50000,'Glassblowing',{irate:30000,gp:1}), M(20,40,100000,'Cutting gems',{irate:35000,gp:1}),
-             M(40,60,180000,'Cutting gems',{irate:45000,gp:1}), M(60,99,250000,'Cutting gems',{irate:60000,gp:1})],
+  /* The backend's SKILL:CRAFTING glassblows to 20, then cuts gems (bought gems: a main account method).
+     Ironmen keep glassblowing past 20 through ACQUIRE tasks instead: molten glass made from sand and
+     soda ash (20 XP each), then the best glass item for the level (see GLASS_TIERS in items.js); about
+     800 glass an hour for both steps */
+  CRAFTING: [M(1,20,50000,'Glassblowing',{irate:30000,gp:1}), M(20,40,100000,'Cutting gems',{irate:0,gp:1}),
+             M(40,60,180000,'Cutting gems',{irate:0,gp:1}), M(60,99,250000,'Cutting gems',{irate:0,gp:1}),
+             ...[[20,42,36000],[42,46,50000],[46,49,58000],[49,87,60000],[87,99,72000]].map(([a,b,r]) => M(a,b,0,'Molten glass and glassblowing',{irate:r,gp:1,ilabel:'Molten glass and glassblowing (ACQUIRE tasks)'}))],
   AGILITY: [M(1,10,6000,'Gnome Stronghold course'), M(10,20,8000,'Draynor rooftop'), M(20,30,9500,'Al Kharid rooftop'),
             M(30,40,12000,'Varrock rooftop'), M(40,50,16000,'Canifis rooftop'), M(50,60,24000,'Falador rooftop'),
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
