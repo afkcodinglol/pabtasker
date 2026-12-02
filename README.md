@@ -84,7 +84,8 @@ Your list and settings are saved in the browser's local storage.
   past what quests give sets the herb runs up early; quests that need more Herblore than the banked
   herbs reach wait while other goals are done, and any wait left is filled with useful gp-free
   training (Wintertodt, Agility, Woodcutting, Fishing, Mining, Hunter).
-- **Hardcore ironman**: every plan opens with 9 Magic and Witch's House.
+- **Hardcore ironman**: every plan opens with 9 Magic and Witch's House, and deep Wilderness quests
+  (Mage Arena I and II, level 53-56 Wilderness with player-killers) are never planned.
 - **Recommended stats**: ironmen always train quests' recommended levels (65 Fishing for Tai Bwo Wannai
   Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared; on a main account
   it is the "Train recommended stats" setting.

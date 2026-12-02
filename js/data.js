@@ -54,7 +54,7 @@ function q(id, name, qp, len, req, pre, xp, ex){
     rec:parseKV(ex.rec), ireq:parseKV(ex.ireq), irec:parseKV(ex.irec),
     any: ex.any ? [ex.any[0], ex.any[1].map(normKey)] : null,
     partner:!!ex.partner, mini:!!ex.mini, noIron:!!ex.noIron, series:ex.series || '', note:ex.note || '', lamp:ex.lamp || '',
-    melee:parseKV(ex.melee || ''),
+    melee:parseKV(ex.melee || ''), wild:ex.wild || '',
     /* XP lamps: [xp, count, allowed skills (null = any), minimum level in that skill] */
     lamps:(ex.lamps || []).map(l => ({xp:l[0], n:l[1], skills:l[2] ? l[2].split(',').map(k => SHORT[k] || k) : null, min:l[3] || 1}))};
 }
@@ -160,7 +160,7 @@ q('HAZEEL_CULT','Hazeel Cult',1,'n','','','THI:1500');
 q('CHILDREN_OF_THE_SUN','Children of the Sun',1,'n','','','');
 q('PRINCE_ALI_RESCUE','Prince Ali Rescue',3,'n','','','CRA:500,SMI:500');
 q('ICTHLARINS_LITTLE_HELPER',"Icthlarin's Little Helper",2,'i','','GERTRUDES_CAT','AGI:4000,THI:4500',{rec:'MAG:35,PRA:43',note:'43 Prayer (Protect from Melee) for the fights: too hard without it'});
-q('ENTER_THE_ABYSS','Enter the Abyss',0,'s','','RUNE_MYSTERIES','RC:1000',{mini:1});
+q('ENTER_THE_ABYSS','Enter the Abyss',0,'s','','RUNE_MYSTERIES','RC:1000',{mini:1,wild:'low',note:'Mage of Zamorak in level 4-7 Wilderness'});
 q('TEMPLE_OF_THE_EYE','Temple of the Eye',1,'i','RC:10','ENTER_THE_ABYSS','RC:5000');
 q('CREATURE_OF_FENKENSTRAIN','Creature of Fenkenstrain',2,'i','CRA:20,THI:25','PRIEST_IN_PERIL,THE_RESTLESS_GHOST','THI:1000');
 q('THE_DEPTHS_OF_DESPAIR','The Depths of Despair',1,'n','AGI:18','CLIENT_OF_KOUREND','AGI:1500');
@@ -185,7 +185,7 @@ q('GETTING_AHEAD','Getting Ahead',1,'i','CRA:30,CON:26','','CON:3200,CRA:4000');
 q('PIRATES_TREASURE',"Pirate's Treasure",2,'n','','','COO:800');
 q('SCORPION_CATCHER','Scorpion Catcher',1,'i','PRA:31','BARCRAWL','STR:6625');
 q('THE_CORSAIR_CURSE','The Corsair Curse',2,'i','','','FM:1200');
-q('FAMILY_CREST','Family Crest',1,'e','MIN:40,SMI:40,MAG:59,CRA:40','','CRA:2000,MIN:2000,SMI:2000');
+q('FAMILY_CREST','Family Crest',1,'e','MIN:40,SMI:40,MAG:59,CRA:40','','CRA:2000,MIN:2000,SMI:2000',{wild:'low'});
 q('THE_GARDEN_OF_DEATH','The Garden of Death',1,'n','FAR:20','','FAR:10000');
 q('MONKEY_MADNESS_I','Monkey Madness I',3,'m','PRA:43','THE_GRAND_TREE,TREE_GNOME_VILLAGE','',{lamp:'Combat XP reward (use :TAKEXP)'});
 q('THE_FORSAKEN_TOWER','The Forsaken Tower',1,'i','','CLIENT_OF_KOUREND','');
@@ -228,11 +228,12 @@ q('THE_FREMENNIK_ISLES','The Fremennik Isles',1,'e','CON:20,PRA:43','THE_FREMENN
 q('PANDEMONIUM','Pandemonium',1,'n','','','SAI:300');
 q('PRYING_TIMES','Prying Times',1,'i','SAI:12,SMI:30','PANDEMONIUM,THE_KNIGHTS_SWORD','SAI:800,SMI:1000');
 q('CURRENT_AFFAIRS','Current Affairs',1,'i','SAI:22,FIS:10','PANDEMONIUM','FIS:1000,SAI:1400');
-q('MA1','Mage Arena I',0,'i','MAG:60,PRA:43','','',{mini:1,note:'Also unlocks all god staves and capes'});
-q('MA2','Mage Arena II',0,'e','MAG:75,PRA:43','MA1','',{mini:1});
+/* wild: 'deep' = deep Wilderness (never on a hardcore ironman), 'low' = low-level Wilderness */
+q('MA1','Mage Arena I',0,'i','MAG:60,PRA:43','','',{mini:1,wild:'deep',note:'Also unlocks all god staves and capes. Level 53-56 Wilderness: player-killers can attack during the fight'});
+q('MA2','Mage Arena II',0,'e','MAG:75,PRA:43','MA1','',{mini:1,wild:'deep',note:'Level 53-56 Wilderness and multi-combat areas: player-killers'});
 q('SONG_OF_THE_ELVES','Song of the Elves',4,'g','AGI:70,CON:70,FAR:70,HER:70,HUN:70,MIN:70,SMI:70,WC:70,PRA:43,MAG:80','MOURNINGS_END_PART_II,MAKING_HISTORY','AGI:40000,CON:40000,FAR:40000,HER:40000,HUN:40000,MIN:40000,SMI:40000');
 q('DARKNESS_OF_HALLOWVALE','Darkness of Hallowvale',2,'e','CON:5,MIN:20,THI:22,AGI:26,CRA:32,MAG:33,STR:40','IN_AID_OF_THE_MYREQUE','AGI:7000,CON:2000,THI:6000',{lamp:'3 x 2,000 XP lamps (skill of 30+)',lamps:[[2000,3,null,30]]});
-q('DEVIOUS_MINDS','Devious Minds',1,'e','SMI:65,FLE:50,RC:50','WANTED,TROLL_STRONGHOLD,DORICS_QUEST,ENTER_THE_ABYSS','FLE:5000,RC:5000,SMI:6500');
+q('DEVIOUS_MINDS','Devious Minds',1,'e','SMI:65,FLE:50,RC:50','WANTED,TROLL_STRONGHOLD,DORICS_QUEST,ENTER_THE_ABYSS','FLE:5000,RC:5000,SMI:6500',{wild:'low'});
 q('COLD_WAR','Cold War',1,'e','HUN:10,THI:15,AGI:30,CRA:30,CON:34','','AGI:5000,CON:1500,CRA:2000',{note:'Needs a player-owned house'});
 q('MY_ARMS_BIG_ADVENTURE',"My Arm's Big Adventure",1,'e','WC:10,FAR:29','EADGARS_RUSE,THE_FEUD,JUNGLE_POTION','FAR:5000,HER:10000');
 q('SWAN_SONG','Swan Song',2,'m','QP:100,MAG:66,COO:62,FIS:62,SMI:45,FM:42,CRA:40,PRA:43','ONE_SMALL_FAVOUR,GARDEN_OF_TRANQUILLITY','FIS:50000,MAG:15000,PRA:10000');

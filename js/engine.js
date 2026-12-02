@@ -713,6 +713,7 @@ function createPlanner(start, o){
     if(!e) return true;
     if(e.partner && !o.partner) return true;
     if(e.noIron && o.mode === 'iron') return true;
+    if(o.hardcore && e.wild === 'deep') return true;   /* hardcore ironmen stay out of the deep Wilderness */
     if(o.defPure && pureBad(e)) return true;
     if(o.capLevels && !ignoreCaps){
       const m = mergedReqs(e, o);
@@ -1272,6 +1273,8 @@ function createPlanner(start, o){
     const needed = new Map();
     const finalRaw = {};
     if(o.mode === 'iron') targets = targets.filter(t => { if(DB[t.key] && DB[t.key].noIron){ P.skipped.set(t.key, t.key); return false; } return true; });
+    /* hardcore ironmen: deep Wilderness quests (Mage Arena I and II) are skipped */
+    if(o.hardcore) targets = targets.filter(t => { if(DB[t.key] && DB[t.key].wild === 'deep'){ P.skipped.set(t.key, t.key); return false; } return true; });
     if(o.defPure){
       /* Pure: a goal that gives Defence XP, or depends on a quest that does, is skipped entirely */
       targets = targets.filter(t => { const b = pureBlocked(t.key, S); if(b){ P.skipped.set(t.key, b); return false; } return true; });

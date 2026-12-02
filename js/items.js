@@ -111,7 +111,7 @@ MONKEY_MADNESS_I|Gold bar:1;Ball of wool:1
 THE_FORSAKEN_TOWER|none
 HAUNTED_MINE|none
 TALE_OF_THE_RIGHTEOUS|Pickaxe:1;Rope:1
-SLEEPING_GIANTS|Oak logs:3;Wool:1;Steel nails:10;Hammer:1;Chisel:1;Ice gloves:1
+SLEEPING_GIANTS|Oak logs:3;Wool:1;Steel nails:10;Hammer:1;Chisel:1;Bucket of water:1
 TROLL_ROMANCE|Iron bar:1;Maple logs:1;Rope:1;Climbing boots:1;Wax:1
 THE_LOST_TRIBE|Pickaxe:1
 RECRUITMENT_DRIVE|none

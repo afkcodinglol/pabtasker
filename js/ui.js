@@ -104,7 +104,7 @@ function undo(){
 function opts(extra){
   return Object.assign({mode:settings.mode, variety:settings.variety, capMin:settings.capMin, minChunk:12,
     /* ironmen always train recommended stats (the bot goes into fights prepared) */
-    questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure,
+    questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
     wintertodt:settings.wintertodt, questUnlock:true, questFactor:QUEST_FACTOR[settings.questPref] || 0.3,
     gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, gatherFirst:!!settings.gatherFirst, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
