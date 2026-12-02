@@ -85,6 +85,9 @@ Your list and settings are saved in the browser's local storage.
   herbs reach wait while other goals are done, and any wait left is filled with useful gp-free
   training (Wintertodt, Agility, Woodcutting, Fishing, Mining, Hunter).
 - **Hardcore ironman**: every plan opens with 9 Magic and Witch's House.
+- **Recommended stats**: ironmen always train quests' recommended levels (65 Fishing for Tai Bwo Wannai
+  Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared; on a main account
+  it is the "Train recommended stats" setting.
 - **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.

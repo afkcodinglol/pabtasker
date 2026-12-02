@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-01 23:26</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-01 23:32</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -662,7 +662,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Gather all task items before starting</div><div class="d">Instead of gathering right before each quest, every quest item is gathered in one block at the start of the list, one task per item covering every quest that needs it. Items that need a level to gather (for example iron ore at 15 Mining) are gathered as soon as the account has it. If training uses banked items up, the quest gets a small top-up. Training supplies stay with their training.</div></div><label class="switch"><input type="checkbox" id="set_gatherFirst"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Quest-first strength</div><div class="d">How much training time a quest (with its prerequisites and any small extra training it needs) must save before it is done for its XP or lamps instead of training.</div></div>
       <select class="sel" id="set_questPref"><option value="questfirst">Quest-first (saves 30% of its time)</option><option value="balanced">Balanced (saves half its time)</option><option value="strict">Strict (saves all of its time)</option></select></div>
-    <div class="set-row"><div><div class="t">Train recommended stats</div><div class="d">Treat the backend's recommended levels (43 Prayer, 20 HP and similar) as requirements.</div></div><label class="switch"><input type="checkbox" id="set_enforceRec"><span class="track"></span></label></div>
+    <div class="set-row"><div><div class="t">Train recommended stats</div><div class="d">Treat the backend's recommended levels (43 Prayer, 20 HP and similar) as requirements. Always on for ironmen.</div></div><label class="switch"><input type="checkbox" id="set_enforceRec"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest need websocket matchmaking.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Use Wintertodt</div><div class="d">Train Firemaking 50+ with MINIGAME:WINTERTODT.</div></div><label class="switch"><input type="checkbox" id="set_wintertodt"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Start fresh ironmen with IRON_STARTER_PART1</div><div class="d">When the list is empty and the start is a fresh ironman, the first autofill begins with the starter route.</div></div><label class="switch"><input type="checkbox" id="set_autoStarter"><span class="track"></span></label></div>
@@ -4358,11 +4358,13 @@ function undo(){
 
 function opts(extra){
   return Object.assign({mode:settings.mode, variety:settings.variety, capMin:settings.capMin, minChunk:12,
-    questXp:settings.questXp, enforceRec:settings.enforceRec, partner:settings.partner, defPure:settings.defPure,
+    /* ironmen always train recommended stats (the bot goes into fights prepared) */
+    questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure,
     wintertodt:settings.wintertodt, questUnlock:true, questFactor:QUEST_FACTOR[settings.questPref] || 0.3,
     gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, gatherFirst:!!settings.gatherFirst, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
 }
+function recOn(){ return settings.mode === 'iron' || !!settings.enforceRec; }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
 
 /* ---------------- Toasts ---------------- */
@@ -4510,7 +4512,7 @@ function renderBoard(){
     const qp = p.entry && p.entry.qp && !row.redundant ? `<span class="qp-chip">+${p.entry.qp} QP</span>` : '';
     const fixable = (p.entry && p.kind !== 'STARTER') || (p.skill && p.level);
     const issues = row.issues.length ? `<div class="issue-line">${ICON.warn}<span>Missing at this position:</span>${row.issues.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${fixable ? `<button class="fix-btn" title="Plan the missing quests and training directly above this task">Fix here</button>` : ''}</div>` : '';
-    const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && settings.enforceRec ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
+    const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && recOn() ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
     const red = row.redundant ? `<div class="muted-line">${esc(row.redundant)}</div>` : '';
     const note = p.entry && p.entry.note && !row.redundant && p.kind !== 'ACTIVITY' && p.kind !== 'STARTER' ? `<span class="note">${esc(p.entry.note)}</span>` : '';
     const xpl = !row.redundant && /^(QUEST|DIARY|MILESTONE|STARTER)$/.test(p.kind) ? xpLine(p, S, sim.states[i + 1] || sim.end) : '';
@@ -5620,6 +5622,9 @@ function bind(){
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
     ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    /* ironmen: recommended stats are always trained (shown on and locked) */
+    $('#set_enforceRec').checked = recOn(); $('#set_enforceRec').disabled = settings.mode === 'iron';
+    $('#set_enforceRec').closest('.set-row').title = settings.mode === 'iron' ? 'Always on for ironmen' : '';
     $('#set_questPref').value = settings.questPref;
     openModal('#settingsModal');
   });

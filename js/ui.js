@@ -103,11 +103,13 @@ function undo(){
 
 function opts(extra){
   return Object.assign({mode:settings.mode, variety:settings.variety, capMin:settings.capMin, minChunk:12,
-    questXp:settings.questXp, enforceRec:settings.enforceRec, partner:settings.partner, defPure:settings.defPure,
+    /* ironmen always train recommended stats (the bot goes into fights prepared) */
+    questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure,
     wintertodt:settings.wintertodt, questUnlock:true, questFactor:QUEST_FACTOR[settings.questPref] || 0.3,
     gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, gatherFirst:!!settings.gatherFirst, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
 }
+function recOn(){ return settings.mode === 'iron' || !!settings.enforceRec; }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
 
 /* ---------------- Toasts ---------------- */
@@ -255,7 +257,7 @@ function renderBoard(){
     const qp = p.entry && p.entry.qp && !row.redundant ? `<span class="qp-chip">+${p.entry.qp} QP</span>` : '';
     const fixable = (p.entry && p.kind !== 'STARTER') || (p.skill && p.level);
     const issues = row.issues.length ? `<div class="issue-line">${ICON.warn}<span>Missing at this position:</span>${row.issues.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${fixable ? `<button class="fix-btn" title="Plan the missing quests and training directly above this task">Fix here</button>` : ''}</div>` : '';
-    const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && settings.enforceRec ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
+    const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && recOn() ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
     const red = row.redundant ? `<div class="muted-line">${esc(row.redundant)}</div>` : '';
     const note = p.entry && p.entry.note && !row.redundant && p.kind !== 'ACTIVITY' && p.kind !== 'STARTER' ? `<span class="note">${esc(p.entry.note)}</span>` : '';
     const xpl = !row.redundant && /^(QUEST|DIARY|MILESTONE|STARTER)$/.test(p.kind) ? xpLine(p, S, sim.states[i + 1] || sim.end) : '';
@@ -1365,6 +1367,9 @@ function bind(){
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
     ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    /* ironmen: recommended stats are always trained (shown on and locked) */
+    $('#set_enforceRec').checked = recOn(); $('#set_enforceRec').disabled = settings.mode === 'iron';
+    $('#set_enforceRec').closest('.set-row').title = settings.mode === 'iron' ? 'Always on for ironmen' : '';
     $('#set_questPref').value = settings.questPref;
     openModal('#settingsModal');
   });
