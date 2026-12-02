@@ -864,7 +864,12 @@ function pickXpQuests(P, goalMap, o){
       if(e.type !== 'QUEST' || T.done.has(e.key) || chosen.has(e.key) || P.excluded(e.key, true)) continue;
       let saved = 0, lampSkill = null;
       const gains = [];
+      /* XP in a skill the quest itself needs at the goal level or more is no help reaching it
+         (Sleeping Giants needs 15 Smithing: no use toward a 15 Smithing goal) */
+      const reqs = mergedReqs(e, o);
+      const useless = s => reqs[s] && !reqs[s].rec && reqs[s].v >= (goalMap[s] || 0);
       for(const [s, x] of Object.entries(e.xp)){
+        if(useless(s)) continue;
         const need = Math.max(0, xpFor(goalMap[s] || 0) - T.xp[s]);
         if(!need) continue;
         const use = Math.min(x, need);
@@ -874,6 +879,7 @@ function pickXpQuests(P, goalMap, o){
       if(e.lamps && e.lamps.length){
         let bl = null;
         for(const s of Object.keys(goalMap)){
+          if(useless(s)) continue;
           const lx = lampGainFor(e, s, T, o);
           if(!lx) continue;
           const use = Math.min(lx, Math.max(0, xpFor(goalMap[s]) - T.xp[s] - (e.xp[s] || 0)));
