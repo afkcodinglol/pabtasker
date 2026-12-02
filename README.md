@@ -71,8 +71,19 @@ Your list and settings are saved in the browser's local storage.
   money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
   (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins and food for
   the quests ahead. Stealing valuables also drops blessed bone statuettes (125 shards each, about 60
-  shards an hour); they are banked, and later Prayer training (30+) uses them first.
+  shards an hour); they are banked, and later Prayer training (30+) uses them first. Bought supplies
+  count toward coins too: molten glass (sand and soda ash, 10 coins), sawmill planks for quests and
+  Mahogany Homes (100 / 250 / 500 / 1,500), and big costs are earned ahead at a pace of 60 minutes
+  of stealing per 90 minutes of other tasks.
+- **Ironman Herblore**: herbs come from herb runs, so Herblore only trains as far as the herbs banked
+  so far go, and it is trained late (after the runs have banked herbs). A plan that needs Herblore
+  past what quests give sets the herb runs up early; quests that need more Herblore than the banked
+  herbs reach wait while other goals are done, and any wait left is filled with useful gp-free
+  training (Wintertodt, Agility, Woodcutting, Fishing, Mining, Hunter).
 - **Hardcore ironman**: every plan opens with 9 Magic and Witch's House.
+- **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
+  Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
+  30 Strength) need those levels first.
 - **Pure mode**: never trains Defence, never puts a lamp on it, and skips quests that give Defence XP.
 - **Optimize, Shuffle and Variety**: optimize rebuilds the list from the tasks you added (everything the planner
   added is planned again with your current settings) and shows a summary of the changes; shuffle

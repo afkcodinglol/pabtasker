@@ -144,8 +144,22 @@ function bgRate(S, skill){
   }
   return r;
 }
+/* Herbs banked per hour of list time while herb runs go, by Farming level (a few patches every 80
+   minutes, about 6 to 9 herbs each: OSRS Wiki herb patch and Farming pages) */
+/* Herblore the quests alone reach (OSRS Wiki ironman guide: all Herblore quests give 9,350 XP, to 26):
+   below this, a Herblore requirement does not wait for herb runs */
+const HERB_QUEST_LEVEL = 25;
+const HERB_RUN_YIELD = [[9, 14], [32, 26], [62, 40]];
+function herbRate(S){
+  if(!S.bg || !S.bg['REPEATING:HERB_RUNS']) return 0;
+  let r = 0;
+  for(const [l, h] of HERB_RUN_YIELD) if(lvl(S, 'FARMING') >= l) r = h;
+  return r;
+}
 function tickBg(S, minutes){
   if(!S.bg || !(minutes > 0)) return;
+  const hr = herbRate(S);
+  if(hr){ if(!S.items) S.items = {}; S.items.herbs = (S.items.herbs || 0) + hr * minutes / 60; }
   const skills = new Set(Object.keys(S.bg).map(k => BG_RATES[k] && BG_RATES[k].skill).filter(Boolean));
   for(const s of skills){
     const top = Math.max(...Object.entries(S.bg).filter(([k]) => BG_RATES[k] && BG_RATES[k].skill === s).map(([, b]) => xpFor(b.target)));
@@ -229,6 +243,9 @@ function mergedReqs(e, o){
   });
   add(e.req, false);
   if(o.mode === 'iron') add(e.ireq, false);
+  /* the bot does most quest fights with magic; a melee-only fight (Holy Grail: Excalibur, Shadow of
+     the Storm: Silverlight) needs its melee levels first, on every account */
+  if(e.melee) add(e.melee, false);
   /* a recommended Prayer level (43 for Protect from Melee) is always required: the quest waits for it */
   const pr = Math.max((e.rec || {}).PRAYER || 0, o.mode === 'iron' ? (e.irec || {}).PRAYER || 0 : 0);
   if(pr) add({PRAYER:pr}, false);
@@ -264,6 +281,9 @@ function stockXp(m, S){
 }
 /* Highest level the banked ore takes the skill to */
 function stockLevel(m, S){ return lvlOf(S.xp[m.skill] + stockXp(m, S)); }
+/* planning keeps some stock in reserve, so later changes to the list (gathers, coin chunks) never
+   leave a chunk short */
+function stockLevelSafe(m, S){ return lvlOf(S.xp[m.skill] + stockXp(m, S) * 0.85); }
 function methodUsable(m, l, S, o, ignoreQuests){
   if(!(m.from <= l && l < m.to)) return false;
   if(!methRate(m, o)) return false;
@@ -490,8 +510,11 @@ function reqTrainMinutes(S, s, target, o){
   }
   const T = cloneState(S);
   let extra = 0;
+  /* ironman Herblore needs banked herbs: cost it as if they were there, times 3 for collecting them */
+  let factor = 1;
+  if(o.mode === 'iron' && s === 'HERBLORE'){ T.items = Object.assign({}, T.items, {herbs:1e9}); factor = 3; }
   for(let guard = 0; guard < 6; guard++){
-    const t = trainMinutes(T, s, target, o);
+    const t = trainMinutes(T, s, target, o) * factor;
     if(isFinite(t)) return t + extra;
     /* find the first level with no usable method and the quests that would fix it */
     let l = lvl(T, s);
@@ -599,6 +622,25 @@ function createPlanner(start, o){
     return {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${T} Farming (about ${Math.ceil(hours)}h of runs left): more seeds`};
   }
   P.emit = emit;
+  /* Ironman Herblore: herbs come from herb runs. With none banked, the runs are switched on and
+     Wintertodt passes the time while they collect (its supply crates hold herbs too) */
+  function herbStep(s, cur, T){
+    if(s !== 'HERBLORE' || o.mode !== 'iron' || cur < 3) return null;
+    const m = METHODS.HERBLORE.find(x => x.stock && x.from <= cur && cur < x.to);
+    if(!m || stockLevelSafe(m, S) > cur) return null;
+    if(!runsOn()){
+      /* herb runs need 22 Farming first (compost runs): the farming route quests get there */
+      if(lvl(S, 'FARMING') < 22 && o.farmRuns){ const f = skillChunk('FARMING', 22, `Farming 22 for herb runs: herbs for ${T} Herblore`); if(f && !f.stall && !f.skip) return f; }
+      startRuns('Herblore needs herbs');
+      if(!runsOn()) return {stall:true};
+    }
+    const r = herbRate(S);
+    if(!r) return {stall:true};
+    const herbs = Math.max(1, (xpFor(Math.min(T, cur + 1)) - S.xp.HERBLORE) / m.stockPer / 0.85 - ((S.items || {}).herbs || 0));
+    const hours = herbs / r;
+    const f = waitFiller(S, o, hours * 60, `While herb runs bank herbs for ${T} Herblore (about ${Math.ceil(hours * 10) / 10}h of runs)`);
+    return f || {stall:true};
+  }
 
   function excluded(k, ignoreCaps){
     const e = DB[k];
@@ -694,6 +736,9 @@ function createPlanner(start, o){
     const cands = [];
     for(const e of Object.values(DB)){
       if(e.type !== 'QUEST' || S.done.has(e.key) || needed.has(e.key) || excluded(e.key, true)) continue;
+      /* a quest that itself needs more of the skill than the level wanted is no help reaching it
+         (A Kingdom Divided needs 50 Herblore: no use toward 30) */
+      { const r = mergedReqs(e, o); if(defs.some(d => r[d.skill] && !r[d.skill].rec && r[d.skill].v > d.need)) continue; }
       let saved = 0;
       const gains = {};
       for(const sk of skills){
@@ -868,7 +913,7 @@ function createPlanner(start, o){
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
     if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
-    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk); if(fr) return fr; }
+    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T); if(fr) return fr; }
     /* A forced minigame method can't start below its entry level (e.g. Motherlode Mine at 30):
        train normally up to it first */
     if(forced){
@@ -887,7 +932,7 @@ function createPlanner(start, o){
     const nm = nextMilestone(s, cur);
     if(nm && nm.lvl < b) b = nm.lvl;
     if(meth && meth.to > cur && meth.to < b) b = meth.to;
-    const stockCap = () => { if(meth && meth.stock && o.mode === 'iron') b = Math.max(cur + 1, Math.min(b, stockLevel(meth, S))); };
+    const stockCap = () => { if(meth && meth.stock && o.mode === 'iron') b = Math.max(cur + 1, Math.min(b, stockLevelSafe(meth, S))); };
     stockCap();
     if(!forced){
       for(const m of (METHODS[s] || [])){
@@ -977,6 +1022,8 @@ function createPlanner(start, o){
     if(!act.length) return;
     /* with farm runs on, Farming goes last: the other training passes time while the runs earn XP */
     if(runsOn()) act.sort((a, b) => (a.skill === 'FARMING') - (b.skill === 'FARMING'));
+    /* ironmen: Herblore last of all, so the herb runs bank herbs while everything else trains */
+    if(o.mode === 'iron') act.sort((a, b) => (a.skill === 'HERBLORE') - (b.skill === 'HERBLORE'));
     let guard = 0;
     if(!J){
       for(const j of act){ while(!jobDone(j) && guard++ < 600) runJob(j); }
@@ -1011,6 +1058,16 @@ function createPlanner(start, o){
       /* quests already in the plan first; then any other quest that gives Prayer XP or lamps when it and
          every quest it needs can be done right now with no training (A Tail of Two Cats after Icthlarin's
          Little Helper) */
+      /* ironmen: a quest (or one it needs) wanting Herblore past what quests and banked herbs reach
+         waits for the herb runs: never pulled forward for Prayer */
+      const herbWaitFor = q => {
+        if(lvl(S, 'HERBLORE') >= 99) return false;
+        let h = 0;
+        for(const x of closure(q, '', new Map()).keys()) if(!S.done.has(x) && DB[x]){ const r = mergedReqs(DB[x], o).HERBLORE; if(r && !r.rec) h = Math.max(h, r.v); }
+        if(h <= Math.max(lvl(S, 'HERBLORE'), HERB_QUEST_LEVEL)) return false;
+        const hm = METHODS.HERBLORE.find(x => x.stock && x.from <= lvl(S, 'HERBLORE') && lvl(S, 'HERBLORE') < x.to);
+        return !hm || stockLevelSafe(hm, S) < h;
+      };
       const ready = q => { for(const x of closure(q, '', new Map()).keys()) if(!S.done.has(x) && (excluded(x) || missingReqs(DB[x], S, o).some(m => !m.rec && m.t !== 'pre'))) return false; return true; };
       for(const pass of [planned, Object.keys(DB)]){
         for(const q of pass){
@@ -1019,6 +1076,7 @@ function createPlanner(start, o){
           if(gain <= 0) continue;
           if(closure(q, '', new Map()).has(k)) continue;   /* it needs this quest first */
           if(pass !== planned && (excluded(q) || !ready(q))) continue;
+          if(herbWaitFor(q)) continue;
           if(!best || gain > best.gain) best = {q, gain};
         }
         if(best) break;
@@ -1043,6 +1101,8 @@ function createPlanner(start, o){
             for(const [sk, v] of Object.entries(mergedReqs(DB[x], o))) if(SKILLS.includes(sk) && !v.rec) need[sk] = Math.max(need[sk] || 0, v.v);
           }
           if(bad || (need.PRAYER || 0) > lvl(S, 'PRAYER')) continue;
+        /* ironmen: Herblore past what the banked herbs reach waits for herb runs: not a quick pull */
+        if(need.HERBLORE > Math.max(lvl(S, 'HERBLORE'), HERB_QUEST_LEVEL)){ const hm = METHODS.HERBLORE.find(x => x.stock && x.from <= lvl(S, 'HERBLORE') && lvl(S, 'HERBLORE') < x.to); if(!hm || stockLevelSafe(hm, S) < need.HERBLORE) continue; }
           for(const [sk, v] of Object.entries(need)){ const t = reqTrainMinutes(S, sk, v, o); if(!isFinite(t)){ bad = true; break; } mins += t; }
           if(bad) continue;
           const rate = gain / Math.max(10, mins);
@@ -1159,6 +1219,15 @@ function createPlanner(start, o){
       }
     }
     prefillQp(needed);
+    /* ironmen: a plan that will need Herblore past what quests give (Sir Amik Varze 45, A Kingdom
+       Divided 50) sets the herb runs up early, so the herbs are banked by then (OSRS Wiki ironman guide:
+       farm runs early, Herblore later) */
+    if(o.mode === 'iron' && o.farmRuns && depth === 1 && !runsOn() && !settingUp
+      && [...needed.keys()].some(k => !S.done.has(k) && DB[k] && (mergedReqs(DB[k], o).HERBLORE || {}).v > HERB_QUEST_LEVEL)){
+      const why = 'Herb runs early: Herblore later in the plan needs banked herbs';
+      if(lvl(S, 'FARMING') < 22) trainMany([{skill:'FARMING', target:22, why:`Farming 22 for herb runs (${why.toLowerCase()})`}]);
+      startRuns(why);
+    }
     let guard = 0;
     while(guard++ < 5000){
       for(const q of needed.keys()) planned.add(q);
@@ -1184,14 +1253,24 @@ function createPlanner(start, o){
         /* ironmen: once Prayer has its 43, lamps that need 30+ go on Herblore: the first time one comes
            up, Herblore is brought to 30 right before it (Herblore quests first, then a little training) */
         const nx = o.mode === 'iron' && !herbPrep && lamp30(DB[k]) && !finalRaw[k] ? lampNextSkill(o, S) : null;
-        if(nx && nx !== 'PRAYER' && lvl(S, nx) < 30 && (METHODS[nx] || []).length){
+        /* ironman Herblore needs banked herbs: only once the herb runs have banked enough for 30 */
+        const herbsLate = nx === 'HERBLORE' && (() => { const hm = METHODS.HERBLORE.find(x => x.stock && x.from <= lvl(S, 'HERBLORE') && lvl(S, 'HERBLORE') < x.to); return !hm || stockLevelSafe(hm, S) < 30; })();
+        if(nx && nx !== 'PRAYER' && lvl(S, nx) < 30 && (METHODS[nx] || []).length && !herbsLate){
           herbPrep = true;
           P.addSkill(nx, 30, `${SKILL_LABEL(nx)} 30 so lamps go on ${SKILL_LABEL(nx)} (next in your lamp priority)`);
           continue;
         }
         emit(finalRaw[k] || rawFor[k] || lampDefault(k) || DB[k].raw, needed.get(k)); continue;
       }
-      const waits = k => { if(!runsOn()) return 0; const m = miss(k); return m.length && m.every(x => x.t === 'skill' && x.skill === 'FARMING') ? 1 : 0; };
+      /* quests waiting on what farm runs earn go last: Farming from the runs, and (ironmen) Herblore
+         past what the banked herbs reach, so other goals pass the time while the runs collect */
+      const herbShort = need => { const hm = METHODS.HERBLORE.find(x => x.stock && x.from <= lvl(S, 'HERBLORE') && lvl(S, 'HERBLORE') < x.to); return !!hm && stockLevelSafe(hm, S) < need; };
+      const waits = k => {
+        const m = miss(k);
+        if(!m.length) return 0;
+        if(o.mode === 'iron' && lvl(S, 'HERBLORE') >= 3 && m.some(x => x.t === 'skill' && x.skill === 'HERBLORE' && x.need > HERB_QUEST_LEVEL && herbShort(x.need))) return 1;
+        return runsOn() && m.every(x => x.t === 'skill' && x.skill === 'FARMING') ? 1 : 0;
+      };
       avail.sort((a, b) => (waits(a) - waits(b)) || ((bonusKeys.has(b) ? 1 : 0) - (bonusKeys.has(a) ? 1 : 0)) || byPri(a, b));
       const blk = avail[0];
       const before = out.length + S.qp + needed.size;
@@ -1397,8 +1476,13 @@ function spreadTraining(list, start, o, recent){
     applyTask(S, it.p); tickBg(S, isFinite(m) ? m : 0); out.push(it.t);
     if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; } else prevSkill = null;
   };
-  const mainReady = it => !it.p.entry || it.p.kind === 'STARTER' || reqCount(it.p.entry, S) <= (it.base || 0);
+  /* a gather waits until the account can do it (when it could at its place in the list) */
+  const gatherBlocked = it => it.p.key === 'ACQUIRE' && typeof acquireBlocked === 'function'
+    && acquireBlocked(it.p.raw, S).length > acquireBlocked(it.p.raw, base.states[it.i]).length;
+  const mainReady = it => gatherBlocked(it) ? false : (!it.p.entry || it.p.kind === 'STARTER' || reqCount(it.p.entry, S) <= (it.base || 0));
   const chunkOk = it => {
+    /* a repeating task or minigame waits for what it needs (compost runs after Bone Voyage) */
+    if(it.p.kind === 'ACTIVITY' && it.p.entry && missingReqs(it.p.entry, S, o).some(m => !m.rec)) return false;
     if(lvl(S, it.p.skill) >= it.p.level) return true;
     /* Wintertodt planned after 50 Woodcutting (magic log rolls) stays after it */
     if(it.p.methodId === 'WT' && lvl(base.states[it.i], 'WOODCUTTING') >= 50 && lvl(S, 'WOODCUTTING') < 50) return false;
@@ -1414,7 +1498,7 @@ function spreadTraining(list, start, o, recent){
       if((e.xp && e.xp[it.p.skill]) || main[k].p.kind === 'STARTER') return false;
       /* farm runs earn by list time from when they start: training (Wintertodt while the runs catch up)
          stays after them */
-      if(BG_RATES[main[k].p.key]) return false;
+      if(BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key])) return false;   /* (runs already going: no barrier) */
       const ms = METHODS[it.p.skill] || [];
       if(ms.some(m => m.pre.includes(e.key))) return false;
     }
@@ -1481,6 +1565,23 @@ function xpMinutes(S, s, gain, o){
 /* Last pass over a finished list: a task still short only on Farming that farm runs earn in the
    background (later steps such as gathers can shorten the list a little) gets a Wintertodt session
    right before it, long enough for the runs to catch up (more seeds, Firemaking XP). */
+/* Something useful to do for about `mins` minutes while farm runs catch up: the lowest of Wintertodt
+   (Firemaking 50+, its crates hold seeds and herbs) and the gp-free gathering skills */
+const WAIT_SKILLS = ['AGILITY', 'WOODCUTTING', 'FISHING', 'MINING', 'HUNTER'];
+function waitFiller(S, o, mins, why){
+  const opts = [];
+  const fm = lvl(S, 'FIREMAKING');
+  if(fm >= 50 && fm < 99 && o.wintertodt !== false && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
+  for(const s of WAIT_SKILLS){ const l = lvl(S, s); const m = l < 99 && bestMethod(s, l, S, o, false, true); if(m && !m.gp) opts.push({s, l}); }
+  if(!opts.length) return null;
+  opts.sort((a, b) => a.l - b.l);
+  const c = opts[0];
+  const minsTo = b => c.wt ? (xpFor(b) - S.xp.FIREMAKING) / methRate(methodById('WT', c.l), o) * 60 : trainMinutes(S, c.s, b, o);
+  const want = Math.min(Math.max(mins, o.minChunk || 12), o.capMin || 120);
+  let b = c.l + 1;
+  while(b < 99 && minsTo(b + 1) <= want) b++;
+  return {raw: c.wt ? `MINIGAME:WINTERTODT:${b}` : `SKILL:${c.s}:${b}`, why: why + (c.wt ? ' (Wintertodt: its crates hold seeds and herbs too)' : '')};
+}
 function fixFarmWaits(list, start, o){
   let out = list.slice();
   for(let g = 0; g < 12; g++){
@@ -1497,6 +1598,45 @@ function fixFarmWaits(list, start, o){
     while(b < 99 && (xpFor(b) - S.xp.FIREMAKING) / rate * 60 < mins) b++;
     const name = s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw;
     out.splice(i, 0, {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${need} Farming for ${name}: more seeds`});
+  }
+  return fixCombatShort(fixHerbWaits(out, start, o), start, o);
+}
+/* A task left a combat level or two short after the lamps were placed (a lamp that went on another
+   skill in the end) gets a little melee training right before it */
+function fixCombatShort(list, start, o){
+  let out = list.slice();
+  for(let g = 0; g < 12; g++){
+    const s = simulate(out, start, o);
+    const i = s.rows.findIndex(r => r.issues.length && r.issues.every(m => m.t === 'cb'));
+    if(i < 0) break;
+    const S = cloneState(s.states[i]), need = s.rows[i].issues[0].need;
+    const sk = ['ATTACK', 'STRENGTH'].filter(k => !(o.defPure && k === 'DEFENCE')).sort((a, b) => lvl(S, a) - lvl(S, b))[0];
+    let T = lvl(S, sk);
+    while(T < 99 && combatLevel(S) < need){ T++; raise(S, sk, T); }
+    if(T <= lvl(s.states[i], sk)) break;
+    const name = s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw;
+    out.splice(i, 0, {raw:`SKILL:${sk}:${T}`, why:`${name} needs combat ${need}`});
+  }
+  return out;
+}
+/* Same for ironman Herblore: a Herblore task left without enough banked herbs (the list changed after
+   it was planned) gets Wintertodt right before it, long enough for the herb runs to bank them */
+function fixHerbWaits(list, start, o){
+  if(o.mode !== 'iron') return list;
+  let out = list.slice();
+  for(let g = 0; g < 60; g++){
+    const s = simulate(out, start, o);
+    const i = s.rows.findIndex(r => r.p.kind === 'SKILL' && r.p.skill === 'HERBLORE' && r.issues.some(m => m.t === 'text'));
+    if(i < 0) break;
+    const S = s.states[i], p = s.rows[i].p, cur = lvl(S, 'HERBLORE');
+    const m = METHODS.HERBLORE.find(x => x.stock && x.from <= cur && cur < x.to);
+    const r = herbRate(S);
+    if(!m || !r) break;
+    const herbs = (xpFor(p.level) - S.xp.HERBLORE) / m.stockPer * 1.05 - ((S.items || {}).herbs || 0);
+    if(herbs <= 0) break;
+    const f = waitFiller(S, o, herbs / r * 60, `While herb runs bank herbs for ${p.level} Herblore`);
+    if(!f) break;
+    out.splice(i, 0, f);
   }
   return out;
 }

@@ -216,7 +216,10 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
   'Law rune':240, 'Nature rune':180, 'Cosmic rune':100, 'Blood rune':400, 'Feather':3, 'Rope':18, 'Silk':30, 'Shantay pass':5,
   'Desert shirt':40, 'Desert robe':40, 'Desert boots':20, 'Bronze med helm':24, 'Iron chainbody':210, 'Karamjan rum':30,
   'Lobster pot':20, 'Saw':13, 'Knife':6, 'Rake':6, 'Seed dibber':6, 'Secateurs':5, 'Watering can':8, 'Gardening trowel':12,
-  'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5};
+  'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5,
+  /* molten glass: a bucket of sand and soda ash, 5 coins each at the charter ships; planks: the
+     sawmill fee (OSRS Wiki), logs gathered */
+  'Molten glass':10, 'Plank':100, 'Oak plank':250, 'Teak plank':500, 'Mahogany plank':1500};
 /* Stealing valuables (Civitas illa Fortis, 50 Thieving, Children of the Sun) is the ironman coin
    method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
@@ -559,6 +562,17 @@ function consumesMap(){
 function consumesItem(skill, id){ const m = consumesMap()[skill]; return !!(m && m[id]); }
 function consumeTraining(S, skill, gain){
   if(!S.items || !(gain > 0)) return;
+  /* ironman Herblore uses banked herbs: XP per herb by the potion made at each level */
+  if(skill === 'HERBLORE' && S.items.herbs){
+    let xp = S.xp.HERBLORE, left = gain;
+    while(left > 0 && S.items.herbs > 0){
+      const l = lvlOf(xp), m = METHODS.HERBLORE.find(x => x.stock && x.from <= l && l < x.to);
+      if(!m) break;
+      const step = Math.min(left, XP[Math.min(99, l + 1)] - xp || left);
+      S.items.herbs = Math.max(0, S.items.herbs - step / m.stockPer);
+      xp += step; left -= step;
+    }
+  }
   const m = Object.assign({}, consumesMap()[skill] || {});
   /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
   if(skill === 'SMITHING' && m['gold ore'] && !S.done.has('QUEST:FAMILY_CREST')) m['gold ore'] = 22.5;
@@ -578,7 +592,7 @@ const FM_LOGS = [['Logs',1,1,40], ['Oak logs',15,15,60], ['Willow logs',30,30,90
 /* Supplies an ironman gathers for a plain SKILL training task: [{name, qty}].
    Firemaking uses the best log the account can both burn and chop at each point, crediting the
    Woodcutting XP from chopping as it goes. Other skills use the method's supplies that ACQUIRE can gather. */
-function trainingSupplies(S, p, o, bridge){
+function trainingSupplies(S, p, o, bridge, all){
   const T = cloneState(S);
   const startXp = T.xp[p.skill];
   if(xpFor(p.level) <= startXp) return [];
@@ -588,7 +602,7 @@ function trainingSupplies(S, p, o, bridge){
     const lo = Math.max(startXp, XP[l]), hi = XP[l + 1];
     if(hi <= lo) continue;
     const gain = hi - lo;
-    const m = bestMethod(p.skill, l, T, o, false, true);
+    const m = bestMethod(p.skill, l, T, o, !!all, true);   /* costs (all): quest unlocks may be re-added later */
     if(!m || !m.gp) continue;   /* gp-free methods need nothing gathered */
     if(p.skill === 'FIREMAKING'){
       const log = FM_LOGS.filter(([, fl, wl]) => fl <= l && wl <= lvl(T, 'WOODCUTTING')).pop();
@@ -603,7 +617,7 @@ function trainingSupplies(S, p, o, bridge){
       if(a !== undefined && !(l >= a && l < (b || 99))) return;
       const made = (def.made || {})[n] || 0;
       if(made) madeXp.add(n);
-      if(canAcquire(n, T)) add(n, gain / (per + made));
+      if(all || canAcquire(n, T)) add(n, gain / (per + made));
     });
   }
   /* Firemaking reaching a better log's level: if Woodcutting is still short of chopping it, chop a
@@ -633,6 +647,9 @@ function gatherNeeds(e, S, o){
   for(const it of (QUEST_ITEMS[e.id] || [])){
     const d = ACQUIRE_ITEMS[it.name];
     if(!d || !d.pre.every(k => S.done.has(k))) continue;
+    /* ironmen: herbs and potions come from herb runs, so a gather that needs Herblore never pulls
+       Herblore training forward before the runs are going (Herblore is trained late on banked herbs) */
+    if(o.mode === 'iron' && d.req.HERBLORE && !(S.bg && S.bg['REPEATING:HERB_RUNS'])) continue;
     const wt = viaWintertodt(it.name, S, o);
     let req = wt ? d.wt.req : d.req;
     /* Wintertodt route: get 50 Woodcutting first so every game after it can roll magic logs */
@@ -736,7 +753,8 @@ function addAcquires(list, start, o){
   const doQuest = (t, p) => {
     if(busy.has(p.key) || S.done.has(p.key)) return;
     busy.add(p.key);
-    const cost = (QUEST_ITEMS[p.entry.id] || []).filter(it => it.name === 'Coins').reduce((a, it) => a + it.qty, 0);
+    const cost = (QUEST_ITEMS[p.entry.id] || []).filter(it => it.name === 'Coins').reduce((a, it) => a + it.qty, 0)
+      + (QUEST_ITEMS[p.entry.id] || []).filter(it => SHOP_PRICE[it.name] && !canAcquire(it.name, S)).reduce((a, it) => a + SHOP_PRICE[it.name] * it.qty, 0);
     const food = foodCost(p.entry);
     questGather(p);
     /* a quest that costs nothing never sends the plan off to make money (even if earlier costs left the
@@ -788,7 +806,9 @@ function addAcquires(list, start, o){
     coinTask(L, reason);
   };
   /* coins the next COIN_AHEAD_TASKS tasks spend (quest costs and shop items, food) from task `from` on */
-  const coinsAhead = from => base.slice(from, from + COIN_AHEAD_TASKS).reduce((a, t) => { const q = parseRaw(t.raw); return a + (q.kind === 'QUEST' && q.entry && !S.done.has(q.key) ? questCost(q.entry.id) + foodCost(q.entry) : 0); }, 0);
+  const coinsAhead = from => base.slice(from, from + COIN_AHEAD_TASKS).reduce((a, t, k) => { const q = parseRaw(t.raw);
+    return a + (q.kind === 'QUEST' && q.entry && !S.done.has(q.key) ? questCost(q.entry.id) + foodCost(q.entry) : 0)
+      + (q.kind === 'SKILL' && sim0.states[from + k] ? supplyCoins(sim0.states[from + k], q) : 0); }, 0);
   const gpAt = L => Math.round((xpFor(L) - Math.max(S.xp.THIEVING, XP[50])) * GP_PER_THIEVING_XP);
   /* stretch a chunk to at least COIN_CHUNK_MIN, then on while more is wanted, up to COIN_CHUNK_MAX */
   const chunkEnd = (L, want) => {
@@ -806,13 +826,31 @@ function addAcquires(list, start, o){
     sinceCoin = 0;
   };
   /* a short coin chunk between tasks, ahead of time, while the rest of the plan costs more than the bank */
+  /* Big costs further ahead (planks for Construction): earn at a pace the chunks can keep up with.
+     With at most COIN_CHUNK_MAX minutes of stealing per COIN_GAP_MIN of other tasks, a chunk is due
+     now when some later point's costs could not be made in the plan time left before it. */
+  const paceWant = () => {
+    const rate = (() => { const m = bestMethod('THIEVING', lvl(S, 'THIEVING'), S, o); return m ? methRate(m, o) * GP_PER_THIEVING_XP / 60 : 0; })();
+    if(!rate) return 0;
+    const duty = COIN_CHUNK_MAX / (COIN_CHUNK_MAX + COIN_GAP_MIN);
+    let cost = 0, time = 0, worst = 0;
+    for(let j = pos + 1; j < base.length && j < pos + 400; j++){
+      const q = parseRaw(base[j].raw), Sj = sim0.states[j];
+      if(q.kind === 'QUEST' && q.entry && !S.done.has(q.key)) cost += questCost(q.entry.id) + foodCost(q.entry);
+      if(q.kind === 'SKILL' && Sj) cost += supplyCoins(Sj, q);
+      const need = cost - coins;
+      if(need > 0 && need > rate * duty * time * 0.8) worst = Math.max(worst, need);
+      time += sim0.rows[j] ? sim0.rows[j].minutes || 0 : 0;
+    }
+    return worst;
+  };
   const coinChunk = () => {
     if(earning || sinceCoin < COIN_GAP_MIN || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
-    const want = coinsAhead(pos + 1) - coins;
+    const want = Math.max(coinsAhead(pos + 1) - coins, paceWant());
     if(want <= 0) return;
     let L = lvl(S, 'THIEVING') + 1;
     L = chunkEnd(L, want);
-    coinTask(L, `the quests ahead (about ${want.toLocaleString()} coins still to make)`);
+    coinTask(L, `the costs ahead (about ${want.toLocaleString()} coins still to make)`);
   };
   const placed = (p, mins) => { sinceCoin += mins; };
   /* Does the plan need more coins than the account has and the quests pay? Then stealing valuables
@@ -820,8 +858,10 @@ function addAcquires(list, start, o){
   const questCost = id => (QUEST_ITEMS[id] || []).reduce((a, it) => a + (it.name === 'Coins' ? it.qty : (SHOP_PRICE[it.name] || 0) * (TOOL_ITEMS.has(it.name) ? 1 : it.qty)), 0);
   let income = coins, spend = 0;
   const steelFor = new Set();
-  base.forEach(t => {
+  const sim0 = simulate(base, start, o);
+  base.forEach((t, bi) => {
     const p = parseRaw(t.raw);
+    if(p.kind === 'SKILL' && p.skill && p.level) spend += supplyCoins(sim0.states[bi], p);
     if(p.kind === 'STARTER' && !start.done.has('IRON_STARTER_PART1')) income += 50000;
     if(p.kind === 'QUEST' && p.entry && !start.done.has(p.key)){ income += COIN_REWARDS[p.entry.id] || 0; spend += questCost(p.entry.id) + foodCost(p.entry); }
     if(p.skill && STEEL_TOOL[p.skill] && (p.kind === 'SKILL' || p.kind === 'ACTIVITY')) steelFor.add(p.skill);
@@ -957,6 +997,7 @@ function addAcquires(list, start, o){
       if(lvl(S, 'CRAFTING') < 20){
         const p20 = parseRaw('SKILL:CRAFTING:20');
         gatherSupplies(p20);
+        paySupplies(p20);
         const m = taskMinutes(S, p20, o);
         out.push({raw:'SKILL:CRAFTING:20', why:t.why, glass}); applyTask(S, p20); placed(p20, m);
       }
@@ -965,6 +1006,7 @@ function addAcquires(list, start, o){
       continue;
     }
     gatherSupplies(p);
+    paySupplies(p);
     const m = taskMinutes(S, p, o);
     out.push(t);
     applyTask(S, p);
@@ -988,6 +1030,9 @@ function addAcquires(list, start, o){
     for(const [name, all] of plan){
       for(let left = all; left > 0;){
         const q = Math.min(left, maxQ); left -= q;
+        const price = q * SHOP_PRICE['Molten glass'];
+        if(price > coins) earnCoins(price, `${q} molten glass for Crafting ${to} (sand and soda ash)`);
+        coins -= price;
         const g0 = stock('Molten glass');
         push(`ACQUIRE:Molten glass,${g0 + 1}-${g0 + 1 + q}`, `${GLASS_WHY}Crafting ${to}: make ${q} molten glass for ${name.toLowerCase()} (sand and soda ash at a furnace, 20 XP each), ${g0 + 1} kept so it does not trigger again`);
         const h = stock(name);
@@ -995,6 +1040,26 @@ function addAcquires(list, start, o){
       }
     }
     if(lvl(S, 'CRAFTING') < to) raise(S, 'CRAFTING', to);
+  }
+  /* coins a training task's bought supplies cost (planks for Mahogany Homes, molten glass) */
+  function supplyCoins(S0, p){
+    if(p.kind !== 'SKILL' || !p.skill || !p.level || lvl(S0, p.skill) >= p.level) return 0;
+    if(p.skill === 'CRAFTING' && p.level > 20){
+      /* glassblowing past 20: one molten glass per item */
+      let n = 0;
+      for(const [, x, a, b] of GLASS_TIERS){
+        const lo = Math.max(S0.xp.CRAFTING, xpFor(a)), hi = Math.min(xpFor(p.level), xpFor(b));
+        if(hi > lo) n += Math.ceil((hi - lo) / (x + 20));
+      }
+      return n * SHOP_PRICE['Molten glass'] + supplyCoins(S0, parseRaw('SKILL:CRAFTING:20'));
+    }
+    return trainingSupplies(S0, p, o, false, true).reduce((a, it) => a + (SHOP_PRICE[it.name] || 0) * it.qty, 0);
+  }
+  function paySupplies(p){
+    const c = supplyCoins(S, p);
+    if(!c) return;
+    if(c > coins) earnCoins(c, `${SKILL_LABEL(p.skill)} ${p.level} supplies`);
+    coins -= c;
   }
   function gatherSupplies(p){
     /* ironman training that burns or uses supplies: gather them right before the task */
@@ -1085,7 +1150,23 @@ function gatherFirst(list, start, o){
 /* The last planning steps, shared by the page and the tests: gathers (ironmen), dropping training that
    gathering XP already covers (chopping for Firemaking, mining for bars) with the gathers rebuilt after
    so none is left behind for a dropped task, the farm-run safety net, and the final lamp check. */
+/* The rogue outfit doubles the house keys for stealing valuables: it goes in as soon as the account
+   has its 50 Agility and 50 Thieving, not wherever it sat in the list */
+function rogueOutfitEarly(list, start, o){
+  const at = list.findIndex(t => parseRaw(t.raw).key === 'MILESTONE:ROGUES_OUTFIT');
+  if(at < 0 || start.done.has('MILESTONE:ROGUES_OUTFIT')) return list;
+  const s = simulate(list, start, o);
+  for(let i = 0; i < at; i++){
+    const S = s.states[i + 1];
+    if(!S || lvl(S, 'AGILITY') < 50 || lvl(S, 'THIEVING') < 50) continue;
+    const out = list.slice(), [t] = out.splice(at, 1);
+    out.splice(i + 1, 0, t);
+    return simulate(out, start, o).issues > s.issues ? list : out;
+  }
+  return list;
+}
 function finishPlan(list, start, o, acquire){
+  list = rogueOutfitEarly(list, start, o);
   if(acquire){
     list = addAcquires(list, start, o);
     for(let g = 0; g < 4; g++){

@@ -986,6 +986,9 @@ function buildOptimized(){
       if(!seen.has(p.key)){ seen.add(p.key); goals.push({key:p.key, raw, why: picked ? t.why : (t.why || 'From your list').split(' | ')[0]}); }
       last = p.key; return;
     }
+    /* ironman farm runs (compost, herb, tree) are set up by the planner itself, after Bone Voyage and
+       Wintertodt: your own copies are not re-anchored */
+    if(settings.mode === 'iron' && settings.farmRuns && /^REPEATING:(COMPOST_RUNS|HERB_RUNS|TREE_RUNS)/.test(p.key || '')) return;
     if((p.kind === 'SKILL' || p.kind === 'ACTIVITY') && p.skill && p.level){ skillGoals.push({skill:p.skill, level:p.level, methodId:p.methodId, i}); return; }
     anchors.push({raw:t.raw, why:t.why || '', after:last});
   });

@@ -54,6 +54,7 @@ function q(id, name, qp, len, req, pre, xp, ex){
     rec:parseKV(ex.rec), ireq:parseKV(ex.ireq), irec:parseKV(ex.irec),
     any: ex.any ? [ex.any[0], ex.any[1].map(normKey)] : null,
     partner:!!ex.partner, mini:!!ex.mini, noIron:!!ex.noIron, series:ex.series || '', note:ex.note || '', lamp:ex.lamp || '',
+    melee:parseKV(ex.melee || ''),
     /* XP lamps: [xp, count, allowed skills (null = any), minimum level in that skill] */
     lamps:(ex.lamps || []).map(l => ({xp:l[0], n:l[1], skills:l[2] ? l[2].split(',').map(k => SHORT[k] || k) : null, min:l[3] || 1}))};
 }
@@ -126,7 +127,7 @@ q('FISHING_CONTEST','Fishing Contest',1,'n','FIS:10','','FIS:2437');
 q('A_PORCINE_OF_INTEREST','A Porcine of Interest',1,'n','','','SLA:1000',{rec:'MAG:35,HP:20'});
 q('ANIMAL_MAGNETISM','Animal Magnetism',1,'i','SLA:18,CRA:19,RNG:30,WC:35','THE_RESTLESS_GHOST,ERNEST_THE_CHICKEN,PRIEST_IN_PERIL','CRA:1000,FLE:1000,SLA:1000,WC:2500');
 q('MERLINS_CRYSTAL',"Merlin's Crystal",6,'i','MAG:35,HP:20','','FM:1000');
-q('HOLY_GRAIL','Holy Grail',2,'i','ATT:20,MAG:35,HP:20','MERLINS_CRYSTAL','DEF:15300,PRA:11000');
+q('HOLY_GRAIL','Holy Grail',2,'i','ATT:20,MAG:35,HP:20','MERLINS_CRYSTAL','DEF:15300,PRA:11000',{melee:'ATT:40,STR:40',note:'Black Knight Titan is fought in melee with Excalibur: 40 Attack and 40 Strength'});
 q('DRAGON_SLAYER_I','Dragon Slayer I',2,'e','QP:32,MAG:41','','DEF:18650,STR:18650',{rec:'PRA:43'});
 q('LOST_CITY','Lost City',3,'e','CRA:31,WC:36,MAG:39','','CRA:1500,WC:1500');
 q('WHAT_LIES_BELOW','What Lies Below',1,'i','RC:35,MAG:35,HP:20,MIN:42','RUNE_MYSTERIES','DEF:2000,RC:8000');
@@ -151,7 +152,7 @@ q('DEMON_SLAYER','Demon Slayer',3,'n','','','',{rec:'ATT:20,STR:20,HP:20',lamp:'
 q('UNDERGROUND_PASS','Underground Pass',5,'e','RNG:25,PRA:43,AGI:50','BIOHAZARD','AGI:3000,ATT:3000',{note:'80+ combat recommended so spiders do not aggro'});
 q('THE_GOLEM','The Golem',1,'n','CRA:20,THI:25','','CRA:1000,THI:1000');
 q('SHADOW_OF_THE_STORM','Shadow of the Storm',1,'i','CRA:30','THE_GOLEM,DEMON_SLAYER','',{lamp:'10,000 combat XP',lamps:[[10000,1,'ATT,STR,DEF,HP,RNG,MAG']],
-  rec:'CB:50', ireq:'ATT:40,STR:30', note:'Agrith-Naar (level 100) is fought in melee with Silverlight: melee stats first'});
+  rec:'CB:50', melee:'ATT:40,STR:30', note:'Agrith-Naar (level 100) is fought in melee with Silverlight: 40 Attack and 30 Strength first'});
 q('GHOSTS_AHOY','Ghosts Ahoy',2,'i','AGI:25,COO:20','PRIEST_IN_PERIL,THE_RESTLESS_GHOST','PRA:2400');
 q('MAKING_HISTORY','Making History',3,'i','','PRIEST_IN_PERIL,THE_RESTLESS_GHOST','CRA:1000,PRA:1000');
 q('MOUNTAIN_DAUGHTER','Mountain Daughter',2,'i','AGI:20,MAG:9','','ATT:1000,PRA:2000');
@@ -405,11 +406,14 @@ const METHODS = {
           /* Ironmen: default Magic method (no jewellery or alch supplies needed). Regular accounts: variety alternative */
           /* XP per book scales with level */
           ...[[7,30,20000],[30,50,35000],[50,70,50000],[70,99,65000]].map(([a,b,r]) => M(a,b,r,'Arceuus Library',{alt:'main',id:'LIB_MAG',raw:'MINIGAME:LIBRARY:{L}',pre:'X_MARKS_THE_SPOT'}))],
+  /* Ironmen: herbs come from herb runs (and Wintertodt crates), so Herblore only trains as far as the
+     herbs banked so far go (stock 'Herbs', XP per herb by potion). With the herbs banked, making the
+     potions is quick (about 1,000 an hour). The OSRS Wiki ironman guide: bank herbs, train later. */
   HERBLORE: [M(1,3,0,'Druidic Ritual unlock',{unlock:'DRUIDIC_RITUAL'}),
-             M(3,26,60000,'Attack potions',{irate:12000,pre:'DRUIDIC_RITUAL',gp:1}),
-             M(26,38,150000,'Energy potions',{irate:15000,pre:'DRUIDIC_RITUAL',gp:1}),
-             M(38,52,200000,'Prayer potions',{irate:18000,pre:'DRUIDIC_RITUAL',gp:1}),
-             M(52,99,280000,'Super energy potions',{irate:20000,pre:'DRUIDIC_RITUAL',gp:1})],
+             M(3,26,60000,'Attack potions',{irate:25000,pre:'DRUIDIC_RITUAL',gp:1,stock:'Herbs',stockPer:25,ilabel:'Attack potions (banked herbs)'}),
+             M(26,38,150000,'Energy potions',{irate:67000,pre:'DRUIDIC_RITUAL',gp:1,stock:'Herbs',stockPer:67.5,ilabel:'Energy potions (banked herbs)'}),
+             M(38,52,200000,'Prayer potions',{irate:87000,pre:'DRUIDIC_RITUAL',gp:1,stock:'Herbs',stockPer:87.5,ilabel:'Prayer potions (banked herbs)'}),
+             M(52,99,280000,'Super energy potions',{irate:117000,pre:'DRUIDIC_RITUAL',gp:1,stock:'Herbs',stockPer:117.5,ilabel:'Super energy potions (banked herbs)'})],
   WOODCUTTING: [M(1,15,8000,'Regular trees'), M(15,35,20000,'Oak trees near Varrock'), M(35,60,45000,'Teak trees'), M(60,99,65000,'Teak trees')],
   MINING: [M(1,15,9000,'Powermine copper (Varrock east)'), M(15,30,20000,'Powermine iron (Isle of Souls)'),
            M(30,45,30000,'Powermine iron (Isle of Souls)'), M(45,60,40000,'Powermine iron (Isle of Souls)'),
