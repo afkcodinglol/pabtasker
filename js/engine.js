@@ -622,6 +622,72 @@ function createPlanner(start, o){
     return {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${T} Farming (about ${Math.ceil(hours)}h of runs left): more seeds`};
   }
   P.emit = emit;
+  /* Ironman Prayer from 30: blessed bone shards banked from stealing valuables (statuettes). Short of
+     them, stealing valuables comes first, enough Thieving for the shards (and coins) the Prayer needs */
+  function shardStep(s, cur, T){
+    if(s !== 'PRAYER' || o.mode !== 'iron' || cur < 30) return null;
+    const m = METHODS.PRAYER.find(x => x.stock && x.from <= cur && cur < x.to);
+    if(!m || stockLevelSafe(m, S) > cur) return null;
+    /* Prayer from quests first (the user's rule: quests to 43): any quest that gives Prayer XP or a
+       Prayer lamp and can be done right now with no training */
+    if(cur < prayerTop(o)){
+      let best = null;
+      /* a Prayer quest already in this plan comes first (it is done anyway): Holy Grail, One Small Favour */
+      for(const k of planned){
+        const e = DB[k];
+        if(!e || e.type !== 'QUEST' || S.done.has(k) || excluded(k) || unlockTried.has(k)) continue;
+        const gain = (e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o);
+        if(gain <= 0 || (best && gain <= best.gain)) continue;
+        let need = 0, herb = 0;
+        for(const x of closure(k, '', new Map()).keys()) if(!S.done.has(x) && DB[x]){ const r = mergedReqs(DB[x], o); need = Math.max(need, (r.PRAYER || {}).v || 0); if(r.HERBLORE && !r.HERBLORE.rec) herb = Math.max(herb, r.HERBLORE.v); }
+        if(need > cur || herb > Math.max(lvl(S, 'HERBLORE'), HERB_QUEST_LEVEL)) continue;
+        best = {k, gain};
+      }
+      if(!best) for(const e of Object.values(DB)){
+        if(e.type !== 'QUEST' || S.done.has(e.key) || excluded(e.key) || unlockTried.has(e.key)) continue;
+        const gain = (e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o);
+        if(gain <= 0 || (best && gain <= best.gain)) continue;
+        let ok = true;
+        for(const x of closure(e.key, '', new Map()).keys()) if(!S.done.has(x) && (excluded(x) || missingReqs(DB[x], S, o).some(q => !q.rec && q.t !== 'pre'))){ ok = false; break; }
+        if(ok) best = {k:e.key, gain};
+      }
+      /* then quests whose requirements need training, when that takes less time than stealing the
+         same Prayer XP in shards (37.5 Thieving XP per Prayer XP) */
+      if(!best && typeof SHARDS_PER_THIEVING_XP !== 'undefined'){
+        const th = bestMethod('THIEVING', Math.max(50, lvl(S, 'THIEVING')), S, o, true);
+        const thRate = th ? methRate(th, o) : 60000;
+        let bestRate = 0;
+        for(const e of Object.values(DB)){
+          if(e.type !== 'QUEST' || S.done.has(e.key) || excluded(e.key) || unlockTried.has(e.key)) continue;
+          const gain = Math.min((e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o), xpFor(T) - S.xp.PRAYER);
+          if(gain < 1000) continue;
+          const need = {}; let mins = 0, bad = false;
+          for(const x of closure(e.key, '', new Map()).keys()){
+            if(S.done.has(x)) continue;
+            if(excluded(x)){ bad = true; break; }
+            mins += entryMinutes(DB[x], o);
+            for(const [sk, v] of Object.entries(mergedReqs(DB[x], o))) if(SKILLS.includes(sk) && !v.rec) need[sk] = Math.max(need[sk] || 0, v.v);
+          }
+          if(bad || (need.PRAYER || 0) > cur) continue;
+          if(need.HERBLORE > Math.max(lvl(S, 'HERBLORE'), HERB_QUEST_LEVEL)) continue;
+          for(const [sk, v] of Object.entries(need)){ const t = reqTrainMinutes(S, sk, v, o); if(!isFinite(t)){ bad = true; break; } mins += t; }
+          if(bad) continue;
+          const shardMins = gain / m.stockPer / SHARDS_PER_THIEVING_XP / thRate * 60;
+          if(mins > shardMins) continue;
+          const rate = gain / Math.max(10, mins);
+          if(rate > bestRate){ bestRate = rate; best = {k:e.key, gain}; }
+        }
+      }
+      if(best){ unlockTried.add(best.k); return {unlock:[best.k], why:`Prayer toward ${T}: ${best.gain.toLocaleString()} Prayer XP from ${DB[best.k].name} before stealing for shards`}; }
+    }
+    if(typeof SHARDS_PER_THIEVING_XP === 'undefined' || lvl(S, 'THIEVING') >= 99) return null;
+    const goal = Math.min(T, cur + 1 + Math.floor((T - cur) / 2));
+    const shards = (xpFor(goal) - S.xp.PRAYER) / m.stockPer / 0.85 - ((S.items || {})[m.stock.toLowerCase()] || 0);
+    const thXp = Math.max(S.xp.THIEVING, xpFor(50)) + shards / SHARDS_PER_THIEVING_XP;
+    let L = lvlOf(thXp); if(xpFor(L) < thXp) L++;
+    L = Math.min(99, Math.max(lvl(S, 'THIEVING') + 1, L));
+    return skillChunk('THIEVING', L, `Stealing valuables for blessed bone shards: ${goal} Prayer (about ${Math.ceil(shards)} shards from statuettes)`);
+  }
   /* Ironman Herblore: herbs come from herb runs. With none banked, the runs are switched on and
      Wintertodt passes the time while they collect (its supply crates hold herbs too) */
   function herbStep(s, cur, T){
@@ -913,7 +979,7 @@ function createPlanner(start, o){
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
     if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
-    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T); if(fr) return fr; }
+    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T) || shardStep(s, cur, T); if(fr) return fr; }
     /* A forced minigame method can't start below its entry level (e.g. Motherlode Mine at 30):
        train normally up to it first */
     if(forced){

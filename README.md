@@ -70,8 +70,12 @@ Your list and settings are saved in the browser's local storage.
   food for every quest with a fight, coin rewards). Coin quests go first; if the plan still needs more,
   money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
   (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins and food for
-  the quests ahead. Stealing valuables also drops blessed bone statuettes (125 shards each, about 60
-  shards an hour); they are banked, and later Prayer training (30+) uses them first. Bought supplies
+  the quests ahead. When the plan needs a lot of coins (or reaches 50 Agility anyway), Agility goes to 50
+  in short chunks right after the unlock and the rogue outfit comes next: its double house keys make
+  stealing valuables about 15% faster, so the coin chunks wait for it (coins needed right away first). Stealing valuables also drops blessed bone statuettes (12/6,250 per valuable, 125
+  shards each: Thieving 50 to 60 banks about 920 shards, 4,600 Prayer XP). Ironman Prayer from 30 runs
+  on those banked shards: Prayer quests come first (ones already in the plan, then ones worth their
+  training), and any Prayer still short gets stealing valuables for the shards it needs. Bought supplies
   count toward coins too: molten glass (sand and soda ash, 10 coins), sawmill planks for quests and
   Mahogany Homes (100 / 250 / 500 / 1,500), and big costs are earned ahead at a pace of 60 minutes
   of stealing per 90 minutes of other tasks.

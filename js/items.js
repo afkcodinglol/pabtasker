@@ -224,12 +224,12 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
    method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
 const GP_PER_THIEVING_XP = 1.2;
-/* Stealing valuables also drops blessed bone statuettes: 12/6,250 per container searched (wardrobe,
-   chest, jewellery case), each broken into 125 blessed bone shards (OSRS Wiki). At about 250 searches
-   in an hour of about 87,500 XP that is about 60 shards an hour (fewer at lower levels), so 0.0007
-   shards per Thieving XP:
-   slow, but they bank up for Prayer (30+, 5 XP each at the Teomat). */
-const SHARDS_PER_THIEVING_XP = 0.0007;
+/* Stealing valuables also drops blessed bone statuettes: 12/6,250 from the wardrobe, chest and jewellery
+   case loot rolls, one roll per valuable (45 Thieving XP each), and a statuette breaks into 125 blessed
+   bone shards (OSRS Wiki): 12/6,250 x 125 / 45 = about 0.0053 shards per Thieving XP, 3 to 4 statuettes
+   an hour. Shards give 5 Prayer XP each with blessed wine (30+ Prayer, the Teomat): Thieving 50 to 60
+   banks about 920 shards, about 4,600 Prayer XP (42 to 43). */
+const SHARDS_PER_THIEVING_XP = 12 / 6250 * 125 / 45;
 function valuablesShardsFor(S, target){
   if(!S.done.has('QUEST:CHILDREN_OF_THE_SUN')) return 0;
   const from = Math.max(S.xp.THIEVING, xpFor(50)), to = xpFor(Math.min(99, target));
@@ -825,6 +825,28 @@ function addAcquires(list, start, o){
     coins += got;
     sinceCoin = 0;
   };
+  /* The rogue outfit (50 Agility, 50 Thieving) doubles the house keys, so stealing valuables earns about
+     15% more an hour: right after the unlock, Agility goes to 50 in short chunks between tasks, then the
+     outfit, and only then the ahead-of-time coin chunks (coins needed right away still come first) */
+  const OUTFIT = 'MILESTONE:ROGUES_OUTFIT';
+  let rogueOk = false;   /* set once the plan's coin needs are known (below) */
+  const rogueWanted = () => rogueOk && !S.done.has(OUTFIT) && !!DB[OUTFIT];
+  const rogueChunk = () => {
+    if(!rogueWanted() || !valuablesOn() || earning) return false;
+    const cur = lvl(S, 'AGILITY');
+    if(cur < 50){
+      let b = cur + 1;
+      while(b < 50 && trainMinutes(S, 'AGILITY', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
+      const raw = `SKILL:AGILITY:${b}`;
+      out.push({raw, why:`${GP_WHY}Agility ${b} toward 50 for the rogue outfit (double house keys: stealing valuables earns more)`});
+      applyTask(S, parseRaw(raw));
+      return true;
+    }
+    coinKeys.add(OUTFIT);
+    out.push({raw:OUTFIT, why:`${GP_WHY}rogue outfit before stealing valuables for coins (double house keys)`});
+    applyTask(S, parseRaw(OUTFIT));
+    return true;
+  };
   /* a short coin chunk between tasks, ahead of time, while the rest of the plan costs more than the bank */
   /* Big costs further ahead (planks for Construction): earn at a pace the chunks can keep up with.
      With at most COIN_CHUNK_MAX minutes of stealing per COIN_GAP_MIN of other tasks, a chunk is due
@@ -845,6 +867,7 @@ function addAcquires(list, start, o){
     return worst;
   };
   const coinChunk = () => {
+    if(rogueChunk()) return;
     if(earning || sinceCoin < COIN_GAP_MIN || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
     const want = Math.max(coinsAhead(pos + 1) - coins, paceWant());
     if(want <= 0) return;
@@ -871,6 +894,19 @@ function addAcquires(list, start, o){
   const inBase = new Set(base.map(t => parseRaw(t.raw).key));
   COIN_QUESTS.forEach(id => { const k = 'QUEST:' + id; if(!start.done.has(k) && !inBase.has(k)) income += COIN_REWARDS[id] - questCost(id); });
   const needGp = spend > income;
+  /* the outfit pays when the plan reaches 50 Agility anyway, or when it needs enough coins that the
+     faster stealing (about 14% less time) makes up for half the Agility training */
+  if(needGp && o.mode === 'iron'){
+    /* (by the plan's requirements, not its Agility tasks: those can be dropped once the outfit's own
+       Agility chunks cover them) */
+    const agiFree = lvl(sim0.end, 'AGILITY') >= 50 || base.some(t => { const q = parseRaw(t.raw); const r = q.entry && mergedReqs(q.entry, o).AGILITY; return r && !r.rec && r.v >= 50; });
+    const stealMins = (spend - income) / (62000 * GP_PER_THIEVING_XP) * 60;
+    const agiMins = trainMinutes(start, 'AGILITY', 50, o);
+    rogueOk = agiFree || (isFinite(agiMins) && stealMins * 0.14 >= agiMins * 0.5);
+  }
+  /* a pass that already chose the outfit keeps it (later passes drop the plan's own Agility tasks
+     that its chunks made redundant) */
+  if(o.mode === 'iron' && list.some(t => (t.why || '').startsWith(GP_WHY) && /rogue outfit/.test(t.why || ''))) rogueOk = true;
   let floorAt = 0;
   /* money comes first: right after the ironman starter / hardcore opener, before the combat route,
      whose quests already need food */
@@ -977,7 +1013,7 @@ function addAcquires(list, start, o){
     const p = parseRaw(t.raw);
     if(needGp && !unlocked && pos >= floorAt && p.kind !== 'STARTER' && !t.hc) unlockValuables();
     /* a coin quest pulled earlier: skip its later copy */
-    if(p.kind === 'QUEST' && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
+    if((p.kind === 'QUEST' || p.kind === 'MILESTONE') && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
     if(p.kind === 'STARTER' && !S.done.has('IRON_STARTER_PART1')) coins += 50000;
     if(p.kind === 'SKILL' && p.skill === 'THIEVING' && p.level && valuablesOn() && lvl(S, 'THIEVING') < p.level)
       coins += Math.round((xpFor(p.level) - Math.max(S.xp.THIEVING, XP[50])) * GP_PER_THIEVING_XP);

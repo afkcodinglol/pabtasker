@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-01 19:16</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-01 19:40</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -1085,8 +1085,8 @@ const METHODS = {
   RANGED: CRAB.map(([a,b,r]) => M(a,b,Math.round(r*1.05),'Crabs (ranged)')),
   HITPOINTS: [],
   PRAYER: [M(1,99,250000,'Dragon bones at gilded altar',{irate:8000,ilabel:'Bones at altar (limited supply)',gp:1}),
-           M(30,99,0,'Blessed bone shards',{irate:55000,isuffix:':SHARDS'}),
-           /* shards already banked from stealing valuables (blessed bone statuettes): offering them is quick */
+           /* Blessed bone shards come from stealing valuables (blessed bone statuettes): Prayer from 30 runs
+              on the shards banked so far; the planner adds stealing valuables when it needs more */
            M(30,99,0,'Banked blessed bone shards',{irate:200000,isuffix:':SHARDS',stock:'Blessed bone shards',stockPer:5,ilabel:'Blessed bone shards (banked from stealing valuables)'})],
   /* Ironmen skip Imp Catcher (imp bead drops): Witch's Potion plus the X Marks the Spot and Client of Kourend lamps on Magic reach 10 */
   MAGIC: [M(1,7,0,'No method: quest XP',{unlock:'WITCHS_POTION,IMP_CATCHER',iunlock:'WITCHS_POTION,X_MARKS_THE_SPOT,CLIENT_OF_KOUREND'}),
@@ -1143,9 +1143,10 @@ const METHODS = {
   THIEVING: [M(1,5,3000,'Pickpocket men'), M(5,99,15000,'Cake stall'), M(25,99,45000,'Fruit stalls',{pre:'CLIENT_OF_KOUREND'}),
              M(45,99,150000,'Blackjacking',{irate:0,pre:'THE_FEUD'}),
              /* Stealing valuables: 45 XP and 55 coins per valuable. The OSRS Wiki estimates 72k XP/h at 50,
-                80k at 60, 93k at 70, 95k at 80, 100k at 90; without the rogue outfit (double house keys, so
-                more time burgling) about 15% less: about 62k XP and 76k coins an hour at 50 */
-             ...[[50,60,62000],[60,70,68000],[70,80,79000],[80,90,81000],[90,99,85000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN'}))],
+                80k at 60, 93k at 70, 95k at 80, 100k at 90 with the rogue outfit (double house keys, so more
+                of the hour is spent burgling); without it about 15% less: about 62k XP and 76k coins an hour */
+             ...[[50,60,62000],[60,70,68000],[70,80,79000],[80,90,81000],[90,99,85000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN'})),
+             ...[[50,60,72000],[60,70,80000],[70,80,93000],[80,90,95000],[90,99,100000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN,MILESTONE:ROGUES_OUTFIT',ilabel:'Stealing valuables (rogue outfit)'}))],
   SLAYER: [M(1,30,10000,'Slayer tasks (point boosting)'), M(30,60,18000,'Slayer tasks'), M(60,99,28000,'Slayer tasks (burst, cannon)')],
   HUNTER: [M(1,9,5000,'Crimson swifts (Isle of Souls)'), M(9,15,8000,'Copper longtails (Isle of Souls)'),
            M(15,43,22000,'Ruby harvest and bird snaring (Piscatoris)'), M(43,99,55000,'Falconry'),
@@ -1862,6 +1863,72 @@ function createPlanner(start, o){
     return {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${T} Farming (about ${Math.ceil(hours)}h of runs left): more seeds`};
   }
   P.emit = emit;
+  /* Ironman Prayer from 30: blessed bone shards banked from stealing valuables (statuettes). Short of
+     them, stealing valuables comes first, enough Thieving for the shards (and coins) the Prayer needs */
+  function shardStep(s, cur, T){
+    if(s !== 'PRAYER' || o.mode !== 'iron' || cur < 30) return null;
+    const m = METHODS.PRAYER.find(x => x.stock && x.from <= cur && cur < x.to);
+    if(!m || stockLevelSafe(m, S) > cur) return null;
+    /* Prayer from quests first (the user's rule: quests to 43): any quest that gives Prayer XP or a
+       Prayer lamp and can be done right now with no training */
+    if(cur < prayerTop(o)){
+      let best = null;
+      /* a Prayer quest already in this plan comes first (it is done anyway): Holy Grail, One Small Favour */
+      for(const k of planned){
+        const e = DB[k];
+        if(!e || e.type !== 'QUEST' || S.done.has(k) || excluded(k) || unlockTried.has(k)) continue;
+        const gain = (e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o);
+        if(gain <= 0 || (best && gain <= best.gain)) continue;
+        let need = 0, herb = 0;
+        for(const x of closure(k, '', new Map()).keys()) if(!S.done.has(x) && DB[x]){ const r = mergedReqs(DB[x], o); need = Math.max(need, (r.PRAYER || {}).v || 0); if(r.HERBLORE && !r.HERBLORE.rec) herb = Math.max(herb, r.HERBLORE.v); }
+        if(need > cur || herb > Math.max(lvl(S, 'HERBLORE'), HERB_QUEST_LEVEL)) continue;
+        best = {k, gain};
+      }
+      if(!best) for(const e of Object.values(DB)){
+        if(e.type !== 'QUEST' || S.done.has(e.key) || excluded(e.key) || unlockTried.has(e.key)) continue;
+        const gain = (e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o);
+        if(gain <= 0 || (best && gain <= best.gain)) continue;
+        let ok = true;
+        for(const x of closure(e.key, '', new Map()).keys()) if(!S.done.has(x) && (excluded(x) || missingReqs(DB[x], S, o).some(q => !q.rec && q.t !== 'pre'))){ ok = false; break; }
+        if(ok) best = {k:e.key, gain};
+      }
+      /* then quests whose requirements need training, when that takes less time than stealing the
+         same Prayer XP in shards (37.5 Thieving XP per Prayer XP) */
+      if(!best && typeof SHARDS_PER_THIEVING_XP !== 'undefined'){
+        const th = bestMethod('THIEVING', Math.max(50, lvl(S, 'THIEVING')), S, o, true);
+        const thRate = th ? methRate(th, o) : 60000;
+        let bestRate = 0;
+        for(const e of Object.values(DB)){
+          if(e.type !== 'QUEST' || S.done.has(e.key) || excluded(e.key) || unlockTried.has(e.key)) continue;
+          const gain = Math.min((e.xp.PRAYER || 0) + lampGainFor(e, 'PRAYER', S, o), xpFor(T) - S.xp.PRAYER);
+          if(gain < 1000) continue;
+          const need = {}; let mins = 0, bad = false;
+          for(const x of closure(e.key, '', new Map()).keys()){
+            if(S.done.has(x)) continue;
+            if(excluded(x)){ bad = true; break; }
+            mins += entryMinutes(DB[x], o);
+            for(const [sk, v] of Object.entries(mergedReqs(DB[x], o))) if(SKILLS.includes(sk) && !v.rec) need[sk] = Math.max(need[sk] || 0, v.v);
+          }
+          if(bad || (need.PRAYER || 0) > cur) continue;
+          if(need.HERBLORE > Math.max(lvl(S, 'HERBLORE'), HERB_QUEST_LEVEL)) continue;
+          for(const [sk, v] of Object.entries(need)){ const t = reqTrainMinutes(S, sk, v, o); if(!isFinite(t)){ bad = true; break; } mins += t; }
+          if(bad) continue;
+          const shardMins = gain / m.stockPer / SHARDS_PER_THIEVING_XP / thRate * 60;
+          if(mins > shardMins) continue;
+          const rate = gain / Math.max(10, mins);
+          if(rate > bestRate){ bestRate = rate; best = {k:e.key, gain}; }
+        }
+      }
+      if(best){ unlockTried.add(best.k); return {unlock:[best.k], why:`Prayer toward ${T}: ${best.gain.toLocaleString()} Prayer XP from ${DB[best.k].name} before stealing for shards`}; }
+    }
+    if(typeof SHARDS_PER_THIEVING_XP === 'undefined' || lvl(S, 'THIEVING') >= 99) return null;
+    const goal = Math.min(T, cur + 1 + Math.floor((T - cur) / 2));
+    const shards = (xpFor(goal) - S.xp.PRAYER) / m.stockPer / 0.85 - ((S.items || {})[m.stock.toLowerCase()] || 0);
+    const thXp = Math.max(S.xp.THIEVING, xpFor(50)) + shards / SHARDS_PER_THIEVING_XP;
+    let L = lvlOf(thXp); if(xpFor(L) < thXp) L++;
+    L = Math.min(99, Math.max(lvl(S, 'THIEVING') + 1, L));
+    return skillChunk('THIEVING', L, `Stealing valuables for blessed bone shards: ${goal} Prayer (about ${Math.ceil(shards)} shards from statuettes)`);
+  }
   /* Ironman Herblore: herbs come from herb runs. With none banked, the runs are switched on and
      Wintertodt passes the time while they collect (its supply crates hold herbs too) */
   function herbStep(s, cur, T){
@@ -2153,7 +2220,7 @@ function createPlanner(start, o){
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
     if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
-    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T); if(fr) return fr; }
+    if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T) || shardStep(s, cur, T); if(fr) return fr; }
     /* A forced minigame method can't start below its entry level (e.g. Motherlode Mine at 30):
        train normally up to it first */
     if(forced){
@@ -3177,12 +3244,12 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
    method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
 const GP_PER_THIEVING_XP = 1.2;
-/* Stealing valuables also drops blessed bone statuettes: 12/6,250 per container searched (wardrobe,
-   chest, jewellery case), each broken into 125 blessed bone shards (OSRS Wiki). At about 250 searches
-   in an hour of about 87,500 XP that is about 60 shards an hour (fewer at lower levels), so 0.0007
-   shards per Thieving XP:
-   slow, but they bank up for Prayer (30+, 5 XP each at the Teomat). */
-const SHARDS_PER_THIEVING_XP = 0.0007;
+/* Stealing valuables also drops blessed bone statuettes: 12/6,250 from the wardrobe, chest and jewellery
+   case loot rolls, one roll per valuable (45 Thieving XP each), and a statuette breaks into 125 blessed
+   bone shards (OSRS Wiki): 12/6,250 x 125 / 45 = about 0.0053 shards per Thieving XP, 3 to 4 statuettes
+   an hour. Shards give 5 Prayer XP each with blessed wine (30+ Prayer, the Teomat): Thieving 50 to 60
+   banks about 920 shards, about 4,600 Prayer XP (42 to 43). */
+const SHARDS_PER_THIEVING_XP = 12 / 6250 * 125 / 45;
 function valuablesShardsFor(S, target){
   if(!S.done.has('QUEST:CHILDREN_OF_THE_SUN')) return 0;
   const from = Math.max(S.xp.THIEVING, xpFor(50)), to = xpFor(Math.min(99, target));
@@ -3778,6 +3845,28 @@ function addAcquires(list, start, o){
     coins += got;
     sinceCoin = 0;
   };
+  /* The rogue outfit (50 Agility, 50 Thieving) doubles the house keys, so stealing valuables earns about
+     15% more an hour: right after the unlock, Agility goes to 50 in short chunks between tasks, then the
+     outfit, and only then the ahead-of-time coin chunks (coins needed right away still come first) */
+  const OUTFIT = 'MILESTONE:ROGUES_OUTFIT';
+  let rogueOk = false;   /* set once the plan's coin needs are known (below) */
+  const rogueWanted = () => rogueOk && !S.done.has(OUTFIT) && !!DB[OUTFIT];
+  const rogueChunk = () => {
+    if(!rogueWanted() || !valuablesOn() || earning) return false;
+    const cur = lvl(S, 'AGILITY');
+    if(cur < 50){
+      let b = cur + 1;
+      while(b < 50 && trainMinutes(S, 'AGILITY', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
+      const raw = `SKILL:AGILITY:${b}`;
+      out.push({raw, why:`${GP_WHY}Agility ${b} toward 50 for the rogue outfit (double house keys: stealing valuables earns more)`});
+      applyTask(S, parseRaw(raw));
+      return true;
+    }
+    coinKeys.add(OUTFIT);
+    out.push({raw:OUTFIT, why:`${GP_WHY}rogue outfit before stealing valuables for coins (double house keys)`});
+    applyTask(S, parseRaw(OUTFIT));
+    return true;
+  };
   /* a short coin chunk between tasks, ahead of time, while the rest of the plan costs more than the bank */
   /* Big costs further ahead (planks for Construction): earn at a pace the chunks can keep up with.
      With at most COIN_CHUNK_MAX minutes of stealing per COIN_GAP_MIN of other tasks, a chunk is due
@@ -3798,6 +3887,7 @@ function addAcquires(list, start, o){
     return worst;
   };
   const coinChunk = () => {
+    if(rogueChunk()) return;
     if(earning || sinceCoin < COIN_GAP_MIN || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
     const want = Math.max(coinsAhead(pos + 1) - coins, paceWant());
     if(want <= 0) return;
@@ -3824,6 +3914,19 @@ function addAcquires(list, start, o){
   const inBase = new Set(base.map(t => parseRaw(t.raw).key));
   COIN_QUESTS.forEach(id => { const k = 'QUEST:' + id; if(!start.done.has(k) && !inBase.has(k)) income += COIN_REWARDS[id] - questCost(id); });
   const needGp = spend > income;
+  /* the outfit pays when the plan reaches 50 Agility anyway, or when it needs enough coins that the
+     faster stealing (about 14% less time) makes up for half the Agility training */
+  if(needGp && o.mode === 'iron'){
+    /* (by the plan's requirements, not its Agility tasks: those can be dropped once the outfit's own
+       Agility chunks cover them) */
+    const agiFree = lvl(sim0.end, 'AGILITY') >= 50 || base.some(t => { const q = parseRaw(t.raw); const r = q.entry && mergedReqs(q.entry, o).AGILITY; return r && !r.rec && r.v >= 50; });
+    const stealMins = (spend - income) / (62000 * GP_PER_THIEVING_XP) * 60;
+    const agiMins = trainMinutes(start, 'AGILITY', 50, o);
+    rogueOk = agiFree || (isFinite(agiMins) && stealMins * 0.14 >= agiMins * 0.5);
+  }
+  /* a pass that already chose the outfit keeps it (later passes drop the plan's own Agility tasks
+     that its chunks made redundant) */
+  if(o.mode === 'iron' && list.some(t => (t.why || '').startsWith(GP_WHY) && /rogue outfit/.test(t.why || ''))) rogueOk = true;
   let floorAt = 0;
   /* money comes first: right after the ironman starter / hardcore opener, before the combat route,
      whose quests already need food */
@@ -3930,7 +4033,7 @@ function addAcquires(list, start, o){
     const p = parseRaw(t.raw);
     if(needGp && !unlocked && pos >= floorAt && p.kind !== 'STARTER' && !t.hc) unlockValuables();
     /* a coin quest pulled earlier: skip its later copy */
-    if(p.kind === 'QUEST' && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
+    if((p.kind === 'QUEST' || p.kind === 'MILESTONE') && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
     if(p.kind === 'STARTER' && !S.done.has('IRON_STARTER_PART1')) coins += 50000;
     if(p.kind === 'SKILL' && p.skill === 'THIEVING' && p.level && valuablesOn() && lvl(S, 'THIEVING') < p.level)
       coins += Math.round((xpFor(p.level) - Math.max(S.xp.THIEVING, XP[50])) * GP_PER_THIEVING_XP);

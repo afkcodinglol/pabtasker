@@ -396,8 +396,8 @@ const METHODS = {
   RANGED: CRAB.map(([a,b,r]) => M(a,b,Math.round(r*1.05),'Crabs (ranged)')),
   HITPOINTS: [],
   PRAYER: [M(1,99,250000,'Dragon bones at gilded altar',{irate:8000,ilabel:'Bones at altar (limited supply)',gp:1}),
-           M(30,99,0,'Blessed bone shards',{irate:55000,isuffix:':SHARDS'}),
-           /* shards already banked from stealing valuables (blessed bone statuettes): offering them is quick */
+           /* Blessed bone shards come from stealing valuables (blessed bone statuettes): Prayer from 30 runs
+              on the shards banked so far; the planner adds stealing valuables when it needs more */
            M(30,99,0,'Banked blessed bone shards',{irate:200000,isuffix:':SHARDS',stock:'Blessed bone shards',stockPer:5,ilabel:'Blessed bone shards (banked from stealing valuables)'})],
   /* Ironmen skip Imp Catcher (imp bead drops): Witch's Potion plus the X Marks the Spot and Client of Kourend lamps on Magic reach 10 */
   MAGIC: [M(1,7,0,'No method: quest XP',{unlock:'WITCHS_POTION,IMP_CATCHER',iunlock:'WITCHS_POTION,X_MARKS_THE_SPOT,CLIENT_OF_KOUREND'}),
@@ -454,9 +454,10 @@ const METHODS = {
   THIEVING: [M(1,5,3000,'Pickpocket men'), M(5,99,15000,'Cake stall'), M(25,99,45000,'Fruit stalls',{pre:'CLIENT_OF_KOUREND'}),
              M(45,99,150000,'Blackjacking',{irate:0,pre:'THE_FEUD'}),
              /* Stealing valuables: 45 XP and 55 coins per valuable. The OSRS Wiki estimates 72k XP/h at 50,
-                80k at 60, 93k at 70, 95k at 80, 100k at 90; without the rogue outfit (double house keys, so
-                more time burgling) about 15% less: about 62k XP and 76k coins an hour at 50 */
-             ...[[50,60,62000],[60,70,68000],[70,80,79000],[80,90,81000],[90,99,85000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN'}))],
+                80k at 60, 93k at 70, 95k at 80, 100k at 90 with the rogue outfit (double house keys, so more
+                of the hour is spent burgling); without it about 15% less: about 62k XP and 76k coins an hour */
+             ...[[50,60,62000],[60,70,68000],[70,80,79000],[80,90,81000],[90,99,85000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN'})),
+             ...[[50,60,72000],[60,70,80000],[70,80,93000],[80,90,95000],[90,99,100000]].map(([a,b,r]) => M(a,b,0,'Stealing valuables',{irate:r,pre:'CHILDREN_OF_THE_SUN,MILESTONE:ROGUES_OUTFIT',ilabel:'Stealing valuables (rogue outfit)'}))],
   SLAYER: [M(1,30,10000,'Slayer tasks (point boosting)'), M(30,60,18000,'Slayer tasks'), M(60,99,28000,'Slayer tasks (burst, cannon)')],
   HUNTER: [M(1,9,5000,'Crimson swifts (Isle of Souls)'), M(9,15,8000,'Copper longtails (Isle of Souls)'),
            M(15,43,22000,'Ruby harvest and bird snaring (Piscatoris)'), M(43,99,55000,'Falconry'),
