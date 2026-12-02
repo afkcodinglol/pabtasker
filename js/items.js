@@ -219,7 +219,13 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
   'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5,
   /* molten glass: a bucket of sand and soda ash, 5 coins each at the charter ships; planks: the
      sawmill fee (OSRS Wiki), logs gathered */
-  'Molten glass':10, 'Plank':100, 'Oak plank':250, 'Teak plank':500, 'Mahogany plank':1500};
+  'Molten glass':10, 'Swamp paste':42, 'Plank':100,
+  'Bread':12, 'Cake':50, 'Pot of flour':10, 'Cabbage':1, 'Onion':3, 'Lemon':2, 'Raw chicken':1, 'Stew':20, 'Papyrus':10,
+  'Bag of salt':10, 'Empty sack':1, 'Seaweed':5, 'Compost':20, 'Raw cod':10, 'Raw sardine':10, 'Raw mackerel':15, 'Raw tuna':40,
+  'Raw shark':170, 'Pink skirt':2, 'Fake beard':1, 'Kharidian headpiece':1, 'Bolt of cloth':650, 'Bronze axe':16, 'Steel longsword':500,
+  'Steel mace':225, 'Steel warhammer':640, 'Steel dagger':125, 'Black dagger':240, 'Mithril 2h sword':2600, 'Black full helm':1372,
+  'Black platebody':3840, 'Black platelegs':1920, 'Steel platebody':2000, 'Steel platelegs':1000, 'Cooked meat':4, 'Cup of tea':10,
+  'Spice':230, 'Iron spear':91, 'Mithril axe':520, 'Steel full helm':715, 'Oak plank':250, 'Teak plank':500, 'Mahogany plank':1500};
 /* Stealing valuables (Civitas illa Fortis, 50 Thieving, Children of the Sun) is the ironman coin
    method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
@@ -353,6 +359,16 @@ const ACQUIRE_ITEMS = (() => {
      it stays on the shopping list) */
   add("Beer|Asgarnian ale|Wizard's mind bomb|Vodka|Karamjan rum");
   add('Shantay pass|Desert shirt|Desert robe|Desert boots|Bronze med helm|Iron chainbody');
+  /* swamp paste: shops (Khazard General Store 42, Seb's Shipyard Supplies 39, charter ship traders 75) */
+  add('Swamp paste');
+  /* other quest items NPC shops sell (OSRS Wiki shop tables; shops behind a late unlock left out) */
+  add('Bread|Cake|Pot of flour|Cabbage|Onion|Lemon|Raw chicken|Stew|Papyrus|Bag of salt|Empty sack|Seaweed|Compost');
+  add('Raw cod|Raw sardine|Raw mackerel|Raw tuna|Raw shark');   /* Frankie's Fishing Emporium */
+  add('Pink skirt|Fake beard|Kharidian headpiece|Bolt of cloth');
+  add('Bronze axe|Steel longsword|Steel mace|Steel warhammer|Steel dagger|Black dagger|Mithril 2h sword');
+  add('Black full helm|Black platebody|Black platelegs|Steel platebody|Steel platelegs');
+  add('Cooked meat', '', 'PLAGUE_CITY');   /* West Ardougne general store */
+  add('Cup of tea|Spice|Iron spear|Mithril axe|Steel full helm', '', 'CHILDREN_OF_THE_SUN');   /* Varlamore shops */
   add('Potato seed|Onion seed|Cabbage seed|Marigold seed');
   /* Mining */
   add('Clay|Copper ore|Tin ore', 'MIN:1');
