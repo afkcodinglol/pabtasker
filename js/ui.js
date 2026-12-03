@@ -1705,32 +1705,42 @@ function applyOpener(){
   toast('Hardcore: 9 Magic and Witch\'s House now come first. Undo is available.');
 }
 
-/* ---- Click sounds: a soft, low "thock" like a lubed tactile keyboard, made with Web Audio (no sound
-   files). Buttons give a plain click; switching something on gives a slightly brighter one, off a deeper
-   one. Each click varies its pitch a little so repeats don't sound mechanical. Settings > Click sounds. */
-let audioCtx = null;
+/* ---- Click sounds: real key recordings (NK Cream, from Mechvibes; KEY_SOUNDS in sounds.js), played
+   with Web Audio. Buttons play one of five letter keys at random; switching something on plays the enter
+   key, off the spacebar. Each press shifts the pitch a touch so repeats don't sound identical.
+   Settings > Click sounds. */
+let audioCtx = null, keyBufs = null;
+function keyBuffers(){
+  if(keyBufs) return keyBufs;
+  keyBufs = {};
+  for(const [kind, list] of Object.entries(KEY_SOUNDS)){
+    keyBufs[kind] = [];
+    list.forEach(b64 => {
+      const bin = atob(b64), u = new Uint8Array(bin.length);
+      for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      /* an offline context decodes without starting audio (no autoplay warning); the buffers play in any context */
+      new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100).decodeAudioData(u.buffer)
+        .then(buf => keyBufs[kind].push(buf)).catch(() => {});
+    });
+  }
+  return keyBufs;
+}
 function clickSound(kind, force){
   if(!settings.sound && !force) return;
   try{
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if(audioCtx.state === 'suspended') audioCtx.resume();
-    const ctx = audioCtx, t = ctx.currentTime + 0.002;
-    const pitch = (kind === 'on' ? 1.2 : kind === 'off' ? 0.82 : 1) * (1 + (Math.random() - 0.5) * 0.08);
-    const out = ctx.createGain(); out.gain.value = 0.45; out.connect(ctx.destination);
-    /* body: a short, round low tone dropping in pitch (the keycap bottoming out) */
-    const o = ctx.createOscillator(), og = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(240 * pitch, t); o.frequency.exponentialRampToValueAtTime(110 * pitch, t + 0.05);
-    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.32, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-    o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.09);
-    /* top: a muffled tick of filtered noise (the "creamy" part: low-passed, no sharp click) */
-    const n = Math.floor(ctx.sampleRate * 0.028), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
-    for(let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), ng = ctx.createGain();
-    src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 1900 * pitch; f.Q.value = 0.8; ng.gain.value = 0.22;
-    src.connect(f); f.connect(ng); ng.connect(out); src.start(t);
+    const bufs = (keyBuffers()[kind] || []).length ? keyBufs[kind] : keyBufs.click;
+    if(!bufs || !bufs.length) return;   /* still decoding (first click after loading) */
+    const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+    src.buffer = bufs[Math.floor(Math.random() * bufs.length)];
+    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.06;
+    g.gain.value = 0.55;
+    src.connect(g); g.connect(audioCtx.destination); src.start();
   }catch(e){}
 }
+/* decode the recordings once the page has loaded, so the first button already clicks */
+window.addEventListener('load', () => { try{ keyBuffers(); }catch(e){} });
 /* buttons click as they go down (like a key); toggles and filter buttons sound on or off */
 document.addEventListener('pointerdown', e => {
   if(e.button !== 0) return;

@@ -21,9 +21,9 @@ The layout follows the window size. Wide windows show Library, Task plan and Acc
 narrower window (a half-screen window, a laptop) the page scrolls instead. Library and Task plan each get
 about a screen of height, and Account goes full width underneath. Very narrow windows stack all three panels.
 
-Buttons sink slightly when pressed and give a soft keyboard click (brighter when something switches on,
-deeper when it switches off). The sound is made in the page, with no sound files, and can be turned off
-in Planner settings (Click sounds).
+Buttons sink slightly when pressed and play a keyboard click: the "NK Cream (original by Ryan)" sound pack
+that comes with the Mechvibes app, trimmed and embedded in the page (letter keys for buttons, enter when
+something switches on, the spacebar when it switches off). Turn it off in Planner settings (Click sounds).
 
 ## Features
 
