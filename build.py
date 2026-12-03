@@ -7,5 +7,14 @@ def inline(m):
 html = re.sub(r'<script src="([^"]+)"></script>', inline, html)
 import datetime
 html = html.replace('{{BUILD}}', datetime.datetime.now().strftime('%Y-%m-%d %H:%M'))
+# Version v1.N: N = commits since the v1.0.0 release tag, counting the commit this build goes into
+# (build, then commit), so every pushed update goes up by one
+import subprocess
+try:
+    n = int(subprocess.check_output(['git', 'rev-list', '--count', 'v1.0.0..HEAD'], cwd=root, text=True).strip()) + 1
+    version = f'v1.{n}'
+except Exception:
+    version = 'v1'
+html = html.replace('{{VERSION}}', version)
 (root / 'TaskSequencer.html').write_text(html, encoding='utf-8')
-print('wrote', len(html), 'bytes')
+print('wrote', len(html), 'bytes,', version)

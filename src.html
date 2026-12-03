@@ -27,6 +27,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .brand{display:flex;align-items:center;gap:12px}
 .brand h1{font-size:1.15rem;color:var(--gold);letter-spacing:.3px}
 .brand p{font-size:.78rem;color:var(--muted);margin-top:1px}
+.brand .ver{margin-left:6px;padding:1px 7px;border:1px solid var(--gold-soft);border-radius:9px;color:var(--gold-hi);font-family:Consolas,monospace;font-size:.72rem;font-weight:400;letter-spacing:0;vertical-align:2px}
 .brand .build{margin-left:8px;color:var(--dim);font-family:Consolas,monospace;font-size:.7rem}
 .top-stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .stat{display:flex;flex-direction:column;align-items:flex-end;padding:4px 12px;border-left:1px solid var(--border-soft)}
@@ -460,7 +461,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build {{BUILD}}</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">{{VERSION}}</span></h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build {{BUILD}}</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 

@@ -142,6 +142,10 @@ python build.py
 
 Then reload `TaskSequencer.html`. Commit the rebuilt file along with your changes so the download stays current.
 
+The version shown next to the title (top left) is `v1.N`, where N counts the commits since the `v1.0.0`
+release tag, including the commit the build goes into, so every pushed update goes up by one. The build
+date and time is shown under the title.
+
 ## Contributing
 
 Issues and pull requests are welcome, especially corrections to quest requirements, XP rewards, item lists
