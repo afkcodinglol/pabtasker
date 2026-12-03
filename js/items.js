@@ -390,7 +390,7 @@ const ACQUIRE_ITEMS = (() => {
   add('Steel nails');
   /* Woodcutting */
   add('Logs', 'WC:1'); add('Oak logs', 'WC:15'); add('Willow logs', 'WC:30');
-  add('Maple logs', 'WC:45'); add('Yew logs', 'WC:60'); add('Magic logs', 'WC:75');
+  add('Maple logs', 'WC:45'); add('Yew logs', 'WC:60'); add('Magic logs', 'WC:75'); add('Redwood logs', 'WC:90');
   /* Crafting */
   add('Molten glass');
   add('Leather|Hard leather');
@@ -474,7 +474,7 @@ const INV_UNIT = {FIREMAKING:27, SMITHING:27, CRAFTING:27, MAGIC:27, COOKING:28,
 /* XP an ironman earns gathering an item itself: [skill, XP each] */
 const GATHER_XP = {
   'Logs':['WOODCUTTING',25], 'Oak logs':['WOODCUTTING',37.5], 'Willow logs':['WOODCUTTING',67.5], 'Maple logs':['WOODCUTTING',100],
-  'Yew logs':['WOODCUTTING',175], 'Magic logs':['WOODCUTTING',250],
+  'Yew logs':['WOODCUTTING',175], 'Magic logs':['WOODCUTTING',250], 'Redwood logs':['WOODCUTTING',380],
   'Clay':['MINING',5], 'Copper ore':['MINING',17.5], 'Tin ore':['MINING',17.5], 'Iron ore':['MINING',35], 'Coal':['MINING',50],
   'Gold ore':['MINING',65], 'Granite':['MINING',50],
   'Iron bar':['SMITHING',12.5], 'Silver bar':['SMITHING',13.7], 'Steel bar':['SMITHING',17.5],
@@ -607,6 +607,8 @@ function consumeTraining(S, skill, gain){
     }
   }
   const m = Object.assign({}, consumesMap()[skill] || {});
+  /* Firemaking can only burn the logs its level allows (oak logs from 15) */
+  if(skill === 'FIREMAKING') FM_LOGS.forEach(([n, fl]) => { if(fl > lvl(S, 'FIREMAKING')) delete m[n.toLowerCase()]; });
   /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
   if(skill === 'SMITHING' && m['gold ore'] && !S.done.has('QUEST:FAMILY_CREST')) m['gold ore'] = 22.5;
   const groups = new Map();
@@ -622,6 +624,39 @@ function consumeTraining(S, skill, gain){
 }
 /* Firemaking logs: [name, Firemaking level, Woodcutting level, Firemaking XP each] */
 const FM_LOGS = [['Logs',1,1,40], ['Oak logs',15,15,60], ['Willow logs',30,30,90], ['Maple logs',45,45,135], ['Yew logs',60,60,202.5], ['Magic logs',75,75,303.8]];
+/* Vale Totems logs (OSRS Wiki, Vale Totems): [name, Fletching level, Woodcutting level, Fletching XP per log].
+   A totem takes 5 logs of one kind (1 to build it, 4 bows to decorate it): oak 254.8 XP a totem, willow
+   634.4, maple 1,007.2, yew 1,635.2, magic 3,103.6, redwood 3,787.2. The backend uses the best banked logs
+   the level allows (then chops more), so ironmen gather them first. Normal logs can't be used. */
+const VALE_LOGS = [['Oak logs',20,15,51], ['Willow logs',35,30,126.9], ['Maple logs',50,45,201.4], ['Yew logs',65,60,327], ['Magic logs',80,75,620.7], ['Redwood logs',90,90,757.4]];
+const LOG_NAMES = new Set(FM_LOGS.concat(VALE_LOGS).map(l => l[0]));
+/* the logs a training task burns or fletches: Firemaking (SKILL task) or Vale Totems */
+const logTable = p => p.methodId === 'VALE' ? VALE_LOGS : p.kind === 'SKILL' && p.skill === 'FIREMAKING' ? FM_LOGS : null;
+/* the log used at level l with Woodcutting wc: the best one both allow (Vale Totems below 20 Fletching: oak) */
+function logAt(logs, l, wc){
+  const ok = logs.filter(([, fl, wl]) => fl <= l && wl <= wc).pop();
+  if(ok) return ok;
+  return logs === VALE_LOGS && wc >= logs[0][2] ? logs[0] : null;
+}
+/* Vale Totems uses banked logs up, the best the Fletching level allows first */
+function consumeVale(S, target){
+  if(!S.items) return;
+  let xp = S.xp.FLETCHING;
+  const goal = xpFor(target), used = {};
+  const left$ = id => (S.items[id] || 0) - (used[id] || 0);
+  while(xp < goal){
+    const l = lvlOf(xp), hi = Math.min(goal, XP[Math.min(99, l + 1)] || goal);
+    let left = Math.max(1, hi - xp);
+    const usable = VALE_LOGS.filter(([n, fl]) => (fl <= l || n === VALE_LOGS[0][0]) && left$(n.toLowerCase()) > 0).reverse();
+    for(const [n, , , x] of usable){
+      if(left <= 0) break;
+      const id = n.toLowerCase(), use = Math.min(left$(id), left / x);
+      used[id] = (used[id] || 0) + use; left -= use * x;
+    }
+    xp = hi;
+  }
+  for(const [id, u] of Object.entries(used)) S.items[id] = Math.max(0, S.items[id] - Math.ceil(u - 1e-9));
+}
 /* Supplies an ironman gathers for a plain SKILL training task: [{name, qty}].
    Firemaking uses the best log the account can both burn and chop at each point, crediting the
    Woodcutting XP from chopping as it goes. Other skills use the method's supplies that ACQUIRE can gather. */
@@ -631,14 +666,17 @@ function trainingSupplies(S, p, o, bridge, all){
   if(xpFor(p.level) <= startXp) return [];
   const need = new Map(), madeXp = new Set();
   const add = (n, q) => need.set(n, (need.get(n) || 0) + q);
+  const logs = logTable(p);
   for(let l = lvlOf(startXp); l < p.level; l++){
     const lo = Math.max(startXp, XP[l]), hi = XP[l + 1];
     if(hi <= lo) continue;
     const gain = hi - lo;
-    const m = bestMethod(p.skill, l, T, o, !!all, true);   /* costs (all): quest unlocks may be re-added later */
-    if(!m || !m.gp) continue;   /* gp-free methods need nothing gathered */
-    if(p.skill === 'FIREMAKING'){
-      const log = FM_LOGS.filter(([, fl, wl]) => fl <= l && wl <= lvl(T, 'WOODCUTTING')).pop();
+    const m = logs === VALE_LOGS ? null : bestMethod(p.skill, l, T, o, !!all, true);   /* costs (all): quest unlocks may be re-added later */
+    if(logs !== VALE_LOGS && (!m || !m.gp)) continue;   /* gp-free methods need nothing gathered */
+    if(logs){
+      /* logs: the best the level and Woodcutting allow, chopped as it goes (Woodcutting XP) */
+      const log = logAt(logs, l, lvl(T, 'WOODCUTTING'));
+      if(!log) continue;
       const q = gain / log[3];
       add(log[0], q);
       T.xp.WOODCUTTING += q * GATHER_XP[log[0]][1];
@@ -657,10 +695,10 @@ function trainingSupplies(S, p, o, bridge, all){
      few extra of the current log so the next task can switch straight away (logs to 15 Woodcutting
      for oaks at 15, not normal logs up to 30). Only when more Firemaking training follows. */
   let br = null;
-  if(p.skill === 'FIREMAKING' && bridge){
+  if(logs && bridge){
     const wc = lvl(T, 'WOODCUTTING');
-    const cur = FM_LOGS.filter(([, fl, wl]) => fl < p.level && wl <= wc).pop();
-    const next = FM_LOGS.filter(([, fl]) => fl <= p.level).pop();
+    const cur = logs.filter(([, fl, wl]) => fl < p.level && wl <= wc).pop();
+    const next = logs.filter(([, fl]) => fl <= p.level).pop();
     if(cur && next && next !== cur && next[2] > wc && need.has(cur[0])){
       const extra = Math.ceil((xpFor(next[2]) - T.xp.WOODCUTTING) / GATHER_XP[cur[0]][1]);
       add(cur[0], extra);
@@ -742,6 +780,7 @@ function addAcquires(list, start, o){
     for(let j = from; j < base.length; j++){
       const q = parseRaw(base[j].raw);
       if(q.kind === 'SKILL' && q.skill && consumesItem(q.skill, id)) break;
+      if(q.methodId === 'VALE' && VALE_LOGS.some(l => l[0].toLowerCase() === id)) break;
       if(q.kind !== 'QUEST' || !q.entry || S.done.has(q.key) || seenQ.has(q.key)) continue;
       if(seenQ.size >= LATER_QUESTS) break;
       seenQ.add(q.key);
@@ -751,6 +790,10 @@ function addAcquires(list, start, o){
   };
   let pos = 0;   /* index in base of the task being placed */
   const stock = name => (S.items || {})[acquireName(name).toLowerCase()] || 0;
+  /* the minimum each gather keeps banked (its ACQUIRE fires again below it): quests and training only
+     count on what is banked above it */
+  const kept = {};
+  const spare = name => stock(name) - (kept[acquireName(name).toLowerCase()] || 0);
   const questGather = (p, prefix) => {
     for(const it of (QUEST_ITEMS[p.entry.id] || [])){
       if(it.name === 'Coins') continue;
@@ -772,7 +815,7 @@ function addAcquires(list, start, o){
       /* raw food for a quest: Cooking 1-35 (cooking the bank) comes first, so it never cooks this */
       if(/^Raw /.test(it.name)) cookEarly();
       const q = tool ? 1 : it.qty;
-      if(!tool && ((S.items || {})[acquireName(it.name).toLowerCase()] || 0) >= q) continue;   /* stocked by an earlier gather */
+      if(!tool && spare(it.name) >= q) continue;   /* stocked by an earlier gather (above what it keeps) */
       const later = tool ? 0 : laterNeed(it.name, pos + 1);
       /* min sits just above what is banked, so the task fires now and never again: max leaves exactly
          min in the bank once the quests have used theirs */
@@ -1044,6 +1087,7 @@ function addAcquires(list, start, o){
     return sk && STEEL_TOOL[sk] ? sk : null;
   };
   const pushGather = (raw, why, qi) => {
+    raw.slice(8).split('&').forEach(part => { const m = part.match(/^(.*),\s*(\d+)\s*-\s*\d+$/); if(m) kept[m[1].trim().toLowerCase()] = +m[2]; });
     const sk = gatherSkillOf(raw);
     if(sk) ensureSteel(sk);
     out.push(qi ? {raw, why, qi} : {raw, why});
@@ -1199,26 +1243,72 @@ function addAcquires(list, start, o){
   }
   function gatherSupplies(p){
     /* ironman training that burns or uses supplies: gather them right before the task */
-    if(p.kind === 'SKILL' && p.skill && p.level && lvl(S, p.skill) < p.level){
-      const moreSame = base.slice(pos + 1).some(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === p.skill; });
+    const vale = p.methodId === 'VALE';
+    if((p.kind === 'SKILL' || vale) && p.skill && p.level && lvl(S, p.skill) < p.level){
+      /* Vale Totems needs oak logs at least (15 Woodcutting) */
+      if(vale && lvl(S, 'WOODCUTTING') < VALE_LOGS[0][2]){
+        const rw = `SKILL:WOODCUTTING:${VALE_LOGS[0][2]}`, pw = parseRaw(rw), mw = taskMinutes(S, pw, o);
+        ensureSteel('WOODCUTTING');
+        out.push({raw:rw, why:`Woodcutting ${VALE_LOGS[0][2]} to chop oak logs for Vale Totems`}); applyTask(S, pw); placed(pw, mw);
+      }
+      const label = vale ? `Vale Totems (Fletching ${p.level})` : `${SKILL_LABEL(p.skill)} ${p.level}`;
+      const moreSame = base.slice(pos + 1).some(t => { const q = parseRaw(t.raw); return vale ? q.methodId === 'VALE' : q.kind === 'SKILL' && q.skill === p.skill; });
       for(const it of trainingSupplies(S, p, o, moreSame)){
         const have = stock(it.name);
-        if(have >= it.qty) continue;   /* stocked by an earlier gather */
-        /* One gather per goal level. The bot withdraws whole inventories (27 logs + tinderbox), so the
-           bank drops by full inventories: max = min + the amount to burn rounded up to inventories
+        if(spare(it.name) >= it.qty) continue;   /* stocked by an earlier gather (above what it keeps) */
+        /* One gather per goal level. The bot withdraws whole inventories (27 logs + tinderbox or knife),
+           so the bank drops by full inventories: max = min + the amount to use rounded up to inventories
            (+ any extra chopped for Woodcutting), which leaves at least min banked once the goal level
            is reached, so the task never re-triggers. */
-        const extra = it.bridge ? it.bridge.extra : 0, use = it.qty - extra;
+        let extra = it.bridge ? it.bridge.extra : 0;
+        const use = it.qty - extra;
         /* a gather that gives XP itself (molten glass made at a furnace) is exact: rounding it up to
            inventories could reach the goal level on its own and leave the training task empty */
-        const unit = it.made ? 1 : INV_UNIT[p.skill] || 27, inv = Math.ceil(use / unit);
-        const min = have + 1, max = min + inv * unit + extra;
+        const unit = it.made ? 1 : vale ? 27 : INV_UNIT[p.skill] || 27, inv = Math.ceil(use / unit);
+        /* logs: the same trip also chops the logs later Firemaking and Vale Totems tasks will use (and
+           quests in between), so neither has to gather again; chopping them counts toward the extra
+           Woodcutting a better log needs */
+        const later = LOG_NAMES.has(it.name) ? laterLogs(p, it.name, it.qty) : null;
+        let more = 0;
+        if(later && later.qty){ more = Math.max(later.qty, extra); extra = 0; }
+        const min = have + 1, max = min + inv * unit + extra + more;
         pushGather(`ACQUIRE:${acquireName(it.name)},${min}-${max}`,
-          `${ACQUIRE_WHY}${SKILL_LABEL(p.skill)} ${p.level}: ${use} to ${it.made ? 'make and use' : `use = ${inv} inventor${inv === 1 ? 'y' : 'ies'} of ${unit}`}`
+          `${ACQUIRE_WHY}${label}: ${use} to ${it.made ? 'make and use' : `use = ${inv} inventor${inv === 1 ? 'y' : 'ies'} of ${unit}`}`
           + (extra ? `, +${extra} so Woodcutting reaches ${it.bridge.wc} for ${it.bridge.log.toLowerCase()}` : '')
+          + (more ? `, +${more} for ${later.what.join(', ')} later (one trip)` : '')
           + `, ${min} kept so it does not trigger again`);
       }
     }
+  }
+  /* The logs later tasks will use of the same kind: Firemaking and Vale Totems tasks after this one, until
+     each moves on to a better log, plus quests in between that need it. Each training task's share is
+     rounded up to whole inventories, so the bank never drops below this gather's minimum. */
+  function laterLogs(p, name, own){
+    const T = cloneState(S), wx = GATHER_XP[name][1];
+    T.xp.WOODCUTTING += own * wx;
+    applyTask(T, p);
+    const open = {fm:true, vale:true}, what = [];
+    let qty = 0;
+    for(const t of base.slice(pos + 1)){
+      if(!open.fm && !open.vale) break;
+      const q = parseRaw(t.raw);
+      const kind = q.methodId === 'VALE' ? 'vale' : q.kind === 'SKILL' && q.skill === 'FIREMAKING' ? 'fm' : null;
+      if(kind && q.level > lvl(T, q.skill) && open[kind]){
+        const sup = trainingSupplies(T, q, o, false);
+        const mine = sup.find(x => x.name === name);
+        if(mine){
+          qty += Math.ceil(mine.qty / 27) * 27;
+          T.xp.WOODCUTTING += mine.qty * wx;
+          what.push(kind === 'vale' ? `Vale Totems to ${q.level}` : `Firemaking to ${q.level}`);
+        }
+        if(sup.some(x => x.name !== name)) open[kind] = false;   /* moved on to a better log */
+      } else if(q.kind === 'QUEST' && q.entry && !T.done.has(q.key)){
+        const n = (QUEST_ITEMS[q.entry.id] || []).filter(it => it.name === name).reduce((a, it) => a + it.qty, 0);
+        if(n){ qty += n; what.push(q.entry.name); }
+      }
+      applyTask(T, q);
+    }
+    return {qty, what};
   }
 }
 

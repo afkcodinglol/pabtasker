@@ -362,6 +362,7 @@ function applyTask(S, p){
       S.done.add(p.key);
       if(BG_RATES[p.key]){ if(!S.bg) S.bg = {}; S.bg[p.key] = {target:parseInt(p.raw.split(':')[2], 10) || 99}; }
       if(p.skill && p.level && p.methodId === 'MLM' && typeof mlmOres === 'function') mlmOres(S, p.level);
+      if(p.skill && p.level && p.methodId === 'VALE' && lvl(S, p.skill) < p.level && typeof consumeVale === 'function') consumeVale(S, p.level);
       if(p.skill && p.level) raise(S, p.skill, p.level);
       if(p.key === 'ACQUIRE' && typeof acquireXp === 'function') acquireXp(S, p.raw);
       break;

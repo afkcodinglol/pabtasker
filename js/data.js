@@ -448,8 +448,11 @@ const METHODS = {
             M(90,99,62000,'Ardougne rooftop')],
   FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,50,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
               M(50,99,200000,'Stringing maple, yew and magic bows',{irate:50000,gp:1}),
-              /* Ironmen: uses logs the account already has, then chops more (no gp) */
-              M(1,99,45000,'Vale Totems',{irate:40000,alt:'main',id:'VALE',raw:'MINIGAME:VALE_TOTEMS:{L}'})],
+              /* Ironmen: Vale Totems on logs gathered first (ACQUIRE tasks sized for the level, VALE_LOGS in
+                 items.js), one task per log tier. Ironman rates include chopping the logs: the OSRS Wiki's
+                 Vale Totems rates without a log basket (oak 22.5k, willow 55k, maple 87.5k, yew 140k, magic
+                 265k XP/h, about 440 logs an hour) with the time to chop them added */
+              ...[[1,35,12000],[35,50,29000],[50,65,39000],[65,80,40000],[80,99,58000]].map(([a,b,r]) => M(a,b,45000,'Vale Totems',{irate:r,alt:'main',id:'VALE',raw:'MINIGAME:VALE_TOTEMS:{L}'}))],
   RUNECRAFT: [M(1,10,25000,'Air tiaras',{irate:6000,ilabel:'Air runes'}), M(10,27,25000,'Air tiaras',{irate:15000,gp:1}),
               M(27,99,45000,'Guardians of the Rift',{pre:'TEMPLE_OF_THE_EYE'}),
               /* Ironmen: default below Guardians of the Rift (no gp) */

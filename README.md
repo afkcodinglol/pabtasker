@@ -98,6 +98,13 @@ Your list and settings are saved in the browser's local storage.
   fish; from 35 Cooking is the Mess hall. Cooking the bank cooks every raw food in it, so 1-35 comes
   before the first raw food bought for a quest (raw chicken, sardine, cod), and raw quest food is never
   moved into the gather-everything-first block.
+- **Ironman logs (Firemaking and Fletching)**: Fletching is Vale Totems on logs the account chops first
+  (`ACQUIRE` right before each task): the best log the Fletching and Woodcutting levels allow (oak from
+  20, willow 35, maple 50, yew 65, magic 80, redwood 90), sized from the XP each log gives there (5 logs a
+  totem). Firemaking burns the best log it can chop. One trip chops the logs for every later Firemaking and
+  Vale Totems task that uses the same log (and the quests in between), so they don't gather again, and
+  each share is rounded up to whole inventories, so no task takes the bank below a gather's kept minimum and
+  sets it off again. Quests and training only count on logs banked above that minimum.
 - **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.
