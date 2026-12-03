@@ -12,14 +12,16 @@ Use it online at **https://afkcodinglol.github.io/pabtasker/**, or run it offlin
 
 1. Download `TaskSequencer.html` (from the latest release or this repository) and open it in any modern browser.
 2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure toggle).
-3. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating) or set end-goal levels in the skill panel.
+3. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating), or type a level into a skill in
+   Projected stats and press Enter to add training to it at the end of the list (planned with your settings:
+   Autofill, questing and the rest). The starting stats (fresh, or the end of the list) are in Planner settings.
 4. Run **Optimize**, then **Export** and paste the list into your account builder.
 
 Your list and settings are saved in the browser's local storage.
 
-The layout follows the window size. Wide windows show Library, Task plan and Account side by side. In a
+The layout follows the window size. Wide windows show Library, Task plan and Projected stats side by side. In a
 narrower window (a half-screen window, a laptop) the page scrolls instead. Library and Task plan each get
-about a screen of height, and Account goes full width underneath. Very narrow windows stack all three panels.
+about a screen of height, and Projected stats goes full width underneath. Very narrow windows stack all three panels.
 
 Buttons sink slightly when pressed and play a keyboard click: the "NK Cream (original by Ryan)" sound pack
 that comes with the Mechvibes app, trimmed and embedded in the page (letter keys for buttons, enter when

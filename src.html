@@ -370,6 +370,9 @@ input,select,textarea{font-family:inherit;color:var(--text)}
   text-align:center;text-shadow:1px 1px 0 #000;outline:none;padding:2px 0;-moz-appearance:textfield}
 .sk-input::-webkit-outer-spin-button,.sk-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .sk-input:focus{border-color:#ffff00}
+.sk{cursor:text}
+.sk .sk-input{width:28px;text-align:right}
+.set-btns{flex-wrap:nowrap;flex-shrink:0}
 .sk-input::placeholder{color:#8a7b5c}
 .skfoot{margin-top:4px;background:linear-gradient(#433829,#382f22);border:1px solid #1a150e;border-radius:3px;box-shadow:inset 1px 1px 0 #5c4d3a;
   display:flex;justify-content:space-around;padding:6px 4px;font:700 12px "Trebuchet MS",Verdana,sans-serif;color:#ffff00;text-shadow:1px 1px 0 #000}
@@ -578,37 +581,11 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 
   <aside class="panel acct-panel">
     <div class="panel-head">
-      <div class="panel-title"><span>Account</span><span class="count" id="startModeLabel"></span></div>
-      <div class="tabs" id="skillTabs"><button data-tab="projected">Projected</button><button data-tab="goals">Goals</button><button data-tab="start">Start</button></div>
+      <div class="panel-title"><span>Projected stats</span><span class="count" id="startModeLabel"></span></div>
     </div>
     <div class="scroll"><div class="acct">
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
       <div class="hint" id="skillHint"></div>
-      <div class="row" id="goalTools">
-        <button class="btn btn-ghost btn-sm" id="goalClearBtn">Clear goals</button>
-        <span class="tb-label">Set all</span><input class="mini-input" id="goalFill" type="number" min="1" max="99" value="70">
-        <button class="btn btn-ghost btn-sm" id="goalFillBtn">Apply</button>
-      </div>
-      <div class="section">
-        <div class="section-title">Generate from goals</div>
-        <label class="switch" title="Also used by Optimize"><input type="checkbox" id="includeQuests"><span class="track"></span>Include questing</label>
-        <div class="row"><div class="seg" id="genSeg"><button data-gen="replace">Replace list</button><button data-gen="append">Append</button></div></div>
-        <button class="btn gen-btn" id="generateBtn"></button>
-        <div class="hint">Builds a randomized but efficient list that reaches every goal. With questing on, quests that give XP toward your goals (and stay inside your goal levels) are done first, then the rest is trained in milestone chunks.</div>
-      </div>
-      <div class="section">
-        <div class="section-title">Start</div>
-        <div class="row"><button class="btn btn-ghost btn-sm" id="startResetBtn">Fresh account</button><button class="btn btn-ghost btn-sm" id="startFromPlanBtn">Use plan end as start</button></div>
-      </div>
-      <div class="section">
-        <div class="section-title">Card legend</div>
-        <div class="legend">
-          <div><span class="sw" style="background:var(--bad)"></span>Unmet requirement at that point in the list</div>
-          <div><span class="sw" style="background:var(--warn)"></span>Recommended stat not reached</div>
-          <div><span class="sw" style="background:#5f6774"></span>Faded: already complete, safe to remove</div>
-          <div><span class="sw" style="background:var(--gold)"></span>Goal line: why the task is there and the method used</div>
-        </div>
-      </div>
     </div></div>
   </aside>
 </main>
@@ -706,6 +683,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 <div class="modal-backdrop modal-hidden" id="settingsModal"><div class="modal">
   <div class="modal-head"><div><h3>Planner settings</h3><div class="sub">Applies to Autofill, Optimize and Generate.</div></div><button class="modal-x" data-close="settingsModal"></button></div>
   <div class="modal-body">
+    <div class="set-row"><div><div class="t">Starting stats</div><div class="d">The levels the list starts from: a fresh account, or the levels at the end of the current list (to plan what comes after it).</div></div><div class="row set-btns"><button class="btn btn-ghost btn-sm" id="startResetBtn">Fresh account</button><button class="btn btn-ghost btn-sm" id="startFromPlanBtn">Use plan end</button></div></div>
     <div class="set-row"><div><div class="t">Alternate training skills</div><div class="d">Never put two training tasks of the same skill back to back when another task can go between them, and space repeat visits to a skill as far apart as possible. Requirements and total time are unaffected.</div></div><label class="switch"><input type="checkbox" id="set_spread"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Quest XP before training</div><div class="d">When a quest needs a level, first do available quests that reward XP in that skill if they save more time than they cost.</div></div><label class="switch"><input type="checkbox" id="set_questXp"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman combat quest route</div><div class="d">Fresh ironmen skip early combat training: X Marks the Spot and Client of Kourend (9 Magic), Witch's House (Hitpoints), Waterfall Quest (30 Attack and Strength), Tree Gnome Village and Fight Arena (40 Attack, Thieving XP), in that order. Used whenever the plan needs combat stats, and otherwise when it is no slower.</div></div><label class="switch"><input type="checkbox" id="set_combatRoute"><span class="track"></span></label></div>
@@ -758,7 +736,6 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   document.getElementById('optimizeBtn').innerHTML = ICON.bolt + 'Optimize';
   document.getElementById('shuffleBtn').innerHTML = ICON.shuffle + 'Shuffle';
   document.getElementById('shopBtn').innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14"><path d="M3 5h10l-1 9H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 5V4a2 2 0 014 0v1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Shopping list';
-  document.getElementById('generateBtn').innerHTML = ICON.dice + 'Generate task list';
   document.getElementById('boardClear').innerHTML = ICON.x;
   document.querySelectorAll('.modal-x').forEach(b => b.innerHTML = ICON.x);
   document.querySelector('.ci-up').outerHTML = ICON.up;

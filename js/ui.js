@@ -677,31 +677,32 @@ function renderStats(){
 }
 
 /* ---------------- Skill window ---------------- */
+/* Projected stats: levels at the end of the list. Each skill has a level box: type a level and press
+   Enter to add training to it at the end of the list (planned like a library click: Autofill, questing
+   and the other settings decide how). */
 function renderSkills(){
-  const tab = settings.skillTab;
-  $$('#skillTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  const start = startState();
   const end = sim.end;
   let html = '', total = 0;
   SKILLS.forEach(s => {
-    const pl = lvl(end, s), sl = lvl(start, s);
-    const goal = settings.goals[s] || 0;
-    total += tab === 'start' ? sl : pl;
-    let top, bot, cls = '';
-    if(tab === 'projected'){ top = pl; bot = goal ? goal : pl; if(goal) cls = pl >= goal ? 'met' : 'short'; }
-    else if(tab === 'goals'){ top = pl; bot = `<input class="sk-input" data-skill="${s}" type="number" min="1" max="99" value="${goal || ''}" placeholder="-">`; if(goal) cls = pl >= goal ? 'met' : 'short'; }
-    else { top = `<input class="sk-input" data-skill="${s}" type="number" min="1" max="99" value="${sl}">`; bot = sl; }
-    html += `<div class="sk ${cls}" data-skill="${s}">
+    const pl = lvl(end, s);
+    total += pl;
+    html += `<div class="sk" data-skill="${s}">
       <img src="${iconUrl(s)}" alt="${SKILL_LABEL(s)}" onerror="this.style.visibility='hidden'">
-      <div class="sk-nums"><span class="sk-top">${top}</span><span class="sk-slash"></span><span class="sk-bot">${bot}</span></div></div>`;
+      <div class="sk-nums"><span class="sk-top">${pl}</span><span class="sk-slash"></span><span class="sk-bot"><input class="sk-input" data-skill="${s}" type="number" min="1" max="99" placeholder="${pl}" aria-label="${SKILL_LABEL(s)} target level"></span></div></div>`;
   });
   $('#skillGrid').innerHTML = html;
-  $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(tab === 'start' ? start : end)}</span><span>QP ${tab === 'start' ? 0 : end.qp}</span>`;
-  const hint = {projected:'Levels at the end of the plan. Click a skill to add training to the end of the list.',
-    goals:'Enter target levels, then Generate. Leave blank for no goal. A Defence goal of 1 keeps Defence locked.',
-    start:'Starting levels before the first task. Editing switches the start to custom stats.'}[tab];
-  $('#skillHint').textContent = hint;
+  $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
+  $('#skillHint').textContent = 'Levels at the end of the list. Type a level in a skill and press Enter to add training to it at the end of the list.';
   $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'Custom start' : 'Fresh account';
+}
+/* a level typed into the projected stats: training to it goes at the end of the list */
+function addSkillLevel(s, v){
+  const cur = lvl(sim.end, s);
+  if(!(v >= 1 && v <= 99)){ toast('Enter a level from 1 to 99'); return; }
+  if(v <= cur){ toast(`${SKILL_LABEL(s)} is already ${cur} at the end of the list`); return; }
+  if(s === 'DEFENCE' && settings.defPure){ toast('Defence stays at 1 on a pure: not added', 'warn'); return; }
+  if(s === 'HITPOINTS' && !settings.autofill){ toast('Hitpoints has no backend task; turn Autofill on to train it through combat'); return; }
+  planAndInsert({skills:[{skill:s, level:v, why:`Goal: ${v} ${SKILL_LABEL(s)}`}], label:`${SKILL_LABEL(s)} ${v}`});
 }
 
 /* ---------------- Library ---------------- */
@@ -900,8 +901,6 @@ function renderToolbar(){
   $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
   $('#varietySel').value = String(settings.variety);
   $('#capSel').value = String(settings.capMin);
-  $('#includeQuests').checked = settings.includeQuests;
-  $$('#genSeg button').forEach(b => b.classList.toggle('active', b.dataset.gen === settings.genMode));
 }
 
 /* ---------------- Planning actions ---------------- */
@@ -1158,43 +1157,6 @@ function pickXpQuests(P, goalMap, o){
 }
 
 /* Generate from the skill goals */
-function generateFromGoals(){
-  const goals = Object.entries(settings.goals).filter(([, v]) => v > 0);
-  if(!goals.length){ toast('Enter at least one goal level in the Goals tab'); settings.skillTab = 'goals'; renderSkills(); return; }
-  const replace = settings.genMode === 'replace';
-  const start = replace ? startState() : sim.end;
-  const variety = Math.max(1, settings.variety);
-  const cap = {};
-  SKILLS.forEach(s => cap[s] = Math.max(settings.goals[s] || 0, lvl(start, s)));
-  const lockDef = settings.goals.DEFENCE === 1;
-  const capState = newState(cap);
-  const useStarter = replace && settings.mode === 'iron' && settings.startMode === 'fresh' && settings.autoStarter && settings.includeQuests;
-  const build = rng => withCombatRoute(route => {
-    const o = opts({rng, variety, capLevels:cap, capCombat:combatLevel(capState), defPure:settings.defPure || lockDef,
-      questXp:settings.includeQuests, questUnlock:settings.includeQuests});
-    const P = createPlanner(start, o);
-    if(replace && isHardcore()) emitOpener(P);
-    if(useStarter) P.emit('IRON_STARTER_PART1', 'Ironman starter route');
-    if(route && settings.includeQuests) P.combatRoute();
-    if(settings.includeQuests){
-      const picks = pickXpQuests(P, Object.fromEntries(goals), o);
-      if(picks.length) P.achieve(picks);
-    }
-    const jobs = goals.filter(([s, v]) => v > lvl(P.S, s) && !(s === 'DEFENCE' && (lockDef || settings.defPure)))
-      .map(([s, v]) => s === 'HITPOINTS' ? {special:'hp', target:v, why:`Goal: ${v} Hitpoints`} : {skill:s, target:v, why:`Goal: ${v} ${SKILL_LABEL(s)}`, bgOk:true});
-    P.trainMany(jobs);
-    return P;
-  }, opts({combatRoute:settings.combatRoute && settings.includeQuests}));
-  const P = bestPlan(build, variety, history());
-  if(!P.out.length){ toast('Those goals are already met'); return; }
-  const gen = spread(P.out, start, replace ? [] : recentSkills(tasks.length));
-  pushHistory(gen.map(t => t.raw));
-  pushUndo();
-  if(replace){ tasks = gen.slice(); resetViews(); } else tasks.push(...gen);
-  highlightIdx = replace ? 0 : tasks.length - gen.length;
-  renderAll();
-  toast(`Generated ${P.out.length} tasks, about ${fmtTime(P.minutes)}`);
-}
 
 /* ---------------- Optimize ---------------- */
 /* Optimize rebuilds the list from what you added; everything the planner added (prerequisites, quest XP,
@@ -1645,53 +1607,33 @@ function bind(){
   $('#set_questPref').addEventListener('change', e => { settings.questPref = e.target.value; save(); });
 
   /* Skill window */
-  $('#skillTabs').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.skillTab = b.dataset.tab; renderSkills(); save(); });
-  $('#skillGrid').addEventListener('change', e => {
-    const inp = e.target.closest('.sk-input'); if(!inp) return;
-    const s = inp.dataset.skill; let v = parseInt(inp.value, 10);
-    if(settings.skillTab === 'goals'){
-      if(isNaN(v) || v <= 0) delete settings.goals[s]; else settings.goals[s] = Math.max(1, Math.min(99, v));
-      renderSkills(); save();
-    } else if(settings.skillTab === 'start'){
-      if(isNaN(v)) v = s === 'HITPOINTS' ? 10 : 1;
-      settings.startLevels[s] = Math.max(1, Math.min(99, v));
-      settings.startMode = 'custom';
-      renderAll();
-    }
-  });
   $('#skillGrid').addEventListener('keydown', e => {
-    if(!e.target.classList.contains('sk-input') || (e.key !== 'Enter' && e.key !== 'Tab')) return;
-    if(e.key === 'Enter'){ e.preventDefault(); e.target.blur(); }
+    if(!e.target.classList.contains('sk-input')) return;
+    if(e.key === 'Escape'){ e.target.value = ''; e.target.blur(); return; }
+    if(e.key !== 'Enter') return;
+    e.preventDefault();
+    const v = parseInt(e.target.value, 10);
+    if(isNaN(v)){ e.target.blur(); return; }
+    addSkillLevel(e.target.dataset.skill, v);
+    if(e.target.isConnected) e.target.value = '';   /* not added (already reached, say): clear the box */
   });
+  /* clicking anywhere on a skill puts the cursor in its level box */
   $('#skillGrid').addEventListener('click', e => {
-    if(settings.skillTab !== 'projected') return;
-    const t = e.target.closest('.sk'); if(!t) return;
-    onLibClick('skill:' + t.dataset.skill);
+    const t = e.target.closest('.sk'); if(!t || e.target.classList.contains('sk-input')) return;
+    t.querySelector('.sk-input').focus();
   });
   $('#skillGrid').addEventListener('mousemove', e => {
     const t = e.target.closest('.sk'); if(!t){ hideTip(); return; }
     const s = t.dataset.skill, S = sim.end, xp = Math.floor(S.xp[s]), l = lvl(S, s);
-    const goal = settings.goals[s];
     const nxt = l < 99 ? `${(xpFor(l + 1) - xp).toLocaleString()} XP to level ${l + 1}` : 'Max level';
-    let g = '';
-    if(goal && goal > l){ const m = trainMinutes(S, s, goal, opts()); g = `<div class="tip-row"><span>Goal ${goal}</span><div>${isFinite(m) ? 'about ' + fmtTime(m) + ' of training' : 'needs a quest unlock or combat training'}</div></div>`; }
-    else if(goal) g = `<div class="tip-row"><span>Goal ${goal}</span><div class="ok">Reached</div></div>`;
     const m = bestMethod(s, l, S, opts());
     showTip(`<div class="tip-title">${skillImg(s)} ${SKILL_LABEL(s)}</div>
       <div class="tip-row"><span>XP</span><div>${xp.toLocaleString()}</div></div>
       <div class="tip-row"><span>Next</span><div>${nxt}</div></div>
-      <div class="tip-row"><span>Method</span><div>${m ? esc(methLabel(m, opts())) + ', ' + Math.round(methRate(m, opts()) / 1000) + 'k/h' : (s === 'HITPOINTS' ? 'Trained with combat' : 'Needs unlock')}</div></div>${g}`, e.clientX, e.clientY);
+      <div class="tip-row"><span>Method</span><div>${m ? esc(methLabel(m, opts())) + ', ' + Math.round(methRate(m, opts()) / 1000) + 'k/h' : (s === 'HITPOINTS' ? 'Trained with combat' : 'Needs unlock')}</div></div>
+      <div class="tip-foot">Type a level and press Enter to add training</div>`, e.clientX, e.clientY);
   });
   $('#skillGrid').addEventListener('mouseleave', hideTip);
-  $('#includeQuests').addEventListener('change', e => { settings.includeQuests = e.target.checked; save(); });
-  $('#genSeg').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.genMode = b.dataset.gen; renderToolbar(); save(); });
-  $('#generateBtn').addEventListener('click', generateFromGoals);
-  $('#goalFillBtn').addEventListener('click', () => {
-    const v = parseInt($('#goalFill').value, 10); if(!v) return;
-    SKILLS.forEach(s => { if(s === 'DEFENCE' && settings.goals.DEFENCE === 1) return; settings.goals[s] = Math.max(1, Math.min(99, v)); });
-    settings.skillTab = 'goals'; renderSkills(); save();
-  });
-  $('#goalClearBtn').addEventListener('click', () => { settings.goals = {}; renderSkills(); save(); });
   $('#startResetBtn').addEventListener('click', () => { settings.startMode = 'fresh'; settings.startLevels = {}; renderAll(); toast('Start reset to a fresh account'); });
   $('#startFromPlanBtn').addEventListener('click', () => {
     const S = sim.end; settings.startLevels = {}; SKILLS.forEach(s => settings.startLevels[s] = lvl(S, s));
