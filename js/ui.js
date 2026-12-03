@@ -929,7 +929,8 @@ function renderAll(){
 }
 function renderToolbar(){
   $('#autofillToggle').checked = settings.autofill;
-  $('#pureToggle').checked = !!settings.defPure;
+  $('#pureBtn').classList.toggle('active', !!settings.defPure);
+  $('#pureBtn').setAttribute('aria-pressed', String(!!settings.defPure));
   $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
   $('#capSel').value = String(settings.capMin);
 }
@@ -1630,9 +1631,9 @@ function bind(){
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
-  $('#pureToggle').addEventListener('change', e => {
-    const res = goView(modeName() + (e.target.checked ? '+pure' : ''));
-    if(!res) return;
+  $('#pureBtn').addEventListener('click', () => {
+    const res = goView(modeName() + (settings.defPure ? '' : '+pure'));
+    if(!res){ renderToolbar(); return; }
     if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
 

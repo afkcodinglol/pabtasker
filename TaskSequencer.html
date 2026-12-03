@@ -525,7 +525,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.31</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 13:33</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.32</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 13:44</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -538,9 +538,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   <div class="tb-sep"></div>
   <div class="tb-group"><span class="tb-label">Account</span>
     <div class="seg" id="modeSeg"><button data-mode="iron"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: every plan starts with 9 Magic and Witch's House"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main">Main</button></div>
-    <label class="switch sm" title="Zero Defence XP: never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them)">
-      <input type="checkbox" id="pureToggle"><span class="track"></span>Pure
-    </label>
+    <div class="seg"><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). Click again to turn it off.">Pure</button></div>
   </div>
   <div class="tb-group"><span class="tb-label">Max task</span>
     <select class="sel" id="capSel" title="Longest a single training task may run">
@@ -5619,7 +5617,8 @@ function renderAll(){
 }
 function renderToolbar(){
   $('#autofillToggle').checked = settings.autofill;
-  $('#pureToggle').checked = !!settings.defPure;
+  $('#pureBtn').classList.toggle('active', !!settings.defPure);
+  $('#pureBtn').setAttribute('aria-pressed', String(!!settings.defPure));
   $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
   $('#capSel').value = String(settings.capMin);
 }
@@ -6320,9 +6319,9 @@ function bind(){
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
-  $('#pureToggle').addEventListener('change', e => {
-    const res = goView(modeName() + (e.target.checked ? '+pure' : ''));
-    if(!res) return;
+  $('#pureBtn').addEventListener('click', () => {
+    const res = goView(modeName() + (settings.defPure ? '' : '+pure'));
+    if(!res){ renderToolbar(); return; }
     if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
 
@@ -6677,9 +6676,9 @@ document.addEventListener('change', e => {
   document.getElementById('logo').innerHTML = ICON.logo;
   document.getElementById('settingsBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Settings.png" alt="" class="tb-lamp">Settings';
   document.getElementById('lampPrioBtn').innerHTML = '<img src="' + LAMP_ICON + '" alt="" class="tb-lamp">Lamp priority';
-  document.getElementById('undoBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Lumbridge_Home_Teleport.png" alt="" class="tb-lamp">Undo';
-  document.getElementById('importBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Bank_icon.png" alt="" class="tb-lamp">Import';
-  document.getElementById('exportBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Grand_Exchange_icon.png" alt="" class="tb-lamp">Export';
+  document.getElementById('undoBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Left_arrow_(small).png" alt="" class="tb-lamp">Undo';
+  document.getElementById('importBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Load_preset_icon.png" alt="" class="tb-lamp">Import';
+  document.getElementById('exportBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Save_as_preset_icon.png" alt="" class="tb-lamp">Export';
   document.getElementById('clearBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Rake.png" alt="" class="tb-lamp">Clear';
   document.getElementById('optimizeBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Stamina_potion(4).png" alt="" class="tb-lamp">Optimize';
   document.getElementById('shuffleBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Dice_(6).png" alt="" class="tb-lamp">Shuffle';

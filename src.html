@@ -538,9 +538,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   <div class="tb-sep"></div>
   <div class="tb-group"><span class="tb-label">Account</span>
     <div class="seg" id="modeSeg"><button data-mode="iron"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: every plan starts with 9 Magic and Witch's House"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main">Main</button></div>
-    <label class="switch sm" title="Zero Defence XP: never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them)">
-      <input type="checkbox" id="pureToggle"><span class="track"></span>Pure
-    </label>
+    <div class="seg"><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). Click again to turn it off.">Pure</button></div>
   </div>
   <div class="tb-group"><span class="tb-label">Max task</span>
     <select class="sel" id="capSel" title="Longest a single training task may run">
@@ -741,9 +739,9 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   document.getElementById('logo').innerHTML = ICON.logo;
   document.getElementById('settingsBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Settings.png" alt="" class="tb-lamp">Settings';
   document.getElementById('lampPrioBtn').innerHTML = '<img src="' + LAMP_ICON + '" alt="" class="tb-lamp">Lamp priority';
-  document.getElementById('undoBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Lumbridge_Home_Teleport.png" alt="" class="tb-lamp">Undo';
-  document.getElementById('importBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Bank_icon.png" alt="" class="tb-lamp">Import';
-  document.getElementById('exportBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Grand_Exchange_icon.png" alt="" class="tb-lamp">Export';
+  document.getElementById('undoBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Left_arrow_(small).png" alt="" class="tb-lamp">Undo';
+  document.getElementById('importBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Load_preset_icon.png" alt="" class="tb-lamp">Import';
+  document.getElementById('exportBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Save_as_preset_icon.png" alt="" class="tb-lamp">Export';
   document.getElementById('clearBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Rake.png" alt="" class="tb-lamp">Clear';
   document.getElementById('optimizeBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Stamina_potion(4).png" alt="" class="tb-lamp">Optimize';
   document.getElementById('shuffleBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Dice_(6).png" alt="" class="tb-lamp">Shuffle';

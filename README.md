@@ -11,7 +11,7 @@ It is a single HTML file: no install, no server, nothing leaves your browser.
 Use it online at **https://afkcodinglol.github.io/pabtasker/**, or run it offline:
 
 1. Download `TaskSequencer.html` (from the latest release or this repository) and open it in any modern browser.
-2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure toggle).
+2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure button).
 3. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating), or type a level into a skill in
    Projected stats and press Enter to add training to it at the end of the list (planned with your settings:
    Autofill, questing and the rest). The starting stats (fresh, or the end of the list) are in Planner settings.
