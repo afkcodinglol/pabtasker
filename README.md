@@ -66,9 +66,13 @@ something switches on, the spacebar when it switches off). They are always on.
   tasks, and the plan counts it. Ironmen switch on compost, herb and tree runs as soon as they have Bone Voyage
   and 22 Farming, after Wintertodt for seeds; bagged plants are never used on ironmen. When a quest needs more
   Farming than the runs have earned, the list does more Wintertodt while they catch up. Birdhouse runs on an
-  ironman get their seeds gathered first.
+  ironman get their seeds gathered first. Mains do bagged plants to 36 Farming, then herb and tree runs up to
+  the level the plan needs (bought saplings: fruit trees and hardwood trees too, so they earn faster); any wait
+  left over is filled with useful gathering training, never Wintertodt.
 - **Training in chunks**: skill training is split at tool, gear and method milestones and capped at a maximum task
-  time, and the same skill is never trained twice in a row when something else can go between.
+  time, and the same skill is never trained twice in a row when something else can go between. Training
+  rotates through at least three skills in a mixed order (never A B A B while a third skill can come
+  forward); only when just two skills have training left do they alternate.
 - **Ironman support**: gp-free methods (Arceuus Library, mess hall, Wintertodt), Motherlode Mine from 30 Mining
   (the coal, gold and mithril ore it banks counts toward later gathering, and Smithing smelts the banked gold
   ore into gold bars at the Blast Furnace as far as it goes), coin quests for steel tools, and

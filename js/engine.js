@@ -131,15 +131,19 @@ function newState(levels){
   return {xp, done:new Set(), qp:0, items:{}, bg:{}};
 }
 /* items: bank stock of gathered items (lowercase backend name -> amount), for ACQUIRE min-max */
-function cloneState(S){ return {xp:{...S.xp}, done:new Set(S.done), qp:S.qp, items:{...(S.items || {})},
+/* gp: a main account (farm runs with bought saplings earn more: BG_RATES grates) */
+function cloneState(S){ return {xp:{...S.xp}, done:new Set(S.done), qp:S.qp, items:{...(S.items || {})}, gp:!!S.gp,
   bg:Object.fromEntries(Object.entries(S.bg || {}).map(([k, v]) => [k, {...v}]))}; }
+/* Runs to a target level earn half a level past it (a task waiting on what the runs earn waits for
+   that margin: see miss() in the planner); runs to 99 stop at 99 */
+function bgTop(target){ return target >= 99 ? xpFor(99) : Math.round((xpFor(target) + xpFor(target + 1)) / 2); }
 /* Background XP from repeating tasks over `minutes` of list time, up to each task's target level */
 function bgRate(S, skill){
   let r = 0;
   for(const [k, b] of Object.entries(S.bg || {})){
     const d = BG_RATES[k];
-    if(!d || d.skill !== skill || lvl(S, skill) >= b.target) continue;
-    const band = d.rates.filter(([l]) => l <= lvl(S, skill)).pop();
+    if(!d || d.skill !== skill || S.xp[skill] >= bgTop(b.target)) continue;
+    const band = (S.gp && d.grates || d.rates).filter(([l]) => l <= lvl(S, skill)).pop();
     if(band) r += band[1];
   }
   return r;
@@ -162,7 +166,7 @@ function tickBg(S, minutes){
   if(hr){ if(!S.items) S.items = {}; S.items.herbs = (S.items.herbs || 0) + hr * minutes / 60; }
   const skills = new Set(Object.keys(S.bg).map(k => BG_RATES[k] && BG_RATES[k].skill).filter(Boolean));
   for(const s of skills){
-    const top = Math.max(...Object.entries(S.bg).filter(([k]) => BG_RATES[k] && BG_RATES[k].skill === s).map(([, b]) => xpFor(b.target)));
+    const top = Math.max(...Object.entries(S.bg).filter(([k]) => BG_RATES[k] && BG_RATES[k].skill === s).map(([, b]) => bgTop(b.target)));
     let left = minutes;
     /* level by level, so a new tree or herb tier speeds things up */
     for(let g = 0; g < 50 && left > 0 && S.xp[s] < top; g++){
@@ -392,6 +396,7 @@ function guideIdx(k, mode){
 /* ---------------- Simulation ---------------- */
 function simulate(tasks, start, o){
   const S = cloneState(start);
+  S.gp = o.mode !== 'iron';
   const rows = [], states = [];
   let total = 0, training = 0, issues = 0, warns = 0, untimed = 0;
   const seen = new Map();
@@ -545,6 +550,7 @@ const REQ_TRAIN_WEIGHT = 0.5;
      4. Training is split at gear and method milestones and capped per task. */
 function createPlanner(start, o){
   const S = cloneState(start);
+  S.gp = o.mode !== 'iron';
   const out = [];
   const rng = o.rng || Math.random;
   const J = [0, 3, 7, 12][o.variety || 0];
@@ -595,12 +601,28 @@ function createPlanner(start, o){
     } finally { settingUp = false; }
   }
   P.startRuns = startRuns;
+  /* mains: herb and tree runs (bought saplings) up to Farming T */
+  function mainRuns(T){
+    emit(`REPEATING:HERB_RUNS:${T}`, RUNS_WHY + `herb runs to ${T} Farming between tasks (background Farming XP)`);
+    emit(`REPEATING:TREE_RUNS:${T}`, RUNS_WHY + `tree, fruit tree and hardwood runs to ${T} Farming, bought saplings (background Farming XP)`);
+  }
   /* Farming needed above what quests give: switch the runs on, then let them earn the XP. A goal level
      (bgOk) is left to the runs; a quest that needs the level now gets Wintertodt while they catch up
      (more seeds, Firemaking XP). */
   function farmRunsStep(s, cur, T, bgOk){
     if(s !== 'FARMING') return null;
-    if(cur < 36 && (o.mode !== 'iron' || !o.farmRoute || !o.farmRuns)) return null;   /* bagged plants */
+    /* mains: bagged plants to 36, then herb and tree runs (bought saplings) up to the level the plan needs;
+       a wait left over is filled with useful training, never Wintertodt (Firemaking is no use here) */
+    if(o.mode !== 'iron'){
+      if(cur < 36) return null;
+      if(!bgRate(S, 'FARMING')){ mainRuns(T); if(lvl(S, s) >= T) return {skip:true}; }
+      if(bgOk) return {stall:true};
+      const r = bgRate(S, 'FARMING');
+      if(!r) return {stall:true};
+      const hours = (xpFor(T) - S.xp.FARMING) / r;
+      return waitFiller(S, o, hours * 60, `While farm runs earn ${T} Farming (about ${Math.ceil(hours)}h of runs left)`) || {stall:true};
+    }
+    if(cur < 36 && (!o.farmRoute || !o.farmRuns)) return null;   /* bagged plants */
     if(!runsOn()){
       if(o.mode === 'iron' && !o.farmRuns) return {stall:true};
       startRuns('Farming needed');
@@ -1317,6 +1339,16 @@ function createPlanner(start, o){
       if(lvl(S, 'FARMING') < 22) trainMany([{skill:'FARMING', target:22, why:`Farming 22 for herb runs (${why.toLowerCase()})`}]);
       startRuns(why);
     }
+    /* mains: a plan that needs Farming past 36 (Song of the Elves 70) does bagged plants to 36 and starts
+       the herb and tree runs right away, so they earn through the whole list */
+    if(o.mode !== 'iron' && depth === 1 && !bgRate(S, 'FARMING') && !settingUp){
+      let far = 0;
+      for(const k of needed.keys()) if(!S.done.has(k) && DB[k]){ const r = mergedReqs(DB[k], o).FARMING; if(r && (o.enforceRec || !r.rec)) far = Math.max(far, r.v); }
+      if(far > 36 && lvl(S, 'FARMING') < far){
+        if(lvl(S, 'FARMING') < 36) trainMany([{skill:'FARMING', target:36, why:`Farming 36 (bagged plants) for farm runs: ${far} Farming later in the plan`}]);
+        if(lvl(S, 'FARMING') >= 36) mainRuns(far);
+      }
+    }
     let guard = 0;
     while(guard++ < 5000){
       for(const q of needed.keys()) planned.add(q);
@@ -1556,20 +1588,24 @@ function spreadTraining(list, start, o, recent){
     + (o.gatherReqs && typeof gatherNeeds === 'function' ? gatherNeeds(e, S, o).length : 0);
   main.forEach(it => { if(it.p.entry && it.p.kind !== 'STARTER') it.base = reqCount(it.p.entry, base.states[it.i]); });
   const S = cloneState(start);
+  S.gp = o.mode !== 'iron';
   const out = [];
   const lastAt = {};
   (recent || []).forEach((s, k, arr) => { if(s) lastAt[s] = k - arr.length; });
   let placed = 0, prevSkill = recent && recent.length ? recent[recent.length - 1] : null;
+  /* the last two training skills (quests in between don't count): the rotation takes at least 3 skills */
+  const last2 = (recent || []).filter(Boolean).slice(-2);
   const place = it => {
     const m = taskMinutes(S, it.p, o);
     applyTask(S, it.p); tickBg(S, isFinite(m) ? m : 0); out.push(it.t);
-    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; } else prevSkill = null;
+    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); } else prevSkill = null;
   };
   /* a gather waits until the account can do it (when it could at its place in the list) */
   const gatherBlocked = it => it.p.key === 'ACQUIRE' && typeof acquireBlocked === 'function'
     && acquireBlocked(it.p.raw, S).length > acquireBlocked(it.p.raw, base.states[it.i]).length;
   const mainReady = it => gatherBlocked(it) ? false : (!it.p.entry || it.p.kind === 'STARTER' || reqCount(it.p.entry, S) <= (it.base || 0));
-  const chunkOk = it => {
+  /* loose: bringing a third skill forward to keep the rotation at 3+ skills may cost a little time */
+  const chunkOk = (it, loose) => {
     /* a repeating task or minigame waits for what it needs (compost runs after Bone Voyage) */
     if(it.p.kind === 'ACTIVITY' && it.p.entry && missingReqs(it.p.entry, S, o).some(m => !m.rec)) return false;
     if(lvl(S, it.p.skill) >= it.p.level) return true;
@@ -1577,14 +1613,19 @@ function spreadTraining(list, start, o, recent){
     if(it.p.methodId === 'WT' && lvl(base.states[it.i], 'WOODCUTTING') >= 50 && lvl(S, 'WOODCUTTING') < 50) return false;
     if(it.p.methodId){ const m = METHOD_BY_ID[it.p.methodId]; if(m && lvl(S, it.p.skill) < m.from) return false; }
     const m = taskMinutes(S, it.p, o);
-    return isFinite(m) && m <= it.mins * 1.05 + 1;
+    return isFinite(m) && m <= (loose ? it.mins * 1.15 + 5 : it.mins * 1.05 + 1);
   };
   /* a chunk may jump ahead of the not-yet-placed tasks before its barrier only if none of them feed its skill */
-  const jumpOk = it => {
+  /* loose: quests that give only a little XP in the skill (under a tenth of the chunk: A Shell of a Friend's
+     2,500 Construction) don't hold it back */
+  const jumpOk = (it, loose) => {
+    const room = loose ? (xpFor(it.p.level) - base.states[it.i].xp[it.p.skill]) / 10 : 0;
+    let fed = 0;
     for(let k = placed; k < it.barrier; k++){
       const e = main[k].p.entry;
       if(!e) continue;
-      if((e.xp && e.xp[it.p.skill]) || main[k].p.kind === 'STARTER') return false;
+      if(main[k].p.kind === 'STARTER' || main[k].p.lampSkill === it.p.skill) return false;
+      if(e.xp && e.xp[it.p.skill] && (fed += e.xp[it.p.skill]) > room) return false;
       /* farm runs earn by list time from when they start: training (Wintertodt while the runs catch up)
          stays after them */
       if(BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key])) return false;   /* (runs already going: no barrier) */
@@ -1615,22 +1656,29 @@ function spreadTraining(list, start, o, recent){
       continue;
     }
     const eligible = heads.filter(h => h.barrier <= placed && chunkOk(h));
-    let pool = eligible.filter(h => h.p.skill !== prevSkill);
-    if(!pool.length){
-      const ahead = heads.filter(h => h.barrier > placed && h.p.skill !== prevSkill && jumpOk(h) && chunkOk(h));
-      if(ahead.length) pool = ahead;
-    }
+    const ahead = heads.filter(h => h.barrier > placed && jumpOk(h) && chunkOk(h));
+    const aheadLoose = () => heads.filter(h => h.barrier > placed && !last2.includes(h.p.skill) && jumpOk(h, true) && chunkOk(h, true));
+    /* a skill trained in the last two training tasks waits (A B C, never A B A B); a third skill may come
+       forward from later in the list to make that possible. Only two skills left: plain alternation. */
+    const fresh = h => !last2.includes(h.p.skill), notPrev = h => h.p.skill !== prevSkill;
+    let pool = eligible.filter(fresh);
+    if(!pool.length) pool = ahead.filter(fresh);
+    if(!pool.length) pool = aheadLoose();
+    if(!pool.length) pool = eligible.filter(notPrev);
+    if(!pool.length) pool = ahead.filter(notPrev);
     if(!pool.length) pool = eligible;
     if(!pool.length) pool = heads.filter(h => h.barrier <= placed);
     if(!pool.length){
       if(head){ place(head); placed++; continue; }
       pool = heads;
     }
-    /* Skills with the most training left go first so every skill finishes around the same time
-       (a lone skill left at the end would have to run back to back); ties go to the longest gap */
+    /* Mixed: a random pick, weighted toward skills with the most training left (so every skill finishes
+       around the same time: a lone skill left at the end would have to run back to back) and the
+       longest gap since last trained */
     const left = h => streams[h.p.skill].length;
-    pool.sort((a, b) => (left(b) - left(a)) || (gap(b.p.skill) - gap(a.p.skill)) || (a.i - b.i));
-    const pick = pool[0];
+    const wt = h => Math.pow(left(h), 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6);
+    let roll = Math.random() * pool.reduce((a, h) => a + wt(h), 0), pick = pool[pool.length - 1];
+    for(const h of pool){ roll -= wt(h); if(roll <= 0){ pick = h; break; } }
     streams[pick.p.skill].shift();
     place(pick);
   }
@@ -1660,7 +1708,7 @@ const WAIT_SKILLS = ['AGILITY', 'WOODCUTTING', 'FISHING', 'MINING', 'HUNTER'];
 function waitFiller(S, o, mins, why){
   const opts = [];
   const fm = lvl(S, 'FIREMAKING');
-  if(fm >= 50 && fm < 99 && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
+  if(o.mode === 'iron' && fm >= 50 && fm < 99 && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
   for(const s of WAIT_SKILLS){ const l = lvl(S, s); const m = l < 99 && bestMethod(s, l, S, o, false, true); if(m && !m.gp) opts.push({s, l}); }
   if(!opts.length) return null;
   opts.sort((a, b) => a.l - b.l);
@@ -1679,10 +1727,18 @@ function fixFarmWaits(list, start, o){
     if(i < 0) break;
     const S = s.states[i], need = s.rows[i].issues[0].need;
     const r = bgRate(S, 'FARMING'), fm = lvl(S, 'FIREMAKING');
-    if(!r || fm < 50 || fm >= 99) break;
+    if(!r) break;
+    const mins = ((xpFor(need) + xpFor(Math.min(99, need + 1))) / 2 - S.xp.FARMING) / r * 60;
+    /* mains: useful training while the runs catch up (no Wintertodt) */
+    if(o.mode !== 'iron'){
+      const f = waitFiller(S, o, mins, `While farm runs earn ${need} Farming for ${s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw}`);
+      if(!f) break;
+      out.splice(i, 0, f);
+      continue;
+    }
+    if(fm < 50 || fm >= 99) break;
     const wt = methodById('WT', fm), rate = wt ? methRate(wt, o) : 0;
     if(!rate) break;
-    const mins = ((xpFor(need) + xpFor(Math.min(99, need + 1))) / 2 - S.xp.FARMING) / r * 60;
     let b = fm + 1;
     while(b < 99 && (xpFor(b) - S.xp.FIREMAKING) / rate * 60 < mins) b++;
     const name = s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw;
@@ -1692,12 +1748,12 @@ function fixFarmWaits(list, start, o){
 }
 /* A task left a level or two short on a skill after the last passes (coin chunks that covered the
    plan's own training got smaller, a lamp that went elsewhere) gets that training right before it.
-   Farming and Herblore wait for farm runs instead (above). */
+   Farming (and ironman Herblore) waits for farm runs instead (above). */
 function fixSkillShort(list, start, o){
   let out = list.slice();
   for(let g = 0; g < 20; g++){
     const s = simulate(out, start, o);
-    const i = s.rows.findIndex(r => r.issues.length && r.issues.every(m => m.t === 'skill' && m.skill !== 'FARMING' && m.skill !== 'HERBLORE'));
+    const i = s.rows.findIndex(r => r.issues.length && r.issues.every(m => m.t === 'skill' && m.skill !== 'FARMING' && (o.mode !== 'iron' || m.skill !== 'HERBLORE')));
     if(i < 0) break;
     const m = s.rows[i].issues[0], S = s.states[i];
     if(!isFinite(trainMinutes(S, m.skill, m.need, o))) break;

@@ -231,7 +231,7 @@ q('CURRENT_AFFAIRS','Current Affairs',1,'i','SAI:22,FIS:10','PANDEMONIUM','FIS:1
 /* wild: 'deep' = deep Wilderness (never on a hardcore ironman), 'low' = low-level Wilderness */
 q('MA1','Mage Arena I',0,'i','MAG:60,PRA:43','','',{mini:1,wild:'deep',note:'Also unlocks all god staves and capes. Level 53-56 Wilderness: player-killers can attack during the fight'});
 q('MA2','Mage Arena II',0,'e','MAG:75,PRA:43','MA1','',{mini:1,wild:'deep',note:'Level 53-56 Wilderness and multi-combat areas: player-killers'});
-q('SONG_OF_THE_ELVES','Song of the Elves',4,'g','AGI:70,CON:70,FAR:70,HER:70,HUN:70,MIN:70,SMI:70,WC:70,PRA:43,MAG:80','MOURNINGS_END_PART_II,MAKING_HISTORY','AGI:40000,CON:40000,FAR:40000,HER:40000,HUN:40000,MIN:40000,SMI:40000');
+q('SONG_OF_THE_ELVES','Song of the Elves',4,'g','AGI:70,CON:70,FAR:70,HER:70,HUN:70,MIN:70,SMI:70,WC:70','MOURNINGS_END_PART_II,MAKING_HISTORY,DRUIDIC_RITUAL','AGI:40000,CON:40000,FAR:40000,HER:40000,HUN:40000,MIN:40000,SMI:40000',{rec:'MAG:80,PRA:43'});
 q('DARKNESS_OF_HALLOWVALE','Darkness of Hallowvale',2,'e','CON:5,MIN:20,THI:22,AGI:26,CRA:32,MAG:33,STR:40','IN_AID_OF_THE_MYREQUE','AGI:7000,CON:2000,THI:6000',{lamp:'3 x 2,000 XP lamps (skill of 30+)',lamps:[[2000,3,null,30]]});
 q('DEVIOUS_MINDS','Devious Minds',1,'e','SMI:65,FLE:50,RC:50','WANTED,TROLL_STRONGHOLD,DORICS_QUEST,ENTER_THE_ABYSS','FLE:5000,RC:5000,SMI:6500',{wild:'low'});
 q('COLD_WAR','Cold War',1,'e','HUN:10,THI:15,AGI:30,CRA:30,CON:34','','AGI:5000,CON:1500,CRA:2000',{note:'Needs a player-owned house'});
@@ -305,7 +305,7 @@ act('MINIGAME:VALE_TOTEMS','Vale Totems',{skill:'FLETCHING',method:'VALE',req:'F
 act('MINIGAME:MTA','Mage Training Arena',{param:'option',options:['GREENLOG','EFFICIENT','ROBES','B2P','WAND','BOOK','TOP','BOTTOM','HAT','BOOTS','GLOVES','POUCH'],defaultParam:'EFFICIENT'});
 act('MINIGAME:PEST_CONTROL','Pest Control',{req:'CB:40',param:'number',defaultParam:'250',note:'Target points; add :RANGED, :MAGIC etc. for style'});
 act('REPEATING:BIRDHOUSES','Birdhouse runs',{group:'Repeating',pre:'BONE_VOYAGE',req:'HUN:9',param:'level',defaultParam:'99',background:1});
-act('REPEATING:TREE_RUNS','Tree runs',{group:'Repeating',req:'FAR:15',ipre:'REPEATING:COMPOST_RUNS,MINIGAME:WINTERTODT',param:'level',defaultParam:'99',background:1,note:'Ironmen: seeds from Wintertodt, super compost from compost runs'});
+act('REPEATING:TREE_RUNS','Tree runs',{group:'Repeating',req:'FAR:15',ipre:'REPEATING:COMPOST_RUNS,MINIGAME:WINTERTODT',param:'level',defaultParam:'99',background:1,note:'Ironmen: seeds from Wintertodt, super compost from compost runs. Mains: bought saplings, with fruit trees and hardwood trees too'});
 act('REPEATING:HERB_RUNS','Herb runs',{group:'Repeating',req:'FAR:9',ipre:'REPEATING:COMPOST_RUNS,MINIGAME:WINTERTODT',param:'level',defaultParam:'99',background:1,note:'Ironmen: seeds from Wintertodt, super compost from compost runs'});
 act('REPEATING:SEAWEED_RUNS','Seaweed runs',{group:'Repeating',pre:'BONE_VOYAGE',req:'FAR:22',param:'level',defaultParam:'99',background:1});
 act('REPEATING:HOP_RUNS','Hop runs',{group:'Repeating',req:'FAR:13',param:'level',defaultParam:'99',background:1});
@@ -502,7 +502,10 @@ function methodById(id, l){
    80 minutes with Wintertodt herb seeds, four birdhouses about once an hour) */
 const BG_RATES = {
   'REPEATING:HERB_RUNS':{skill:'FARMING', rates:[[9,300],[32,800],[62,1500]]},
-  'REPEATING:TREE_RUNS':{skill:'FARMING', rates:[[15,700],[30,1450],[45,3200],[60,5300],[75,8600]]},
+  'REPEATING:TREE_RUNS':{skill:'FARMING', rates:[[15,700],[30,1450],[45,3200],[60,5300],[75,8600]],
+    /* mains (bought saplings): trees + fruit trees + hardwood trees (teak 35, mahogany 55), each patch
+       replanted when grown; OSRS Wiki planting + check-health XP over growth time */
+    grates:[[15,1100],[30,2700],[45,5000],[55,6400],[60,8500],[75,13000]]},
   'REPEATING:SEAWEED_RUNS':{skill:'FARMING', rates:[[23,250]]},
   'REPEATING:HOP_RUNS':{skill:'FARMING', rates:[[13,200]]},
   'REPEATING:BIRDHOUSES':{skill:'HUNTER', rates:[[5,1100],[14,1700],[24,2200],[34,2800],[44,3300],[49,3800],[59,4100],[74,4500],[89,4800]]}
