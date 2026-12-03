@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-03 00:24</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-03 00:30</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -4209,28 +4209,35 @@ function addAcquires(list, start, o){
   /* Cooking `to` (35 at most) on bought fish: one cooked-fish ACQUIRE per band, enough cooked fish for its
      XP; coins for the raw fish bought (burnt ones included, prices rising as the stock goes down) */
   function fishTasks(to, glass){
+    /* every fish in one trip to Frankie's (one ACQUIRE, items from the same shop joined with &), then one
+       bank cook to the level: as Cooking rises it moves on to the next fish (herring at 5, mackerel at 10,
+       cod at 18). Amounts per level band, with a cautious burn rate plus 10% spare. */
+    const parts = [], words = [], left = {};
+    let total = 0, cooked = 0;
     for(const [name, x, a, b, price, stop] of COOK_FISH){
       const lo = Math.max(S.xp.COOKING, xpFor(a)), hi = Math.min(xpFor(to), xpFor(b));
       if(hi <= lo) continue;
       const q = Math.ceil((hi - lo) / x);
       const ok = (cookSuccess(lvlOf(lo), a, stop) + cookSuccess(lvlOf(hi), a, stop)) / 2;
-      /* 10% spare, so a few raw fish are usually left when the level is reached and the ACQUIRE (which buys
-         again whenever the bank drops below its minimum) does not fire again */
       const raw = Math.ceil(q / ok * 1.1), cost = Math.ceil(raw * price * FISH_PRICE_RISE);
-      if(cost > coins) earnCoins(cost, `${raw} ${name.toLowerCase()} for Cooking ${to}`);
-      coins -= cost;
-      const h = stock(name), lv = Math.min(to, b);
-      const r = `ACQUIRE:${acquireName(name)},${h + 1}-${h + 1 + raw}`;
-      const m = taskMinutes(S, parseRaw(r), o);
-      out.push({raw:r, why:`Cooking ${lv}: buy ${raw} ${name.toLowerCase()} at Frankie's (Port Piscarilius, ${price} coins each, about ${cost.toLocaleString()} coins with price rises): about ${q} cook, the rest burn or stay spare (10%), ${h + 1} kept so it does not trigger again`, glass});
-      applyTask(S, parseRaw(r)); placed(null, m);
-      /* cook the banked raw fish up to the band's level */
-      const ck = `SKILL:COOKING:${lv}:BANK`, pk = parseRaw(ck), mk = taskMinutes(S, pk, o);
-      out.push({raw:ck, why:`Cooking ${lv}: cook the banked ${name.toLowerCase().replace('raw ', '')}`, glass});
-      applyTask(S, pk); placed(pk, mk);
-      /* the bank cook cooks every raw food in the bank (earlier stages' spares too); this fish's spare is left */
-      if(S.items){ for(const id of Object.keys(S.items)) if(/^raw /.test(id)) S.items[id] = 0; S.items[name.toLowerCase()] = h + 1 + Math.floor(raw - q / ok); }
+      const h = stock(name);
+      parts.push(`${acquireName(name)},${h + 1}-${h + 1 + raw}`);
+      words.push(`${raw} ${name.toLowerCase().replace('raw ', '')} (${a}+)`);
+      left[name.toLowerCase()] = 0;   /* the bank cook goes lowest fish first and cooks everything, spares included */
+      total += cost; cooked += q;
     }
+    if(!parts.length) return;
+    if(total > coins) earnCoins(total, `raw fish for Cooking ${to}`);
+    coins -= total;
+    const r = `ACQUIRE:${parts.join('&')}`;
+    const m = taskMinutes(S, parseRaw(r), o);
+    out.push({raw:r, why:`Cooking ${to}: buy every fish in one trip to Frankie's (Port Piscarilius): ${words.join(', ')}, about ${total.toLocaleString()} coins with burns, 10% spare and price rises; each kept 1 so it does not trigger again`, glass});
+    applyTask(S, parseRaw(r)); placed(null, m);
+    const ck = `SKILL:COOKING:${to}:BANK`, pk = parseRaw(ck), mk = taskMinutes(S, pk, o);
+    out.push({raw:ck, why:`Cooking ${to}: cook all the banked fish in one go (about ${cooked} cooked)`, glass});
+    applyTask(S, pk); placed(pk, mk);
+    /* the bank cook cooks every raw food in the bank, lowest level first, until none is left */
+    if(S.items){ for(const id of Object.keys(S.items)) if(/^raw /.test(id)) S.items[id] = 0; Object.assign(S.items, left); }
   }
   function gatherSupplies(p){
     /* ironman training that burns or uses supplies: gather them right before the task */

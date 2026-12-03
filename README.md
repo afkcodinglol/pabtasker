@@ -90,10 +90,11 @@ Your list and settings are saved in the browser's local storage.
   Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared; on a main account
   it is the "Train recommended stats" setting.
 - **Ironman Cooking**: 1 to 35 on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius), the
-  best fish the level allows: sardine, herring from 5, mackerel from 10, cod from 18 to 35. Each stage is
-  an `ACQUIRE:Raw <fish>` then `SKILL:COOKING:<level>:BANK` (cooks the banked fish up to that level),
-  sized with a cautious burn rate plus 10% spare so the cook never runs out before its level; spares
-  are cooked by the next stage. The coin budget counts the burnt fish and the shop's 1% price rise per
+  best fish the level allows: sardine, herring from 5, mackerel from 10, cod from 18 to 35. All of it is
+  bought in one trip (one `ACQUIRE` with the fish joined by `&`), then cooked in one go with
+  `SKILL:COOKING:35:BANK`, which cooks the lowest-level fish first and moves on as Cooking rises until
+  every raw fish is cooked. Each fish is sized for its
+  level band with a cautious burn rate plus 10% spare. The coin budget counts the burnt fish and the shop's 1% price rise per
   fish; from 35 Cooking is the Mess hall. Cooking the bank cooks every raw food in it, so 1-35 comes
   before the first raw food bought for a quest (raw chicken, sardine, cod), and raw quest food is never
   moved into the gather-everything-first block.
