@@ -506,7 +506,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.26</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 08:59</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.27</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 09:08</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -4636,7 +4636,7 @@ const KEY_SOUNDS = {
    (Pest Control: a void helm), and for ACQUIRE tasks the item being gathered. Skill tasks use the skill icon. */
 const TASK_SPRITES = {
   "QUEST:COOKS_ASSISTANT":"Egg", "QUEST:DORICS_QUEST":"Clay", "QUEST:DRUIDIC_RITUAL":"Enchanted_beef",
-  "QUEST:IMP_CATCHER":"Black_bead", "QUEST:DWARF_CANNON":"Cannon_base", "QUEST:NATURAL_HISTORY_QUIZ":"Antique_lamp",
+  "QUEST:IMP_CATCHER":"Black_bead", "QUEST:DWARF_CANNON":"Cannon_base", "QUEST:NATURAL_HISTORY_QUIZ":"Standard_spellbook",
   "QUEST:ROMEO_AND_JULIET":"Cadava_berries", "QUEST:SEA_SLUG":"Swamp_paste", "QUEST:SHEEP_SHEARER":"Ball_of_wool",
   "QUEST:THE_FEUD":"Oak_blackjack", "QUEST:WITCHS_HOUSE":"Cheese", "QUEST:WITCHS_POTION":"Eye_of_newt",
   "QUEST:BLACK_KNIGHTS_FORTRESS":"Cabbage", "QUEST:GERTRUDES_CAT":"Doogle_leaves", "QUEST:HORROR_FROM_THE_DEEP":"Rusty_casket",
@@ -4654,7 +4654,7 @@ const TASK_SPRITES = {
   "QUEST:FAIRYTALE_I":"Magic_secateurs", "QUEST:BONE_VOYAGE":"Unidentified_small_fossil", "QUEST:JUNGLE_POTION":"Snake_weed",
   "QUEST:THE_ASCENT_OF_ARCEUUS":"Dark_essence_block", "QUEST:SHILO_VILLAGE":"Bone_beads",
   "QUEST:ONE_SMALL_FAVOUR":"Steel_key_ring", "QUEST:MURDER_MYSTERY":"Criminal's_dagger", "QUEST:KINGS_RANSOM":"Hair_clip",
-  "QUEST:THE_TOURIST_TRAP":"Desert_shirt", "QUEST:TEMPLE_OF_IKOV":"Staff_of_Armadyl", "QUEST:DESERT_TREASURE_I":"Ice_diamond",
+  "QUEST:THE_TOURIST_TRAP":"Desert_shirt", "QUEST:TEMPLE_OF_IKOV":"Boots_of_lightness", "QUEST:DESERT_TREASURE_I":"Ice_diamond",
   "QUEST:THE_FREMENNIK_TRIALS":"Enchanted_lyre", "QUEST:OBSERVATORY_QUEST":"Molten_glass", "QUEST:DEMON_SLAYER":"Silverlight",
   "QUEST:UNDERGROUND_PASS":"Iban's_staff", "QUEST:THE_GOLEM":"Statuette_(The_Golem)", "QUEST:SHADOW_OF_THE_STORM":"Darklight",
   "QUEST:GHOSTS_AHOY":"Ectophial", "QUEST:MAKING_HISTORY":"Enchanted_key", "QUEST:MOUNTAIN_DAUGHTER":"Bearhead",
@@ -4665,7 +4665,7 @@ const TASK_SPRITES = {
   "QUEST:ENLIGHTENED_JOURNEY":"Origami_balloon", "QUEST:SHEEP_HERDER":"Cattleprod", "QUEST:BIG_CHOMPY_BIRD_HUNTING":"Ogre_bow",
   "QUEST:RFD_OGRE":"Cooked_chompy", "QUEST:RFD_EVIL_DAVE":"Spicy_stew", "QUEST:RFD_PIRATE":"Cooked_fishcake",
   "QUEST:RFD_GUIDE":"Cake", "QUEST:RFD_MONKEY":"Stuffed_snake", "QUEST:RFD_AMIK_VARZE":"Brulee_supreme",
-  "QUEST:RFD_CULINAROMANCER":"Barrows_gloves", "QUEST:SHIELD_OF_ARRAV":"Phoenix_crossbow", "QUEST:HEROES_QUEST":"Amulet_of_glory",
+  "QUEST:RFD_CULINAROMANCER":"Barrows_gloves", "QUEST:SHIELD_OF_ARRAV":"Phoenix_crossbow", "QUEST:HEROES_QUEST":"Dragon_battleaxe",
   "QUEST:TOWER_OF_LIFE":"Hard_hat", "QUEST:CLOCK_TOWER":"Red_cog", "QUEST:TRIBAL_TOTEM":"Totem", "QUEST:WATCHTOWER":"Ogre_relic",
   "QUEST:GETTING_AHEAD":"Clay_head", "QUEST:PIRATES_TREASURE":"Karamjan_rum", "QUEST:SCORPION_CATCHER":"Scorpion_cage_(empty)",
   "QUEST:THE_CORSAIR_CURSE":"Tinderbox", "QUEST:FAMILY_CREST":"Goldsmith_gauntlets", "QUEST:THE_GARDEN_OF_DEATH":"Strange_book",
@@ -4679,20 +4679,20 @@ const TASK_SPRITES = {
   "QUEST:THRONE_OF_MISCELLANIA":"Royal_crown", "QUEST:ROYAL_TROUBLE":"Royal_sceptre",
   "QUEST:THE_HAND_IN_THE_SAND":"Bucket_of_sand", "QUEST:ZOGRE_FLESH_EATERS":"Comp_ogre_bow", "QUEST:RUM_DEAL":"Holy_wrench",
   "QUEST:CABIN_FEVER":"Pirate_bandana_(white)", "QUEST:THE_EYES_OF_GLOUPHRIE":"Crystal_saw",
-  "QUEST:THE_SLUG_MENACE":"Proselyte_sallet", "QUEST:BELOW_ICE_MOUNTAIN":"Antique_lamp", "QUEST:EADGARS_RUSE":"Goutweed",
-  "QUEST:GARDEN_OF_TRANQUILLITY":"Trolley", "QUEST:A_SOULS_BANE":"Antique_lamp", "QUEST:SHADOWS_OF_CUSTODIA":"Antique_lamp",
+  "QUEST:THE_SLUG_MENACE":"Proselyte_sallet", "QUEST:BELOW_ICE_MOUNTAIN":"Icefiend", "QUEST:EADGARS_RUSE":"Goutweed",
+  "QUEST:GARDEN_OF_TRANQUILLITY":"Trolley", "QUEST:A_SOULS_BANE":"Anger_sword", "QUEST:SHADOWS_OF_CUSTODIA":"Antique_lamp",
   "QUEST:MONKEY_MADNESS_II":"Heavy_ballista", "QUEST:TAI_BWO_WANNAI_TRIO":"Raw_karambwan",
   "QUEST:BARBARIAN_TRAINING":"Barbarian_rod", "QUEST:THE_FREMENNIK_ISLES":"Helm_of_Neitiznot", "QUEST:PANDEMONIUM":"Sailing_icon",
   "QUEST:PRYING_TIMES":"Sailing_icon", "QUEST:CURRENT_AFFAIRS":"Sailing_icon", "QUEST:TROUBLED_TORTUGANS":"Sailing_icon",
-  "QUEST:MA1":"Saradomin_cape", "QUEST:MA2":"Saradomin_cape", "QUEST:SONG_OF_THE_ELVES":"Enhanced_crystal_teleport_seed",
+  "QUEST:MA1":"Saradomin_cape", "QUEST:MA2":"Imbued_Saradomin_cape", "QUEST:SONG_OF_THE_ELVES":"Enhanced_crystal_teleport_seed",
   "QUEST:DARKNESS_OF_HALLOWVALE":"Vyre_noble_top", "QUEST:DEVIOUS_MINDS":"Bow-sword", "QUEST:COLD_WAR":"Clockwork_suit",
   "QUEST:MY_ARMS_BIG_ADVENTURE":"Ugthanki_dung", "QUEST:SWAN_SONG":"Raw_monkfish", "QUEST:EAGLES_PEAK":"Box_trap",
-  "QUEST:AT_FIRST_LIGHT":"Antique_lamp", "QUEST:ENAKHRAS_LAMENT":"Camulet", "QUEST:SPIRITS_OF_THE_ELID":"Waterskin(4)",
-  "QUEST:A_RUFF_SITUATION":"Antique_lamp", "QUEST:CRAB_QUEST":"Antique_lamp", "QUEST:RIBBITING_TALE":"Antique_lamp",
+  "QUEST:AT_FIRST_LIGHT":"Red_chinchompa", "QUEST:ENAKHRAS_LAMENT":"Camulet", "QUEST:SPIRITS_OF_THE_ELID":"Waterskin(4)",
+  "QUEST:A_RUFF_SITUATION":"Labrador_puppy_(golden)", "QUEST:CRAB_QUEST":"Antique_lamp", "QUEST:RIBBITING_TALE":"Antique_lamp",
   "QUEST:TEARS_OF_GUTHIX":"Stone_bowl", "QUEST:RAG_AND_BONE_MAN_I":"Bones", "QUEST:THE_IDES_OF_MILK":"Bucket_of_milk",
   "QUEST:FALLEN_FROM_GRACE":"Antique_lamp", "QUEST:FAIRYTALE_II":"Queen's_secateurs", "QUEST:MEAT_AND_GREET":"Antique_lamp",
-  "QUEST:A_TAIL_OF_TWO_CATS":"Doctor's_hat", "QUEST:DEFENDER_OF_VARROCK":"Antique_lamp",
-  "QUEST:MUDFOOTS_BIG_ADVENTURE":"Antique_lamp", "QUEST:A_SHELL_OF_A_FRIEND":"Antique_lamp",
+  "QUEST:A_TAIL_OF_TWO_CATS":"Doctor's_hat", "QUEST:DEFENDER_OF_VARROCK":"Zombie_axe",
+  "QUEST:MUDFOOTS_BIG_ADVENTURE":"Goblin_chathead", "QUEST:A_SHELL_OF_A_FRIEND":"Antique_lamp",
   "QUEST:SKIPPY_AND_THE_MOGRES":"Hangover_cure", "QUEST:DEATH_TO_THE_DORGESHUUN":"Dorgeshuun_crossbow",
   "QUEST:GRIM_TALES":"Dwarven_helmet", "QUEST:MAKING_FRIENDS_WITH_MY_ARM":"Antique_lamp",
   "QUEST:LAIR_OF_TARN_RAZORLOR":"Tarn's_diary", "DIARY:ARDOUGNE_EASY":"Ardougne_cloak_1",
