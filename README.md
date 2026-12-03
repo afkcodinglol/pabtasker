@@ -14,7 +14,7 @@ Use it online at **https://afkcodinglol.github.io/pabtasker/**, or run it offlin
 2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure button).
 3. To plan for an account you already have, type its levels into the top box of each skill in Stats (Enter or
    Tab moves to the next skill). That adds no tasks: the list is planned from those levels. The bottom number
-   is the level at the end of the list; Fresh account resets the levels.
+   is the level at the end of the list; Reset goes back to a fresh account.
 4. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating); the Skills tab adds training
    (planned with your settings: Autofill, questing and the rest).
 5. Run **Optimize**, then **Export** and paste the list into your account builder.
@@ -48,7 +48,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   Ranged, Magic, Strength, Attack, Defence, Hitpoints; pures skip Defence), and a Quest lamps list where any quest or diary that gives lamps can be set to one skill (lamps limited
   to a few skills, like The Tourist Trap's, show just those; defaults: Tourist Trap on Agility, Client of Kourend
   on Magic, Shadow of the Storm on Ranged). The order applies to every lamp on every account (mains too); saving
-  re-checks the lamps in your list, and lamps you picked with a card's lamp button are never changed.
+  updates your list right away: each lamp moves to the skill the new priority gives it, training a lamp no
+  longer covers is added and training a lamp now covers is dropped (Undo puts the old list back). Lamps you
+  picked with a card's lamp button are never changed.
 - **Ironman combat route**: instead of training early combat on crabs, fresh ironmen do X Marks the Spot,
   Client of Kourend, Witch's House, Waterfall Quest, Tree Gnome Village and Fight Arena in that order
   (9 Magic, 30 Strength, 40 Attack) whenever the plan needs combat stats, and otherwise when it is no slower.

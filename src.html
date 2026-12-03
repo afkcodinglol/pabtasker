@@ -400,6 +400,16 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .acct-panel .panel-title{justify-content:flex-start;gap:8px}
 .set-btns{flex-wrap:nowrap;flex-shrink:0}
 .sk-input::placeholder{color:#8a7b5c}
+.sk-legend{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;break-inside:avoid}
+.skl-tile{position:relative;flex:0 0 auto;width:58px;height:44px;background:linear-gradient(#433829,#382f22);border:1px solid #1a150e;border-radius:3px;
+  box-shadow:inset 1px 1px 0 #5c4d3a,inset -1px -1px 0 #2a2318}
+.skl-box,.skl-bot{position:absolute;font:700 13px/1 "Trebuchet MS",Verdana,sans-serif;color:#ffff00;text-shadow:1px 1px 0 #000}
+.skl-box{top:4px;left:5px;padding:2px 3px;background:rgba(0,0,0,.28);border:1px solid #ffff00;border-radius:2px}
+.skl-bot{bottom:5px;right:6px}
+.skl-rows{display:flex;flex-direction:column;gap:6px;font-size:.76rem;line-height:1.35;color:var(--muted)}
+.skl-rows b{color:var(--text);font-weight:600}
+.skl-tag{display:inline-block;min-width:46px;margin-right:6px;padding:1px 0;text-align:center;font-size:.64rem;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--gold-hi);background:var(--gold-soft);border-radius:4px}
 .skfoot{margin-top:4px;background:linear-gradient(#433829,#382f22);border:1px solid #1a150e;border-radius:3px;box-shadow:inset 1px 1px 0 #5c4d3a;
   display:flex;justify-content:space-around;padding:6px 4px;font:700 12px "Trebuchet MS",Verdana,sans-serif;color:#ffff00;text-shadow:1px 1px 0 #000}
 .hint{font-size:.74rem;color:var(--muted);line-height:1.45}
@@ -595,11 +605,17 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 
   <aside class="panel acct-panel">
     <div class="panel-head">
-      <div class="panel-title"><span>Stats</span><span class="count" id="startModeLabel"></span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Start the list from a fresh account (all levels 1, Hitpoints 10)">Fresh account</button></div>
+      <div class="panel-title"><span>Stats</span><span class="count" id="startModeLabel"></span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Reset to a fresh account (all levels 1, Hitpoints 10)">Reset</button></div>
     </div>
     <div class="scroll"><div class="acct">
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
-      <div class="hint" id="skillHint"></div>
+      <div class="sk-legend">
+        <div class="skl-tile" aria-hidden="true"><span class="skl-box">42</span><span class="sk-slash"></span><span class="skl-bot">70</span></div>
+        <div class="skl-rows">
+          <div><span class="skl-tag">Top</span><b>Your level now.</b> Type yours in (adds no tasks)</div>
+          <div><span class="skl-tag">Bottom</span><b>After the list.</b> Where the plan ends up</div>
+        </div>
+      </div>
     </div></div>
   </aside>
 </main>

@@ -400,6 +400,16 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .acct-panel .panel-title{justify-content:flex-start;gap:8px}
 .set-btns{flex-wrap:nowrap;flex-shrink:0}
 .sk-input::placeholder{color:#8a7b5c}
+.sk-legend{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;break-inside:avoid}
+.skl-tile{position:relative;flex:0 0 auto;width:58px;height:44px;background:linear-gradient(#433829,#382f22);border:1px solid #1a150e;border-radius:3px;
+  box-shadow:inset 1px 1px 0 #5c4d3a,inset -1px -1px 0 #2a2318}
+.skl-box,.skl-bot{position:absolute;font:700 13px/1 "Trebuchet MS",Verdana,sans-serif;color:#ffff00;text-shadow:1px 1px 0 #000}
+.skl-box{top:4px;left:5px;padding:2px 3px;background:rgba(0,0,0,.28);border:1px solid #ffff00;border-radius:2px}
+.skl-bot{bottom:5px;right:6px}
+.skl-rows{display:flex;flex-direction:column;gap:6px;font-size:.76rem;line-height:1.35;color:var(--muted)}
+.skl-rows b{color:var(--text);font-weight:600}
+.skl-tag{display:inline-block;min-width:46px;margin-right:6px;padding:1px 0;text-align:center;font-size:.64rem;font-weight:700;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--gold-hi);background:var(--gold-soft);border-radius:4px}
 .skfoot{margin-top:4px;background:linear-gradient(#433829,#382f22);border:1px solid #1a150e;border-radius:3px;box-shadow:inset 1px 1px 0 #5c4d3a;
   display:flex;justify-content:space-around;padding:6px 4px;font:700 12px "Trebuchet MS",Verdana,sans-serif;color:#ffff00;text-shadow:1px 1px 0 #000}
 .hint{font-size:.74rem;color:var(--muted);line-height:1.45}
@@ -532,7 +542,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 16:25">v1.42</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 16:31">v1.43</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -595,11 +605,17 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 
   <aside class="panel acct-panel">
     <div class="panel-head">
-      <div class="panel-title"><span>Stats</span><span class="count" id="startModeLabel"></span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Start the list from a fresh account (all levels 1, Hitpoints 10)">Fresh account</button></div>
+      <div class="panel-title"><span>Stats</span><span class="count" id="startModeLabel"></span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Reset to a fresh account (all levels 1, Hitpoints 10)">Reset</button></div>
     </div>
     <div class="scroll"><div class="acct">
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
-      <div class="hint" id="skillHint"></div>
+      <div class="sk-legend">
+        <div class="skl-tile" aria-hidden="true"><span class="skl-box">42</span><span class="sk-slash"></span><span class="skl-bot">70</span></div>
+        <div class="skl-rows">
+          <div><span class="skl-tag">Top</span><b>Your level now.</b> Type yours in (adds no tasks)</div>
+          <div><span class="skl-tag">Bottom</span><b>After the list.</b> Where the plan ends up</div>
+        </div>
+      </div>
     </div></div>
   </aside>
 </main>
@@ -3290,6 +3306,31 @@ function assignOpenLamps(list, start, o){
   if(next.every((t, i) => t.raw === list[i].raw)) return list;
   return simulate(next, start, o).issues > s0.issues ? list : next;
 }
+/* A new lamp priority, applied to a finished list: every lamp the planner chose (not ones picked with
+   the lamp button or needed for a level) moves to the skill the priority now gives it, then the training
+   is fitted around the moved XP: a level a lamp no longer covers gets training right before the task
+   that needs it, and planner training a lamp now covers is dropped. Kept only if no task ends up short. */
+function relampList(list, start, o){
+  const s0 = simulate(list, start, o);
+  let next = list.map((t, i) => {
+    const p = s0.rows[i].p, e = p.entry;
+    if(!e || !(p.kind === 'QUEST' || p.kind === 'DIARY') || !lampOrdered(e, o) || (t.why || '').includes('(your pick)') || (t.why || '').includes(LAMP_NEED) || s0.rows[i].redundant) return t;
+    const base = (t.why || '').split(' | ')[0];
+    return p.lampSkill ? Object.assign({}, t, {raw:e.raw, why:base}) : t;
+  });
+  next = assignLamps(next, start, o);
+  if(next.every((t, i) => t.raw === list[i].raw)) return list;
+  next = fixSkillShort(next, start, o);
+  for(let g = 0; g < 3; g++){
+    const s = simulate(next, start, o);
+    const keep = next.filter((t, i) => !(s.rows[i].p.kind === 'SKILL' && s.rows[i].redundant && t.why && !t.hc));
+    if(keep.length === next.length) break;
+    next = keep;
+  }
+  next = fixFarmWaits(next, start, o);
+  if(simulate(next, start, o).issues > s0.issues) return assignOpenLamps(list, start, o);
+  return next;
+}
 /* Quests with XP lamps that have no skill chosen yet get the skill whose later training the
    lamps shorten the most (suffix such as QUEST:THE_TOURIST_TRAP:SMITHING). */
 function assignLamps(list, start, o){
@@ -5504,17 +5545,24 @@ function bindLampPrio(){
     lpBusy = true;
     settings.lampCfg = JSON.parse(JSON.stringify(lpDraft));
     save();
-    /* re-check every lamp the planner chose in the list (picked ones stay) */
-    const before = tasks.map(t => t.raw);
-    if(tasks.length){ pushUndo(); tasks = assignOpenLamps(tasks, startState(), opts()); }
-    const changed = tasks.filter((t, i) => t.raw !== before[i]).length;
+    /* move every lamp the planner chose to the new priority (picked ones stay) and fit the training around it */
+    const lampsOf = list => list.map(t => parseRaw(t.raw)).filter(p => (p.kind === 'QUEST' || p.kind === 'DIARY') && p.lampSkill).map(p => p.key + ':' + p.lampSkill);
+    const beforeLamps = new Set(lampsOf(tasks)), beforeN = tasks.length, beforeT = tasks.length ? sim.total : 0;
+    if(tasks.length){
+      const next = relampList(tasks, startState(), opts());
+      if(next !== tasks){ pushUndo(); tasks = next; }
+    }
+    const changed = lampsOf(tasks).filter(k => !beforeLamps.has(k)).length;
     renderAll();
+    const dt = tasks.length ? sim.total - beforeT : 0, dn = tasks.length - beforeN;
     const m = $('#lampPrioModal');
     m.classList.add('lamp-done');
     void m.offsetWidth;
     m.classList.add('lamp-fade');
     setTimeout(() => { closeModal('#lampPrioModal'); m.classList.remove('lamp-fade', 'lamp-done'); lpBusy = false; }, 1300);
-    toast(changed ? `Lamp priority saved: ${changed} lamp${changed === 1 ? '' : 's'} in your list moved. Undo is available.` : 'Lamp priority saved');
+    const extra = [dn ? `${Math.abs(dn)} training task${Math.abs(dn) === 1 ? '' : 's'} ${dn > 0 ? 'added' : 'removed'}` : '',
+      Math.abs(dt) >= 1 ? `${dt < 0 ? '-' : '+'}${fmtTime(Math.abs(dt))}` : ''].filter(Boolean).join(', ');
+    toast(changed ? `List updated: ${changed} lamp${changed === 1 ? '' : 's'} moved${extra ? ' (' + extra + ')' : ''}. Undo is available.` : 'Lamp priority saved (no lamps in your list change)');
   });
   $('#lampPrioModal').addEventListener('click', e => { if(e.target.id === 'lampPrioModal' && !lpBusy) closeModal('#lampPrioModal'); });
   $('#lampPrioBtn').addEventListener('click', openLampPrio);
@@ -5567,7 +5615,6 @@ function renderSkills(){
   });
   $('#skillGrid').innerHTML = html;
   $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
-  $('#skillHint').textContent = 'Top: your account\'s level now. Type your levels (Enter or Tab moves on) and the list is planned from your account; no tasks are added. Bottom: the level at the end of the list.';
   $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'your levels' : 'fresh account';
 }
 /* a level typed into a skill's top box: the list starts from it (no tasks added) */

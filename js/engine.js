@@ -1925,6 +1925,31 @@ function assignOpenLamps(list, start, o){
   if(next.every((t, i) => t.raw === list[i].raw)) return list;
   return simulate(next, start, o).issues > s0.issues ? list : next;
 }
+/* A new lamp priority, applied to a finished list: every lamp the planner chose (not ones picked with
+   the lamp button or needed for a level) moves to the skill the priority now gives it, then the training
+   is fitted around the moved XP: a level a lamp no longer covers gets training right before the task
+   that needs it, and planner training a lamp now covers is dropped. Kept only if no task ends up short. */
+function relampList(list, start, o){
+  const s0 = simulate(list, start, o);
+  let next = list.map((t, i) => {
+    const p = s0.rows[i].p, e = p.entry;
+    if(!e || !(p.kind === 'QUEST' || p.kind === 'DIARY') || !lampOrdered(e, o) || (t.why || '').includes('(your pick)') || (t.why || '').includes(LAMP_NEED) || s0.rows[i].redundant) return t;
+    const base = (t.why || '').split(' | ')[0];
+    return p.lampSkill ? Object.assign({}, t, {raw:e.raw, why:base}) : t;
+  });
+  next = assignLamps(next, start, o);
+  if(next.every((t, i) => t.raw === list[i].raw)) return list;
+  next = fixSkillShort(next, start, o);
+  for(let g = 0; g < 3; g++){
+    const s = simulate(next, start, o);
+    const keep = next.filter((t, i) => !(s.rows[i].p.kind === 'SKILL' && s.rows[i].redundant && t.why && !t.hc));
+    if(keep.length === next.length) break;
+    next = keep;
+  }
+  next = fixFarmWaits(next, start, o);
+  if(simulate(next, start, o).issues > s0.issues) return assignOpenLamps(list, start, o);
+  return next;
+}
 /* Quests with XP lamps that have no skill chosen yet get the skill whose later training the
    lamps shorten the most (suffix such as QUEST:THE_TOURIST_TRAP:SMITHING). */
 function assignLamps(list, start, o){

@@ -634,17 +634,24 @@ function bindLampPrio(){
     lpBusy = true;
     settings.lampCfg = JSON.parse(JSON.stringify(lpDraft));
     save();
-    /* re-check every lamp the planner chose in the list (picked ones stay) */
-    const before = tasks.map(t => t.raw);
-    if(tasks.length){ pushUndo(); tasks = assignOpenLamps(tasks, startState(), opts()); }
-    const changed = tasks.filter((t, i) => t.raw !== before[i]).length;
+    /* move every lamp the planner chose to the new priority (picked ones stay) and fit the training around it */
+    const lampsOf = list => list.map(t => parseRaw(t.raw)).filter(p => (p.kind === 'QUEST' || p.kind === 'DIARY') && p.lampSkill).map(p => p.key + ':' + p.lampSkill);
+    const beforeLamps = new Set(lampsOf(tasks)), beforeN = tasks.length, beforeT = tasks.length ? sim.total : 0;
+    if(tasks.length){
+      const next = relampList(tasks, startState(), opts());
+      if(next !== tasks){ pushUndo(); tasks = next; }
+    }
+    const changed = lampsOf(tasks).filter(k => !beforeLamps.has(k)).length;
     renderAll();
+    const dt = tasks.length ? sim.total - beforeT : 0, dn = tasks.length - beforeN;
     const m = $('#lampPrioModal');
     m.classList.add('lamp-done');
     void m.offsetWidth;
     m.classList.add('lamp-fade');
     setTimeout(() => { closeModal('#lampPrioModal'); m.classList.remove('lamp-fade', 'lamp-done'); lpBusy = false; }, 1300);
-    toast(changed ? `Lamp priority saved: ${changed} lamp${changed === 1 ? '' : 's'} in your list moved. Undo is available.` : 'Lamp priority saved');
+    const extra = [dn ? `${Math.abs(dn)} training task${Math.abs(dn) === 1 ? '' : 's'} ${dn > 0 ? 'added' : 'removed'}` : '',
+      Math.abs(dt) >= 1 ? `${dt < 0 ? '-' : '+'}${fmtTime(Math.abs(dt))}` : ''].filter(Boolean).join(', ');
+    toast(changed ? `List updated: ${changed} lamp${changed === 1 ? '' : 's'} moved${extra ? ' (' + extra + ')' : ''}. Undo is available.` : 'Lamp priority saved (no lamps in your list change)');
   });
   $('#lampPrioModal').addEventListener('click', e => { if(e.target.id === 'lampPrioModal' && !lpBusy) closeModal('#lampPrioModal'); });
   $('#lampPrioBtn').addEventListener('click', openLampPrio);
@@ -697,7 +704,6 @@ function renderSkills(){
   });
   $('#skillGrid').innerHTML = html;
   $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
-  $('#skillHint').textContent = 'Top: your account\'s level now. Type your levels (Enter or Tab moves on) and the list is planned from your account; no tasks are added. Bottom: the level at the end of the list.';
   $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'your levels' : 'fresh account';
 }
 /* a level typed into a skill's top box: the list starts from it (no tasks added) */
