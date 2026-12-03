@@ -48,7 +48,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .switch input:checked + .track{background:var(--gold)}
 .switch input:checked + .track::after{transform:translateX(16px);background:#1b1406}
 .seg{display:flex;background:#0d0e11;border:1px solid var(--border);border-radius:7px;padding:2px}
-.seg button{background:none;border:none;color:var(--muted);padding:5px 11px;border-radius:5px;cursor:pointer;font-size:.8rem;font-weight:600}
+.seg button{background:none;border:none;color:var(--muted);padding:5px 11px;border-radius:5px;cursor:pointer;font-size:.8rem;font-weight:600;white-space:nowrap}
 .seg button.active{background:var(--card-hover);color:var(--text);box-shadow:inset 0 0 0 1px var(--border)}
 .sel{background:#0d0e11;border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:.8rem;outline:none}
 .btn{background:var(--gold);color:#1a1405;font-weight:700;border:none;padding:7px 13px;border-radius:7px;cursor:pointer;font-size:.84rem;
@@ -59,6 +59,14 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .btn-sm{padding:5px 10px;font-size:.78rem}
 .icon-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .icon-btn:hover{color:var(--text);background:var(--card-hover)}
+/* Tactile press: buttons sink a pixel and squash a little while held, then spring back */
+.btn,.seg button,.tabs button,.filter-btn,.icon-btn,.delete-btn,.lib-item,.modal-x{transition:transform .09s cubic-bezier(.3,.7,.4,1.4),background .15s,color .15s,box-shadow .15s,border-color .15s}
+.btn:active,.seg button:active,.tabs button:active,.filter-btn:active,.icon-btn:active,.delete-btn:active,.modal-x:active{transform:translateY(1px) scale(.95);transition-duration:.04s}
+.btn:active{box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+.lib-item:active{transform:scale(.985);transition-duration:.04s}
+.switch:active .track::after{width:18px}
+.switch:active input:checked + .track::after{transform:translateX(12px)}
+.switch .track::after{transition:transform .2s cubic-bezier(.3,.7,.4,1.3),background .2s,width .12s}
 
 /* Layout */
 .layout{flex:1;display:grid;grid-template-columns:320px minmax(0,1fr) 318px;gap:14px;padding:14px 18px;min-height:0}
@@ -96,7 +104,10 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .status.pure{color:#fca5a5;background:rgba(240,99,99,.1)}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
-.lib-sort{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lib-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lib-sort .seg{height:30px;align-items:stretch}
+.lib-sort .seg button{padding:0 10px;font-size:.76rem}
+.lib-sort .filter-btn{height:30px;padding:0 11px;margin-left:auto}
 .filter-btn{background:#0d0e11;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:5px 10px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap}
 .filter-btn:hover{color:var(--text)}
 .filter-btn.active{color:#1a1405;background:var(--gold);border-color:var(--gold)}
@@ -688,6 +699,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest need websocket matchmaking.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Use Wintertodt</div><div class="d">Train Firemaking 50+ with MINIGAME:WINTERTODT.</div></div><label class="switch"><input type="checkbox" id="set_wintertodt"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Start fresh ironmen with IRON_STARTER_PART1</div><div class="d">When the list is empty and the start is a fresh ironman, the first autofill begins with the starter route.</div></div><label class="switch"><input type="checkbox" id="set_autoStarter"><span class="track"></span></label></div>
+    <div class="set-row"><div><div class="t">Click sounds</div><div class="d">A soft keyboard click when you press a button, and a brighter or deeper one when you switch something on or off.</div></div><label class="switch"><input type="checkbox" id="set_sound"><span class="track"></span></label></div>
   </div>
   <div class="modal-actions"><button class="btn" data-close="settingsModal">Done</button></div>
 </div></div>

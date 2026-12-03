@@ -46,7 +46,7 @@ const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
-  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal', spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true,
+  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal', spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
@@ -1369,7 +1369,7 @@ function bind(){
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
-    ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns','sound'].forEach(k => $('#set_' + k).checked = !!settings[k]);
     /* ironmen: recommended stats are always trained (shown on and locked) */
     $('#set_enforceRec').checked = recOn(); $('#set_enforceRec').disabled = settings.mode === 'iron';
     $('#set_enforceRec').closest('.set-row').title = settings.mode === 'iron' ? 'Always on for ironmen' : '';
@@ -1377,6 +1377,7 @@ function bind(){
     openModal('#settingsModal');
   });
   ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  $('#set_sound').addEventListener('change', e => { settings.sound = e.target.checked; save(); });
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
@@ -1703,3 +1704,45 @@ function applyOpener(){
   renderAll();
   toast('Hardcore: 9 Magic and Witch\'s House now come first. Undo is available.');
 }
+
+/* ---- Click sounds: a soft, low "thock" like a lubed tactile keyboard, made with Web Audio (no sound
+   files). Buttons give a plain click; switching something on gives a slightly brighter one, off a deeper
+   one. Each click varies its pitch a little so repeats don't sound mechanical. Settings > Click sounds. */
+let audioCtx = null;
+function clickSound(kind, force){
+  if(!settings.sound && !force) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const ctx = audioCtx, t = ctx.currentTime + 0.002;
+    const pitch = (kind === 'on' ? 1.2 : kind === 'off' ? 0.82 : 1) * (1 + (Math.random() - 0.5) * 0.08);
+    const out = ctx.createGain(); out.gain.value = 0.45; out.connect(ctx.destination);
+    /* body: a short, round low tone dropping in pitch (the keycap bottoming out) */
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(240 * pitch, t); o.frequency.exponentialRampToValueAtTime(110 * pitch, t + 0.05);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.32, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.09);
+    /* top: a muffled tick of filtered noise (the "creamy" part: low-passed, no sharp click) */
+    const n = Math.floor(ctx.sampleRate * 0.028), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for(let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), ng = ctx.createGain();
+    src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 1900 * pitch; f.Q.value = 0.8; ng.gain.value = 0.22;
+    src.connect(f); f.connect(ng); ng.connect(out); src.start(t);
+  }catch(e){}
+}
+/* buttons click as they go down (like a key); toggles and filter buttons sound on or off */
+document.addEventListener('pointerdown', e => {
+  if(e.button !== 0) return;
+  const b = e.target.closest('button, select, .lib-item');
+  if(!b || b.disabled || b.closest('.switch')) return;
+  const toggle = b.matches('.filter-btn') ? (b.classList.contains('active') ? 'off' : 'on')
+    : b.matches('.seg button, .tabs button') ? (b.classList.contains('active') ? 'click' : 'on') : 'click';
+  clickSound(toggle);
+}, true);
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(!t.matches || !t.matches('input[type=checkbox]')) return;
+  if(t.id === 'set_sound'){ if(t.checked) clickSound('on', true); return; }
+  clickSound(t.checked ? 'on' : 'off');
+}, true);

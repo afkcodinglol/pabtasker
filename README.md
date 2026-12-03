@@ -21,6 +21,10 @@ The layout follows the window size. Wide windows show Library, Task plan and Acc
 narrower window (a half-screen window, a laptop) the page scrolls instead. Library and Task plan each get
 about a screen of height, and Account goes full width underneath. Very narrow windows stack all three panels.
 
+Buttons sink slightly when pressed and give a soft keyboard click (brighter when something switches on,
+deeper when it switches off). The sound is made in the page, with no sound files, and can be turned off
+in Planner settings (Click sounds).
+
 ## Features
 
 - **Goal planning**: clicking a goal (for example Recipe for Disaster) adds every prerequisite quest and skill
