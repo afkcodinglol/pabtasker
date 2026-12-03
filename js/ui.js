@@ -1526,8 +1526,26 @@ function bind(){
     const card = e.target.closest('.card'); if(!card) return;
     e.preventDefault(); openCtx(e, +card.dataset.i);
   });
-  let dragFrom = null, dropT = null;
-  const clearDrop = () => $$('.drop-before, .drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+  /* Drag to reorder. Long lists (500+ tasks) stay smooth: the drop marker only changes when it moves to
+     another card or side, and the list scrolls itself (#boardScroll, the element that scrolls) while the
+     pointer is near its top or bottom edge, faster the closer it gets. */
+  let dragFrom = null, dropT = null, marked = null, dragY = 0, scrollRaf = 0;
+  const scroller = $('#boardScroll');
+  const clearDrop = () => { if(marked){ marked.classList.remove('drop-before', 'drop-after'); marked = null; } };
+  const autoScroll = () => {
+    scrollRaf = 0;
+    if(dragFrom === null) return;
+    const br = scroller.getBoundingClientRect(), edge = 70;
+    let v = 0;
+    if(dragY < br.top + edge) v = -Math.ceil((br.top + edge - dragY) / 3);
+    else if(dragY > br.bottom - edge) v = Math.ceil((dragY - (br.bottom - edge)) / 3);
+    if(v){ scroller.scrollTop += v; scrollRaf = requestAnimationFrame(autoScroll); }
+  };
+  const endDrag = () => {
+    dragFrom = null; dropT = null; clearDrop();
+    if(scrollRaf){ cancelAnimationFrame(scrollRaf); scrollRaf = 0; }
+    $$('#board .dragging').forEach(x => x.classList.remove('dragging'));
+  };
   board.addEventListener('dragstart', e => {
     const c = e.target.closest('.card'); if(!c) return;
     dragFrom = +c.dataset.i; c.classList.add('dragging');
@@ -1537,25 +1555,29 @@ function bind(){
   board.addEventListener('dragover', e => {
     if(dragFrom === null) return;
     e.preventDefault();
-    const br = board.getBoundingClientRect();
-    if(e.clientY < br.top + 50) board.scrollTop -= 14; else if(e.clientY > br.bottom - 50) board.scrollTop += 14;
+    dragY = e.clientY;
+    if(!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
     const c = e.target.closest('.card');
-    clearDrop();
-    if(!c) return;
+    if(!c) return;   /* (in a gap between cards: the marker stays where it was) */
     const r = c.getBoundingClientRect();
     const after = e.clientY > r.top + r.height / 2;
-    c.classList.add(after ? 'drop-after' : 'drop-before');
+    if(c !== marked || !dropT || dropT.after !== after){
+      clearDrop();
+      c.classList.add(after ? 'drop-after' : 'drop-before');
+      marked = c;
+    }
     dropT = {i:+c.dataset.i, after};
   });
   board.addEventListener('drop', e => {
     e.preventDefault();
-    if(dragFrom === null || !dropT) return;
+    if(dragFrom === null || !dropT) return endDrag();
     let to = dropT.i + (dropT.after ? 1 : 0);
     if(to > dragFrom) to--;
-    const f = dragFrom; dragFrom = null; dropT = null; clearDrop();
+    const f = dragFrom;
+    endDrag();
     moveTask(f, to);
   });
-  board.addEventListener('dragend', () => { dragFrom = null; dropT = null; clearDrop(); $$('.dragging').forEach(x => x.classList.remove('dragging')); });
+  board.addEventListener('dragend', endDrag);
 
   $('#boardSearch').addEventListener('input', renderBoard);
   $('#boardClear').addEventListener('click', () => { $('#boardSearch').value = ''; renderBoard(); });

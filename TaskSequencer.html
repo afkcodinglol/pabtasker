@@ -132,12 +132,14 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 /* Board */
 .board{padding:10px;display:flex;flex-direction:column;gap:6px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;
-  user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative}
+  user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative;
+  /* long lists: cards off screen are skipped by layout and paint */
+  content-visibility:auto;contain-intrinsic-size:auto 58px}
 .card:hover{background:var(--card-hover);border-color:#454c58}
 .card.hidden{display:none}
 .card.dragging{opacity:.35;border:1px dashed var(--gold)}
-.card.drop-before::before,.card.drop-after::after{content:'';position:absolute;left:6px;right:6px;height:2px;background:var(--gold);border-radius:2px}
-.card.drop-before::before{top:-4px}.card.drop-after::after{bottom:-4px}
+/* drop marker drawn inside the card (cards clip what is drawn outside them) */
+.card.drop-before{box-shadow:inset 0 3px 0 var(--gold)}.card.drop-after{box-shadow:inset 0 -3px 0 var(--gold)}
 .card.blocked{border-left:3px solid var(--bad);padding-left:10px}
 .card.redundant{opacity:.5}
 .card.card-duplicate{background:rgba(240,99,99,.08);border-color:rgba(240,99,99,.45);box-shadow:inset 0 0 16px rgba(240,99,99,.1)}
@@ -526,7 +528,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.38</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 15:56</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.39</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 16:10</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -6402,8 +6404,26 @@ function bind(){
     const card = e.target.closest('.card'); if(!card) return;
     e.preventDefault(); openCtx(e, +card.dataset.i);
   });
-  let dragFrom = null, dropT = null;
-  const clearDrop = () => $$('.drop-before, .drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
+  /* Drag to reorder. Long lists (500+ tasks) stay smooth: the drop marker only changes when it moves to
+     another card or side, and the list scrolls itself (#boardScroll, the element that scrolls) while the
+     pointer is near its top or bottom edge, faster the closer it gets. */
+  let dragFrom = null, dropT = null, marked = null, dragY = 0, scrollRaf = 0;
+  const scroller = $('#boardScroll');
+  const clearDrop = () => { if(marked){ marked.classList.remove('drop-before', 'drop-after'); marked = null; } };
+  const autoScroll = () => {
+    scrollRaf = 0;
+    if(dragFrom === null) return;
+    const br = scroller.getBoundingClientRect(), edge = 70;
+    let v = 0;
+    if(dragY < br.top + edge) v = -Math.ceil((br.top + edge - dragY) / 3);
+    else if(dragY > br.bottom - edge) v = Math.ceil((dragY - (br.bottom - edge)) / 3);
+    if(v){ scroller.scrollTop += v; scrollRaf = requestAnimationFrame(autoScroll); }
+  };
+  const endDrag = () => {
+    dragFrom = null; dropT = null; clearDrop();
+    if(scrollRaf){ cancelAnimationFrame(scrollRaf); scrollRaf = 0; }
+    $$('#board .dragging').forEach(x => x.classList.remove('dragging'));
+  };
   board.addEventListener('dragstart', e => {
     const c = e.target.closest('.card'); if(!c) return;
     dragFrom = +c.dataset.i; c.classList.add('dragging');
@@ -6413,25 +6433,29 @@ function bind(){
   board.addEventListener('dragover', e => {
     if(dragFrom === null) return;
     e.preventDefault();
-    const br = board.getBoundingClientRect();
-    if(e.clientY < br.top + 50) board.scrollTop -= 14; else if(e.clientY > br.bottom - 50) board.scrollTop += 14;
+    dragY = e.clientY;
+    if(!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
     const c = e.target.closest('.card');
-    clearDrop();
-    if(!c) return;
+    if(!c) return;   /* (in a gap between cards: the marker stays where it was) */
     const r = c.getBoundingClientRect();
     const after = e.clientY > r.top + r.height / 2;
-    c.classList.add(after ? 'drop-after' : 'drop-before');
+    if(c !== marked || !dropT || dropT.after !== after){
+      clearDrop();
+      c.classList.add(after ? 'drop-after' : 'drop-before');
+      marked = c;
+    }
     dropT = {i:+c.dataset.i, after};
   });
   board.addEventListener('drop', e => {
     e.preventDefault();
-    if(dragFrom === null || !dropT) return;
+    if(dragFrom === null || !dropT) return endDrag();
     let to = dropT.i + (dropT.after ? 1 : 0);
     if(to > dragFrom) to--;
-    const f = dragFrom; dragFrom = null; dropT = null; clearDrop();
+    const f = dragFrom;
+    endDrag();
     moveTask(f, to);
   });
-  board.addEventListener('dragend', () => { dragFrom = null; dropT = null; clearDrop(); $$('.dragging').forEach(x => x.classList.remove('dragging')); });
+  board.addEventListener('dragend', endDrag);
 
   $('#boardSearch').addEventListener('input', renderBoard);
   $('#boardClear').addEventListener('click', () => { $('#boardSearch').value = ''; renderBoard(); });

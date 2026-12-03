@@ -132,12 +132,14 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 /* Board */
 .board{padding:10px;display:flex;flex-direction:column;gap:6px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;
-  user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative}
+  user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative;
+  /* long lists: cards off screen are skipped by layout and paint */
+  content-visibility:auto;contain-intrinsic-size:auto 58px}
 .card:hover{background:var(--card-hover);border-color:#454c58}
 .card.hidden{display:none}
 .card.dragging{opacity:.35;border:1px dashed var(--gold)}
-.card.drop-before::before,.card.drop-after::after{content:'';position:absolute;left:6px;right:6px;height:2px;background:var(--gold);border-radius:2px}
-.card.drop-before::before{top:-4px}.card.drop-after::after{bottom:-4px}
+/* drop marker drawn inside the card (cards clip what is drawn outside them) */
+.card.drop-before{box-shadow:inset 0 3px 0 var(--gold)}.card.drop-after{box-shadow:inset 0 -3px 0 var(--gold)}
 .card.blocked{border-left:3px solid var(--bad);padding-left:10px}
 .card.redundant{opacity:.5}
 .card.card-duplicate{background:rgba(240,99,99,.08);border-color:rgba(240,99,99,.45);box-shadow:inset 0 0 16px rgba(240,99,99,.1)}
