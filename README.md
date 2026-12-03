@@ -89,12 +89,14 @@ Your list and settings are saved in the browser's local storage.
 - **Recommended stats**: ironmen always train quests' recommended levels (65 Fishing for Tai Bwo Wannai
   Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared; on a main account
   it is the "Train recommended stats" setting.
-- **Ironman Cooking**: 1 to 35 on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius):
-  `ACQUIRE:Raw shrimps` then `SKILL:COOKING:18:BANK` (cooks the banked fish up to 18), then raw cod
-  (10 coins, 75 XP) to 35. The raw amount covers burnt fish plus 10% spare, and the coin budget the
-  shop's 1% price rise per fish; from 35 Cooking is the Mess hall. Cooking the bank cooks every raw
-  food in it, so the whole of 1-35 comes before the first raw food bought for a quest (raw chicken,
-  sardine, cod), and raw quest food is never moved into the gather-everything-first block.
+- **Ironman Cooking**: 1 to 35 on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius), the
+  best fish the level allows: sardine, herring from 5, mackerel from 10, cod from 18 to 35. Each stage is
+  an `ACQUIRE:Raw <fish>` then `SKILL:COOKING:<level>:BANK` (cooks the banked fish up to that level),
+  sized with a cautious burn rate plus 10% spare so the cook never runs out before its level; spares
+  are cooked by the next stage. The coin budget counts the burnt fish and the shop's 1% price rise per
+  fish; from 35 Cooking is the Mess hall. Cooking the bank cooks every raw food in it, so 1-35 comes
+  before the first raw food bought for a quest (raw chicken, sardine, cod), and raw quest food is never
+  moved into the gather-everything-first block.
 - **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.

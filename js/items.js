@@ -219,7 +219,7 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
   'Plant cure':25, 'Cake tin':10, 'Steel nails':2, 'Bronze bar':9, 'Fishing rod':5, 'Small fishing net':5,
   /* molten glass: a bucket of sand and soda ash, 5 coins each at the charter ships; planks: the
      sawmill fee (OSRS Wiki), logs gathered */
-  'Molten glass':10, 'Swamp paste':42, 'Plank':100, 'Raw shrimps':5,
+  'Molten glass':10, 'Swamp paste':42, 'Plank':100, 'Raw shrimps':5, 'Raw herring':10,
   'Bread':12, 'Cake':50, 'Pot of flour':10, 'Cabbage':1, 'Onion':3, 'Lemon':2, 'Raw chicken':1, 'Stew':20, 'Papyrus':10,
   'Bag of salt':10, 'Empty sack':1, 'Seaweed':5, 'Compost':20, 'Raw cod':10, 'Raw sardine':10, 'Raw mackerel':15, 'Raw tuna':40,
   'Raw shark':170, 'Pink skirt':2, 'Fake beard':1, 'Kharidian headpiece':1, 'Bolt of cloth':650, 'Bronze axe':16, 'Steel longsword':500,
@@ -409,7 +409,7 @@ const ACQUIRE_ITEMS = (() => {
   add('Oak longbow', 'FLE:25'); add('Willow longbow', 'FLE:40');
   /* Cooking (raw fish bought from shops) */
   add('Shrimps', 'COO:1'); add('Cooked trout', 'COO:15'); add('Salmon', 'COO:25');
-  add('Raw shrimps');   /* Frankie's Fishing Emporium (raw cod, sardine and others are listed with the shop items) */
+  add('Raw shrimps|Raw herring');   /* Frankie's Fishing Emporium (raw cod, sardine and others are listed with the shop items) */
   add('Tuna', 'COO:30'); add('Bass', 'COO:43'); add('Swordfish', 'COO:45');
   return m;
 })();
@@ -490,14 +490,15 @@ const GATHER_XP = {
 /* Ironman Cooking 1 to 35 (then the Mess hall): raw fish bought at Frankie's Fishing Emporium (Port
    Piscarilius, OSRS Wiki) with ACQUIRE, then cooked with SKILL:COOKING:<level>:BANK (cooks the raw food in
    the bank, stops at the level): [raw name, XP, Cooking from, to, price, stop-burn level on a fire].
-   Shrimps (5 coins, 500 in stock) to 18, then cod (10 coins, 75 XP). Prices rise 1% per fish bought:
-   about 15% on average with world hops. Burnt fish give no XP, so more raw fish are bought than cooked;
-   if more burn than planned, the bank drops below the ACQUIRE minimum and it buys more. */
-const COOK_FISH = [['Raw shrimps', 30, 1, 18, 5, 34], ['Raw cod', 75, 18, 35, 10, 51]];
+   The best fish the level allows: sardine, herring from 5, mackerel from 10, cod from 18 (75 XP for 10
+   coins). Each stage buys enough for its level with a cautious burn rate plus 10% spare, so its cook never
+   runs out (and restocks) before the level; spares are cooked by the next stage. Prices rise 1% per fish
+   bought: about 15% on average with world hops. */
+const COOK_FISH = [['Raw sardine', 40, 1, 5, 10, 38], ['Raw herring', 50, 5, 10, 10, 41], ['Raw mackerel', 60, 10, 18, 15, 45], ['Raw cod', 75, 18, 35, 10, 51]];
 const COOK_FISH_IDS = new Set(COOK_FISH.map(f => f[0].toLowerCase()));
 const COOK_TOP = 35, FISH_PRICE_RISE = 1.15;
 /* share of fish cooked (not burnt) at a level: about half at the fish's level, all at its stop-burn level */
-const cookSuccess = (l, from, stop) => Math.max(0.5, Math.min(1, 0.5 + 0.5 * (l - from) / Math.max(1, stop - from)));
+const cookSuccess = (l, from, stop) => Math.max(0.45, Math.min(1, 0.45 + 0.55 * (l - from) / Math.max(1, stop - from)));
 /* Ironman Crafting past 20: the best glass item to blow per level band [item, XP, from, to] (OSRS Wiki).
    Vials (33) are left out: quests gather vials too. */
 const GLASS_TIERS = [['Empty oil lamp', 25, 20, 42], ['Empty fishbowl', 42.5, 42, 46], ['Unpowered orb', 52.5, 46, 49],
@@ -840,8 +841,9 @@ function addAcquires(list, start, o){
     const xpFor$ = c => S.xp.THIEVING + c / GP_PER_THIEVING_XP;
     const lvAt = xp => { let L = lvlOf(xp); if(XP[L] < xp) L++; return Math.min(99, Math.max(lvl(S, 'THIEVING') + 1, L)); };
     let L = lvAt(xpFor$((need - coins) * 1.1));
-    const want = coinsAhead(pos) - coins;
-    L = chunkEnd(L, want);
+    /* before the rogue outfit only what is needed right now (50 to 51 already pays about 12,000): the rest
+       of the stealing waits for the outfit's faster rate */
+    if(!rogueWanted() || !valuablesOn()){ const want = coinsAhead(pos) - coins; L = chunkEnd(L, want); }
     coinTask(L, reason);
   };
   /* coins the next COIN_AHEAD_TASKS tasks spend (quest costs and shop items, food) from task `from` on */
@@ -1184,7 +1186,8 @@ function addAcquires(list, start, o){
       const ck = `SKILL:COOKING:${lv}:BANK`, pk = parseRaw(ck), mk = taskMinutes(S, pk, o);
       out.push({raw:ck, why:`Cooking ${lv}: cook the banked ${name.toLowerCase().replace('raw ', '')}`, glass});
       applyTask(S, pk); placed(pk, mk);
-      if(S.items) S.items[name.toLowerCase()] = h + 1 + Math.floor(raw - q / ok);   /* the rest is cooked or burnt */
+      /* the bank cook cooks every raw food in the bank (earlier stages' spares too); this fish's spare is left */
+      if(S.items){ for(const id of Object.keys(S.items)) if(/^raw /.test(id)) S.items[id] = 0; S.items[name.toLowerCase()] = h + 1 + Math.floor(raw - q / ok); }
     }
   }
   function gatherSupplies(p){

@@ -997,6 +997,9 @@ function buildOptimized(){
     /* ironman farm runs (compost, herb, tree) are set up by the planner itself, after Bone Voyage and
        Wintertodt: your own copies are not re-anchored */
     if(settings.mode === 'iron' && settings.farmRuns && /^REPEATING:(COMPOST_RUNS|HERB_RUNS|TREE_RUNS)/.test(p.key || '')) return;
+    /* ironmen: Thieving above 50 (stealing valuables) in an imported list is the planner's own coin and
+       shard stealing from an earlier list; it is planned again (spread out), not kept as a goal */
+    if(settings.mode === 'iron' && p.kind === 'SKILL' && p.skill === 'THIEVING' && p.level > 50 && !(t.why || '').trim()) return;
     if((p.kind === 'SKILL' || p.kind === 'ACTIVITY') && p.skill && p.level){ skillGoals.push({skill:p.skill, level:p.level, methodId:p.methodId, i}); return; }
     anchors.push({raw:t.raw, why:t.why || '', after:last});
   });

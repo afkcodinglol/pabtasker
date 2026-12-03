@@ -1668,7 +1668,23 @@ function fixFarmWaits(list, start, o){
     const name = s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw;
     out.splice(i, 0, {raw:`MINIGAME:WINTERTODT:${b}`, why:`Wintertodt while farm runs earn ${need} Farming for ${name}: more seeds`});
   }
-  return fixCombatShort(fixHerbWaits(out, start, o), start, o);
+  return fixSkillShort(fixCombatShort(fixHerbWaits(out, start, o), start, o), start, o);
+}
+/* A task left a level or two short on a skill after the last passes (coin chunks that covered the
+   plan's own training got smaller, a lamp that went elsewhere) gets that training right before it.
+   Farming and Herblore wait for farm runs instead (above). */
+function fixSkillShort(list, start, o){
+  let out = list.slice();
+  for(let g = 0; g < 20; g++){
+    const s = simulate(out, start, o);
+    const i = s.rows.findIndex(r => r.issues.length && r.issues.every(m => m.t === 'skill' && m.skill !== 'FARMING' && m.skill !== 'HERBLORE'));
+    if(i < 0) break;
+    const m = s.rows[i].issues[0], S = s.states[i];
+    if(!isFinite(trainMinutes(S, m.skill, m.need, o))) break;
+    const name = s.rows[i].p.entry ? s.rows[i].p.entry.name : out[i].raw;
+    out.splice(i, 0, {raw:`SKILL:${RAW_SKILL(m.skill)}:${m.need}`, why:`${name} needs ${m.need} ${SKILL_LABEL(m.skill)}`});
+  }
+  return out;
 }
 /* A task left a combat level or two short after the lamps were placed (a lamp that went on another
    skill in the end) gets a little melee training right before it */
