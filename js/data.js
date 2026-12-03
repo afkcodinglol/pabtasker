@@ -427,8 +427,10 @@ const METHODS = {
   FISHING: [M(1,20,6000,'Shrimps and anchovies'), M(20,40,22000,'Trout and salmon'), M(40,99,35000,'Trout and salmon'),
             M(58,70,50000,'Barbarian fishing',{req:'STR:30,AGI:30',pre:'BARBARIAN_TRAINING'}),
             M(70,99,62000,'Barbarian fishing',{req:'STR:45,AGI:45',pre:'BARBARIAN_TRAINING'})],
-  COOKING: [M(1,35,40000,'Regular raw food',{irate:30000}), M(35,99,400000,'Jugs of wine (GE)',{irate:0,gp:1}),
-            M(25,99,0,'Mess hall',{irate:75000,isuffix:':MESS'})],
+  /* Ironmen: 1 to 35 on raw fish bought at Frankie's (Port Piscarilius) and cooked through ACQUIRE tasks
+     (COOK_FISH in items.js: shrimps, then cod), then the Mess hall from 35 */
+  COOKING: [M(1,35,40000,'Regular raw food',{irate:35000,gp:1,ilabel:'Raw fish bought at Frankie\'s, cooked (ACQUIRE tasks)'}), M(35,99,400000,'Jugs of wine (GE)',{irate:0,gp:1}),
+            M(35,99,0,'Mess hall',{irate:75000,isuffix:':MESS'})],
   /* Ironmen chop their own logs first (ACQUIRE), so their rates include the chopping */
   FIREMAKING: [M(1,15,25000,'Normal logs',{irate:8000,ilabel:'Chop and burn logs',gp:1}), M(15,30,45000,'Oak logs',{irate:10000,ilabel:'Chop and burn oak logs',gp:1}),
                M(30,45,70000,'Willow logs',{irate:20000,ilabel:'Chop and burn willow logs',gp:1}), M(45,99,150000,'Maple and yew logs',{irate:22000,ilabel:'Chop and burn maple logs',gp:1}),

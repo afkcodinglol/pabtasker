@@ -89,6 +89,10 @@ Your list and settings are saved in the browser's local storage.
 - **Recommended stats**: ironmen always train quests' recommended levels (65 Fishing for Tai Bwo Wannai
   Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared; on a main account
   it is the "Train recommended stats" setting.
+- **Ironman Cooking**: 1 to 35 on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius):
+  `ACQUIRE:Raw shrimps` then `SKILL:COOKING:18:BANK` (cooks the banked fish up to 18), then raw cod
+  (10 coins, 75 XP) to 35. The raw amount covers burnt fish plus 10% spare, and the coin budget the
+  shop's 1% price rise per fish; from 35 Cooking is the Mess hall.
 - **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.
