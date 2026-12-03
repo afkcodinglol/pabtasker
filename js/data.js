@@ -447,8 +447,9 @@ const METHODS = {
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
             M(90,99,62000,'Ardougne rooftop')],
   /* The backend's SKILL:FLETCHING: headless arrows to 10, then stringing bows. Ironmen gather the
-     arrow shafts and feathers for 1-10 first; 10-20 is unstrung longbows fletched from chopped logs by
-     ACQUIRE (no bow strings, about 250 an hour with the chopping), and Vale Totems starts at 20;
+     arrow shafts and feathers for 1-10 first; 10-20 the task fletches longbows (u) from logs chopped by
+     ACQUIRE (no bow strings; the rate includes the chopping, about 250 logs an hour), and Vale Totems
+     starts at 20;
      stringing is split at 20 so that part stops there */
   FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,20,90000,'Stringing shortbows and longbows',{irate:2500,gp:1}),
               M(20,50,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),

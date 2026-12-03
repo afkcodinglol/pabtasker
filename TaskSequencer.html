@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-03 05:15</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-03 05:26</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -1136,8 +1136,9 @@ const METHODS = {
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
             M(90,99,62000,'Ardougne rooftop')],
   /* The backend's SKILL:FLETCHING: headless arrows to 10, then stringing bows. Ironmen gather the
-     arrow shafts and feathers for 1-10 first; 10-20 is unstrung longbows fletched from chopped logs by
-     ACQUIRE (no bow strings, about 250 an hour with the chopping), and Vale Totems starts at 20;
+     arrow shafts and feathers for 1-10 first; 10-20 the task fletches longbows (u) from logs chopped by
+     ACQUIRE (no bow strings; the rate includes the chopping, about 250 logs an hour), and Vale Totems
+     starts at 20;
      stringing is split at 20 so that part stops there */
   FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,20,90000,'Stringing shortbows and longbows',{irate:2500,gp:1}),
               M(20,50,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
@@ -3567,6 +3568,7 @@ const GLASS_TIERS = [['Empty oil lamp', 25, 20, 42], ['Empty fishbowl', 42.5, 42
   ['Lantern lens', 55, 49, 87], ['Empty light orb', 70, 87, 99]];
 const GLASS_IDS = new Set(GLASS_TIERS.map(g => g[0].toLowerCase()));
 const GLASS_WHY = 'Crafting (glassblowing): ';
+/* earlier builds' unstrung-longbow gathers for Fletching 10-20 (now logs and a Fletching task): dropped */
 const UNSTRUNG_WHY = 'Fletching (unstrung bows): ';
 /* minutes an ACQUIRE task takes, for the gathers that are training: about 1,500 molten glass made and
    1,750 items blown an hour */
@@ -3655,6 +3657,7 @@ function consumesMap(){
     const put = (sk, n, x) => { const m = CONSUMES[sk] = CONSUMES[sk] || {}; const id = acquireName(n).toLowerCase(); m[id] = Math.max(m[id] || 0, x); };
     for(const [k, def] of Object.entries(SUPPLIES)) (def.items || []).forEach(([n, per]) => put(k.split('|')[0], n, per));
     FM_LOGS.forEach(l => put('FIREMAKING', l[0], l[3]));
+    put('FLETCHING', 'Logs', 10);   /* Fletching 10-20: longbows (u) from logs */
   }
   return CONSUMES;
 }
@@ -3675,6 +3678,13 @@ function consumeTraining(S, skill, gain){
   const m = Object.assign({}, consumesMap()[skill] || {});
   /* Firemaking can only burn the logs its level allows (oak logs from 15) */
   if(skill === 'FIREMAKING') FM_LOGS.forEach(([n, fl]) => { if(fl > lvl(S, 'FIREMAKING')) delete m[n.toLowerCase()]; });
+  /* Fletching fletches logs into longbows (u) only from 10 to 20 (past it, it strings bows): one log per
+     10 XP gained in that band */
+  if(skill === 'FLETCHING'){
+    delete m.logs;
+    const band = Math.max(0, Math.min(S.xp.FLETCHING + gain, XP[20]) - Math.max(S.xp.FLETCHING, XP[10]));
+    if(band > 0 && S.items.logs) S.items.logs = Math.max(0, S.items.logs - Math.ceil(band / 10 - 1e-9));
+  }
   /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
   if(skill === 'SMITHING' && m['gold ore'] && !S.done.has('QUEST:FAMILY_CREST')) m['gold ore'] = 22.5;
   const groups = new Map();
@@ -3741,9 +3751,11 @@ function trainingSupplies(S, p, o, bridge, all){
     if(logs !== VALE_LOGS && (!m || !m.gp)) continue;   /* gp-free methods need nothing gathered */
     if(p.skill === 'FLETCHING' && p.kind === 'SKILL'){
       /* headless arrows below 10 (arrow shafts fletched by ACQUIRE, 1/3 XP each, and bought feathers,
-         1 XP an arrow), then stringing: the best unstrung bow the level allows, fletched by ACQUIRE (its
+         1 XP an arrow); 10-20 the task fletches chopped logs into longbows (u), 10 XP a log (no bow
+         strings); past 20 stringing: the best unstrung bow the level allows, fletched by ACQUIRE (its
          XP) and strung by the task (the same XP again), one bow string each */
       if(l < 10){ const n = gain / (1 + 1 / 3); add('Arrow shaft', n); add('Feather', n); madeXp.add('Arrow shaft'); }
+      else if(l < 20){ add('Logs', gain / 10); T.xp.WOODCUTTING += gain / 10 * GATHER_XP.Logs[1]; }
       else { const b = FLETCH_BOWS.filter(([, fl]) => fl <= l).pop(), n = gain / (2 * b[2]); add(b[0], n); add('Bow string', n); madeXp.add(b[0]); }
       continue;
     }
@@ -3826,7 +3838,7 @@ function addAcquires(list, start, o){
     return [{raw:t.glass.raw, why:t.glass.why}];
   });
   const base = list.filter(t => !((t.raw.toUpperCase().startsWith('ACQUIRE:') || t.raw.toUpperCase().startsWith('MINIGAME:WINTERTODT:')) && (t.why || '').startsWith(ACQUIRE_WHY))
-    && !(t.why || '').startsWith(GP_WHY));
+    && !(t.why || '').startsWith(GP_WHY) && !(t.why || '').startsWith(UNSTRUNG_WHY));
   if(o.mode !== 'iron') return base;
   const S = cloneState(start);
   const out = [];
@@ -3853,7 +3865,7 @@ function addAcquires(list, start, o){
     let n = 0;
     for(let j = from; j < base.length; j++){
       const q = parseRaw(base[j].raw);
-      if(q.kind === 'SKILL' && q.skill && consumesItem(q.skill, id)) break;
+      if(q.kind === 'SKILL' && q.skill && consumesItem(q.skill, id) && !(q.skill === 'FLETCHING' && id === 'logs' && !(q.level > 10))) break;   /* Fletching to 10 uses no logs */
       if(q.methodId === 'VALE' && VALE_LOGS.some(l => l[0].toLowerCase() === id)) break;
       if(q.kind !== 'QUEST' || !q.entry || S.done.has(q.key) || seenQ.has(q.key)) continue;
       if(seenQ.size >= LATER_QUESTS) break;
@@ -4209,26 +4221,6 @@ function addAcquires(list, start, o){
       if(!unlockChunk()) coinChunk();
       continue;
     }
-    /* ironman Fletching 10-20 (Vale Totems starts at 20): unstrung longbows fletched from normal logs by
-       ACQUIRE (10 XP each), so no bow strings or flax; headless arrows (a Fletching task) below 10, and
-       stringing bows past 20 */
-    if(p.kind === 'SKILL' && p.skill === 'FLETCHING' && p.level > 10 && lvl(S, 'FLETCHING') < Math.min(p.level, 20)){
-      const glass = {id:'u' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
-      if(lvl(S, 'FLETCHING') < 10){
-        const p10 = parseRaw('SKILL:FLETCHING:10');
-        gatherSupplies(p10); paySupplies(p10);
-        const m10 = taskMinutes(S, p10, o);
-        out.push({raw:'SKILL:FLETCHING:10', why:t.why, glass}); applyTask(S, p10); placed(p10, m10);
-      }
-      const to = Math.min(p.level, 20), q = Math.ceil((xpFor(to) - S.xp.FLETCHING) / 10), h = stock('Longbow (u)');
-      const ru = `ACQUIRE:${acquireName('Longbow (u)')},${h + 1}-${h + 1 + q}`, mu = taskMinutes(S, parseRaw(ru), o);
-      out.push({raw:ru, why:`${UNSTRUNG_WHY}Fletching ${to}: fletch ${q} longbows (u) from logs (10 XP each), ${h + 1} kept so it does not trigger again`, glass});
-      applyTask(S, parseRaw(ru)); placed(null, mu);
-      if(lvl(S, 'FLETCHING') < to) raise(S, 'FLETCHING', to);
-      if(p.level > 20){ gatherSupplies(p); paySupplies(p); const m = taskMinutes(S, p, o); out.push({raw:t.raw, why:t.why, glass}); applyTask(S, p); placed(p, m); }
-      if(!unlockChunk()) coinChunk();
-      continue;
-    }
     gatherSupplies(p);
     paySupplies(p);
     const m = taskMinutes(S, p, o);
@@ -4345,8 +4337,8 @@ function addAcquires(list, start, o){
         ensureSteel('WOODCUTTING');
         out.push({raw:rw, why:`Woodcutting ${VALE_LOGS[0][2]} to chop oak logs for Vale Totems`}); applyTask(S, pw); placed(pw, mw);
       }
-      /* stringing bows (past 20; 10-20 is unstrung longbows) needs bow strings: 10 Crafting to spin the flax */
-      if(p.skill === 'FLETCHING' && !vale && p.level > 10 && lvl(S, 'CRAFTING') < 10){
+      /* stringing bows (past 20; 10-20 fletches logs) needs bow strings: 10 Crafting to spin the flax */
+      if(p.skill === 'FLETCHING' && !vale && p.level > 20 && lvl(S, 'CRAFTING') < 10){
         const rc = 'SKILL:CRAFTING:10', pc = parseRaw(rc);
         gatherSupplies(pc); paySupplies(pc);
         const mc = taskMinutes(S, pc, o);
@@ -4365,7 +4357,7 @@ function addAcquires(list, start, o){
         const use = it.qty - extra;
         /* a gather that gives XP itself (molten glass made at a furnace) is exact: rounding it up to
            inventories could reach the goal level on its own and leave the training task empty */
-        const unit = it.made ? 1 : vale ? 27 : INV_UNIT[p.skill] || 27, inv = Math.ceil(use / unit);
+        const unit = it.made ? 1 : vale || LOG_NAMES.has(it.name) ? 27 : INV_UNIT[p.skill] || 27, inv = Math.ceil(use / unit);
         /* logs: the same trip also chops the logs later Firemaking and Vale Totems tasks will use (and
            quests in between), so neither has to gather again; chopping them counts toward the extra
            Woodcutting a better log needs */
@@ -4388,19 +4380,20 @@ function addAcquires(list, start, o){
     const T = cloneState(S), wx = GATHER_XP[name][1];
     T.xp.WOODCUTTING += own * wx;
     applyTask(T, p);
-    const open = {fm:true, vale:true}, what = [];
+    const open = {fm:true, vale:true, fl:true}, what = [];
     let qty = 0;
     for(const t of base.slice(pos + 1)){
-      if(!open.fm && !open.vale) break;
+      if(!open.fm && !open.vale && !open.fl) break;
       const q = parseRaw(t.raw);
-      const kind = q.methodId === 'VALE' ? 'vale' : q.kind === 'SKILL' && q.skill === 'FIREMAKING' ? 'fm' : null;
+      const kind = q.methodId === 'VALE' ? 'vale' : q.kind === 'SKILL' && q.skill === 'FIREMAKING' ? 'fm'
+        : q.kind === 'SKILL' && q.skill === 'FLETCHING' ? 'fl' : null;   /* Fletching 10-20 fletches logs */
       if(kind && q.level > lvl(T, q.skill) && open[kind]){
         const sup = trainingSupplies(T, q, o, false);
         const mine = sup.find(x => x.name === name);
         if(mine){
           qty += Math.ceil(mine.qty / 27) * 27;
           T.xp.WOODCUTTING += mine.qty * wx;
-          what.push(kind === 'vale' ? `Vale Totems to ${q.level}` : `Firemaking to ${q.level}`);
+          what.push(kind === 'vale' ? `Vale Totems to ${q.level}` : kind === 'fl' ? `Fletching to ${q.level}` : `Firemaking to ${q.level}`);
         }
         if(sup.some(x => x.name !== name)) open[kind] = false;   /* moved on to a better log */
       } else if(q.kind === 'QUEST' && q.entry && !T.done.has(q.key)){
