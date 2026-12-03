@@ -301,7 +301,7 @@ act('MINIGAME:GF',"Giant's Foundry",{skill:'SMITHING',method:'GF',req:'SMI:15',p
 act('MINIGAME:LIBRARY','Arceuus Library',{skill:'MAGIC',method:'LIB_MAG',pre:'X_MARKS_THE_SPOT',param:'level',defaultParam:'55',note:'Add :RC after the level to train Runecraft'});
 act('MINIGAME:RUMOURS','Hunter Rumours',{skill:'HUNTER',method:'RUMOURS',req:'HUN:46',param:'level',defaultParam:'70',note:'Or a number of rumours instead of a level: MINIGAME:RUMOURS:COUNT:50'});
 act('MINIGAME:HUNTER_RUMOURS','Hunter Rumours (alt)',{skill:'HUNTER',method:'RUMOURS',req:'HUN:46',param:'level',defaultParam:'70'});
-act('MINIGAME:VALE_TOTEMS','Vale Totems',{skill:'FLETCHING',method:'VALE',param:'level',defaultParam:'60'});
+act('MINIGAME:VALE_TOTEMS','Vale Totems',{skill:'FLETCHING',method:'VALE',req:'FLE:20',param:'level',defaultParam:'60'});
 act('MINIGAME:MTA','Mage Training Arena',{param:'option',options:['GREENLOG','EFFICIENT','ROBES','B2P','WAND','BOOK','TOP','BOTTOM','HAT','BOOTS','GLOVES','POUCH'],defaultParam:'EFFICIENT'});
 act('MINIGAME:PEST_CONTROL','Pest Control',{req:'CB:40',param:'number',defaultParam:'250',note:'Target points; add :RANGED, :MAGIC etc. for style'});
 act('REPEATING:BIRDHOUSES','Birdhouse runs',{group:'Repeating',pre:'BONE_VOYAGE',req:'HUN:9',param:'level',defaultParam:'99',background:1});
@@ -446,13 +446,17 @@ const METHODS = {
             M(30,40,12000,'Varrock rooftop'), M(40,50,16000,'Canifis rooftop'), M(50,60,24000,'Falador rooftop'),
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
             M(90,99,62000,'Ardougne rooftop')],
-  FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,50,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
+  /* The backend's SKILL:FLETCHING: headless arrows to 10, then stringing bows. Ironmen gather the
+     supplies first (ACQUIRE fletches arrow shafts and unstrung bows, buys feathers, makes bow strings),
+     and train this way to 20, where Vale Totems starts; stringing is split at 20 so that task stops there */
+  FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,20,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
+              M(20,50,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
               M(50,99,200000,'Stringing maple, yew and magic bows',{irate:50000,gp:1}),
               /* Ironmen: Vale Totems on logs gathered first (ACQUIRE tasks sized for the level, VALE_LOGS in
                  items.js), one task per log tier. Ironman rates include chopping the logs: the OSRS Wiki's
                  Vale Totems rates without a log basket (oak 22.5k, willow 55k, maple 87.5k, yew 140k, magic
                  265k XP/h, about 440 logs an hour) with the time to chop them added */
-              ...[[1,35,12000],[35,50,29000],[50,65,39000],[65,80,40000],[80,99,58000]].map(([a,b,r]) => M(a,b,45000,'Vale Totems',{irate:r,alt:'main',id:'VALE',raw:'MINIGAME:VALE_TOTEMS:{L}'}))],
+              ...[[20,35,12000],[35,50,29000],[50,65,39000],[65,80,40000],[80,99,58000]].map(([a,b,r]) => M(a,b,45000,'Vale Totems',{irate:r,alt:'main',id:'VALE',raw:'MINIGAME:VALE_TOTEMS:{L}'}))],
   RUNECRAFT: [M(1,10,25000,'Air tiaras',{irate:6000,ilabel:'Air runes'}), M(10,27,25000,'Air tiaras',{irate:15000,gp:1}),
               M(27,99,45000,'Guardians of the Rift',{pre:'TEMPLE_OF_THE_EYE'}),
               /* Ironmen: default below Guardians of the Rift (no gp) */

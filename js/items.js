@@ -344,6 +344,11 @@ const TOOL_UPGRADES = {
   MINING:[[1,'Bronze pickaxe'],[6,'Steel pickaxe'],[11,'Black pickaxe'],[21,'Mithril pickaxe'],[31,'Adamant pickaxe'],[41,'Rune pickaxe'],[61,'Dragon pickaxe']]
 };
 
+/* Unstrung bows (OSRS Wiki, Fletching): [name, Fletching level, XP to fletch, the same again to string] */
+const FLETCH_BOWS = [['Longbow (u)',10,10], ['Oak shortbow (u)',20,16.5], ['Oak longbow (u)',25,25], ['Willow shortbow (u)',35,33.3],
+  ['Willow longbow (u)',40,41.5], ['Maple shortbow (u)',50,50], ['Maple longbow (u)',55,58.3], ['Yew shortbow (u)',65,67.5],
+  ['Yew longbow (u)',70,75], ['Magic shortbow (u)',80,83.3], ['Magic longbow (u)',85,91.5]];
+const FLETCH_BOW_IDS = new Set(FLETCH_BOWS.map(b => b[0].toLowerCase()));
 /* Quest items the backend's ACQUIRE task can gather on an ironman, with what the account
    needs to gather them itself: [requirements, prerequisite quests]. Supported sources per the
    backend: NPC shops, mining ores and gems (gems need Shilo Village), anvil smithing and bars,
@@ -407,6 +412,9 @@ const ACQUIRE_ITEMS = (() => {
   add('Agility potion(4)', 'HER:34', 'DRUIDIC_RITUAL');
   /* Fletching */
   add('Oak longbow', 'FLE:25'); add('Willow longbow', 'FLE:40');
+  /* fletched from logs the backend chops (ironman Fletching below 20 Vale Totems) */
+  add('Arrow shaft', 'FLE:1');
+  FLETCH_BOWS.forEach(([n, l]) => add(n, 'FLE:' + l));
   /* Cooking (raw fish bought from shops) */
   add('Shrimps', 'COO:1'); add('Cooked trout', 'COO:15'); add('Salmon', 'COO:25');
   add('Raw shrimps|Raw herring');   /* Frankie's Fishing Emporium (raw cod, sardine and others are listed with the shop items) */
@@ -481,6 +489,9 @@ const GATHER_XP = {
   'Gold bar':['SMITHING',22.5], 'Mithril bar':['SMITHING',30],
   /* the backend makes molten glass from sand and soda ash at a furnace (it is sold in no shop), and
      glassblows items from banked molten glass */
+  /* fletched by the backend's ACQUIRE: arrow shafts 5 XP a log (15 shafts), unstrung bows */
+  'Arrow shaft':['FLETCHING',1 / 3], ...Object.fromEntries(FLETCH_BOWS.map(([n, , x]) => [n, ['FLETCHING', x]])),
+  'Bow string':['CRAFTING',15],   /* flax spun on a spinning wheel */
   'Molten glass':['CRAFTING',20], 'Empty oil lamp':['CRAFTING',25], 'Empty fishbowl':['CRAFTING',42.5],
   'Unpowered orb':['CRAFTING',52.5], 'Lantern lens':['CRAFTING',55], 'Empty light orb':['CRAFTING',70],
   /* cooked fish: the backend buys the raw fish from a shop and cooks it (XP per fish that comes out cooked) */
@@ -518,6 +529,9 @@ function acquireMinutes(S, raw){
     if(id === 'molten glass') t += (max - have) / 1500 * 60;
     else if(GLASS_IDS.has(id)) t += (max - have) / 1750 * 60;
     else if(COOK_FISH_IDS.has(id)) t += (max - have) / 2000 * 60;   /* buying (cooking is the Cooking task's time) */
+    /* chopping the logs and fletching them: about 4,000 arrow shafts or 250 unstrung bows an hour */
+    else if(id === 'arrow shaft') t += (max - have) / 4000 * 60;
+    else if(FLETCH_BOW_IDS.has(id)) t += (max - have) / 250 * 60;
   });
   return t;
 }
@@ -673,6 +687,14 @@ function trainingSupplies(S, p, o, bridge, all){
     const gain = hi - lo;
     const m = logs === VALE_LOGS ? null : bestMethod(p.skill, l, T, o, !!all, true);   /* costs (all): quest unlocks may be re-added later */
     if(logs !== VALE_LOGS && (!m || !m.gp)) continue;   /* gp-free methods need nothing gathered */
+    if(p.skill === 'FLETCHING' && p.kind === 'SKILL'){
+      /* headless arrows below 10 (arrow shafts fletched by ACQUIRE, 1/3 XP each, and bought feathers,
+         1 XP an arrow), then stringing: the best unstrung bow the level allows, fletched by ACQUIRE (its
+         XP) and strung by the task (the same XP again), one bow string each */
+      if(l < 10){ const n = gain / (1 + 1 / 3); add('Arrow shaft', n); add('Feather', n); madeXp.add('Arrow shaft'); }
+      else { const b = FLETCH_BOWS.filter(([, fl]) => fl <= l).pop(), n = gain / (2 * b[2]); add(b[0], n); add('Bow string', n); madeXp.add(b[0]); }
+      continue;
+    }
     if(logs){
       /* logs: the best the level and Woodcutting allow, chopped as it goes (Woodcutting XP) */
       const log = logAt(logs, l, lvl(T, 'WOODCUTTING'));
@@ -1250,6 +1272,13 @@ function addAcquires(list, start, o){
         const rw = `SKILL:WOODCUTTING:${VALE_LOGS[0][2]}`, pw = parseRaw(rw), mw = taskMinutes(S, pw, o);
         ensureSteel('WOODCUTTING');
         out.push({raw:rw, why:`Woodcutting ${VALE_LOGS[0][2]} to chop oak logs for Vale Totems`}); applyTask(S, pw); placed(pw, mw);
+      }
+      /* stringing bows needs bow strings: 10 Crafting to spin the flax */
+      if(p.skill === 'FLETCHING' && !vale && p.level > 10 && lvl(S, 'CRAFTING') < 10){
+        const rc = 'SKILL:CRAFTING:10', pc = parseRaw(rc);
+        gatherSupplies(pc); paySupplies(pc);
+        const mc = taskMinutes(S, pc, o);
+        out.push({raw:rc, why:'Crafting 10 to spin flax into bow strings for Fletching'}); applyTask(S, pc); placed(pc, mc);
       }
       const label = vale ? `Vale Totems (Fletching ${p.level})` : `${SKILL_LABEL(p.skill)} ${p.level}`;
       const moreSame = base.slice(pos + 1).some(t => { const q = parseRaw(t.raw); return vale ? q.methodId === 'VALE' : q.kind === 'SKILL' && q.skill === p.skill; });

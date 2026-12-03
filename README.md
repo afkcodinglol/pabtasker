@@ -98,10 +98,14 @@ Your list and settings are saved in the browser's local storage.
   fish; from 35 Cooking is the Mess hall. Cooking the bank cooks every raw food in it, so 1-35 comes
   before the first raw food bought for a quest (raw chicken, sardine, cod), and raw quest food is never
   moved into the gather-everything-first block.
-- **Ironman logs (Firemaking and Fletching)**: Fletching is Vale Totems on logs the account chops first
-  (`ACQUIRE` right before each task): the best log the Fletching and Woodcutting levels allow (oak from
-  20, willow 35, maple 50, yew 65, magic 80, redwood 90), sized from the XP each log gives there (5 logs a
-  totem). Firemaking burns the best log it can chop. One trip chops the logs for every later Firemaking and
+- **Ironman Fletching to 20**: Vale Totems needs 20 Fletching, so ironmen train to 20 with the bot's
+  `SKILL:FLETCHING` (headless arrows to 10, then stringing bows), with its supplies gathered first: arrow
+  shafts and feathers, then longbows (u) and bow strings (10 Crafting first to spin the flax). An imported
+  Vale Totems task below 20 trains to 20 this way first.
+- **Ironman logs (Firemaking and Fletching)**: from 20, Fletching is Vale Totems on logs the account chops
+  first (`ACQUIRE` right before each task): the best log the Fletching and Woodcutting levels allow (oak
+  from 20, willow 35, maple 50, yew 65, magic 80, redwood 90), sized from the XP each log gives there (5
+  logs a totem). Firemaking burns the best log it can chop. One trip chops the logs for every later Firemaking and
   Vale Totems task that uses the same log (and the quests in between), so they don't gather again, and
   each share is rounded up to whole inventories, so no task takes the bank below a gather's kept minimum and
   sets it off again. Quests and training only count on logs banked above that minimum.
