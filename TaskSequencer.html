@@ -526,7 +526,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.34</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 13:53</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.35</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 14:13</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -2331,6 +2331,24 @@ function createPlanner(start, o){
     }
     return null;
   }
+  /* Canifis rooftop (40-50 Agility) is a closely watched course: before any training there, every quest
+     that gives Agility XP and can be done right now (it and every quest it needs, with no training) is
+     done first, biggest Agility XP first */
+  function canifisQuestStep(s, meth){
+    if(s !== 'AGILITY' || !meth || meth.label !== 'Canifis rooftop') return null;
+    const ready = q => {
+      for(const x of closure(q, '', new Map()).keys())
+        if(!S.done.has(x) && (excluded(x, true) || missingReqs(DB[x], S, o).some(m => m.t !== 'pre' && (o.enforceRec || !m.rec)))) return false;
+      return true;
+    };
+    const cands = Object.values(DB).filter(e => e.type === 'QUEST' && (e.xp.AGILITY || 0) > 0 && !S.done.has(e.key)
+      && !unlockTried.has(e.key) && !excluded(e.key, true) && ready(e.key));
+    if(!cands.length) return null;
+    cands.sort((a, b) => (b.xp.AGILITY - a.xp.AGILITY) || (pri(a.key) - pri(b.key)));
+    const k = cands[0].key;
+    unlockTried.add(k);
+    return {unlock:[k], why:`Agility XP before training at Canifis rooftop: +${Math.round(DB[k].xp.AGILITY).toLocaleString()} Agility`};
+  }
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
     if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
@@ -2349,6 +2367,7 @@ function createPlanner(start, o){
       if(un) return {unlock:un.keys, why:un.why};
     }
     const meth = forced ? methodById(forced, cur) : chooseMethod(s, cur);
+    if(!forced){ const aq = canifisQuestStep(s, meth); if(aq) return aq; }
     let b = T;
     const nm = nextMilestone(s, cur);
     if(nm && nm.lvl < b) b = nm.lvl;
@@ -2383,6 +2402,8 @@ function createPlanner(start, o){
       else for(let l = b; l < nb; l++){
         const m2 = bestMethod(s, l, S, o);
         if(!m2 || m2.raw || m2.isuffix !== meth.isuffix){ nb = l; break; }
+        /* never run on into Canifis rooftop: its Agility quests come first (canifisQuestStep) */
+        if(m2.label === 'Canifis rooftop' && meth.label !== 'Canifis rooftop'){ nb = l; break; }
       }
       const tm = l => fixed ? mins(l) : trainMinutes(S, s, l, o);
       if(nb > b){ if(tm(nb) <= cap) b = nb; else { let l = b; while(l < nb && tm(l + 1) <= cap) l++; b = l; } }
@@ -6555,7 +6576,17 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
   const start = startState(), o = opts();
   const isGather = t => { const w = t.why || ''; return w.startsWith(ACQUIRE_WHY) || isCoinWhy(w) || w.startsWith(GP_WHY); };
   const b2b = s => s.rows.filter((r, i) => i && r.p.skill && r.p.level && s.rows[i - 1].p.skill === r.p.skill && s.rows[i - 1].p.level).length;
-  const measure = l => { const s = simulate(l, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
+  /* quests giving Agility XP placed after Canifis rooftop training (40-49 Agility): they go before it */
+  const canLate = s => {
+    let seen = false, n = 0;
+    s.rows.forEach((r, i) => {
+      const p = r.p, a = lvl(s.states[i], 'AGILITY');
+      if(p.kind === 'SKILL' && p.skill === 'AGILITY' && a >= 40 && a < 50) seen = true;
+      else if(seen && p.kind === 'QUEST' && p.entry && p.entry.xp.AGILITY) n++;
+    });
+    return n;
+  };
+  const measure = l => { const s = simulate(l, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s), late:canLate(s)}; };
   const m0 = measure(list);
   /* blocks: each task with the gather tasks right before it; only the from..to range can move */
   const head = list.slice(0, from), tail = list.slice(to), mid = list.slice(from, to);
@@ -6581,7 +6612,7 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
     const [b] = cand.splice(i, 1);
     cand.splice(j, 0, b);
     const m = measure(head.concat(cand.flat(), tail));
-    if(m.issues > m0.issues || m.red > m0.red || m.total > m0.total * 1.01 + 5 || (settings.spread && m.b2b > m0.b2b)) continue;
+    if(m.issues > m0.issues || m.red > m0.red || m.total > m0.total * 1.01 + 5 || (settings.spread && m.b2b > m0.b2b) || m.late > m0.late) continue;
     order = cand;
     moved++;
   }

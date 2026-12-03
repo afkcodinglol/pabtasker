@@ -140,6 +140,10 @@ something switches on, the spacebar when it switches off). They are always on.
   different lists.
 - **Fixed planner rules**: Wintertodt always trains Firemaking from 50, and quests are done for their XP when
   they save at least 30% of the training time they replace (quest-first).
+- **Agility before Canifis**: the Canifis rooftop (40-49 Agility) is a closely watched course, so before any
+  training there every quest that gives Agility XP and can be done right away (The Grand Tree, Death on the
+  Isle, The Depths of Despair, Recruitment Drive and others) is done first. Shuffle never moves one of them
+  after Canifis training.
 - **Ironman starter ban risk**: IRON_STARTER_PART1 is flagged BAN RISK on the list and in the library. Its
   Firemaking to 50 is a well-known bot pattern: chop the logs for 50 Firemaking yourself and burn them slowly,
   by hand, before running it.

@@ -977,6 +977,24 @@ function createPlanner(start, o){
     }
     return null;
   }
+  /* Canifis rooftop (40-50 Agility) is a closely watched course: before any training there, every quest
+     that gives Agility XP and can be done right now (it and every quest it needs, with no training) is
+     done first, biggest Agility XP first */
+  function canifisQuestStep(s, meth){
+    if(s !== 'AGILITY' || !meth || meth.label !== 'Canifis rooftop') return null;
+    const ready = q => {
+      for(const x of closure(q, '', new Map()).keys())
+        if(!S.done.has(x) && (excluded(x, true) || missingReqs(DB[x], S, o).some(m => m.t !== 'pre' && (o.enforceRec || !m.rec)))) return false;
+      return true;
+    };
+    const cands = Object.values(DB).filter(e => e.type === 'QUEST' && (e.xp.AGILITY || 0) > 0 && !S.done.has(e.key)
+      && !unlockTried.has(e.key) && !excluded(e.key, true) && ready(e.key));
+    if(!cands.length) return null;
+    cands.sort((a, b) => (b.xp.AGILITY - a.xp.AGILITY) || (pri(a.key) - pri(b.key)));
+    const k = cands[0].key;
+    unlockTried.add(k);
+    return {unlock:[k], why:`Agility XP before training at Canifis rooftop: +${Math.round(DB[k].xp.AGILITY).toLocaleString()} Agility`};
+  }
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
     if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
@@ -995,6 +1013,7 @@ function createPlanner(start, o){
       if(un) return {unlock:un.keys, why:un.why};
     }
     const meth = forced ? methodById(forced, cur) : chooseMethod(s, cur);
+    if(!forced){ const aq = canifisQuestStep(s, meth); if(aq) return aq; }
     let b = T;
     const nm = nextMilestone(s, cur);
     if(nm && nm.lvl < b) b = nm.lvl;
@@ -1029,6 +1048,8 @@ function createPlanner(start, o){
       else for(let l = b; l < nb; l++){
         const m2 = bestMethod(s, l, S, o);
         if(!m2 || m2.raw || m2.isuffix !== meth.isuffix){ nb = l; break; }
+        /* never run on into Canifis rooftop: its Agility quests come first (canifisQuestStep) */
+        if(m2.label === 'Canifis rooftop' && meth.label !== 'Canifis rooftop'){ nb = l; break; }
       }
       const tm = l => fixed ? mins(l) : trainMinutes(S, s, l, o);
       if(nb > b){ if(tm(nb) <= cap) b = nb; else { let l = b; while(l < nb && tm(l + 1) <= cap) l++; b = l; } }

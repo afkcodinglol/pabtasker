@@ -1867,7 +1867,17 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
   const start = startState(), o = opts();
   const isGather = t => { const w = t.why || ''; return w.startsWith(ACQUIRE_WHY) || isCoinWhy(w) || w.startsWith(GP_WHY); };
   const b2b = s => s.rows.filter((r, i) => i && r.p.skill && r.p.level && s.rows[i - 1].p.skill === r.p.skill && s.rows[i - 1].p.level).length;
-  const measure = l => { const s = simulate(l, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
+  /* quests giving Agility XP placed after Canifis rooftop training (40-49 Agility): they go before it */
+  const canLate = s => {
+    let seen = false, n = 0;
+    s.rows.forEach((r, i) => {
+      const p = r.p, a = lvl(s.states[i], 'AGILITY');
+      if(p.kind === 'SKILL' && p.skill === 'AGILITY' && a >= 40 && a < 50) seen = true;
+      else if(seen && p.kind === 'QUEST' && p.entry && p.entry.xp.AGILITY) n++;
+    });
+    return n;
+  };
+  const measure = l => { const s = simulate(l, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s), late:canLate(s)}; };
   const m0 = measure(list);
   /* blocks: each task with the gather tasks right before it; only the from..to range can move */
   const head = list.slice(0, from), tail = list.slice(to), mid = list.slice(from, to);
@@ -1893,7 +1903,7 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
     const [b] = cand.splice(i, 1);
     cand.splice(j, 0, b);
     const m = measure(head.concat(cand.flat(), tail));
-    if(m.issues > m0.issues || m.red > m0.red || m.total > m0.total * 1.01 + 5 || (settings.spread && m.b2b > m0.b2b)) continue;
+    if(m.issues > m0.issues || m.red > m0.red || m.total > m0.total * 1.01 + 5 || (settings.spread && m.b2b > m0.b2b) || m.late > m0.late) continue;
     order = cand;
     moved++;
   }
