@@ -105,9 +105,18 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
 .lib-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.lib-sort .seg{height:30px;align-items:stretch}
-.lib-sort .seg button{padding:0 10px;font-size:.76rem}
-.lib-sort .filter-btn{height:30px;padding:0 11px;margin-left:auto}
+.lib-sort .lib-sort-sel{height:30px;flex:1 1 150px;min-width:150px;max-width:220px;cursor:pointer}
+.cx-wrap{position:relative;margin-left:auto}
+.lib-sort .filter-btn{height:30px;padding:0 9px 0 8px;display:inline-flex;align-items:center;gap:6px}
+.cx-btn img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
+.cx-btn .cx-caret{font-size:.6rem;opacity:.7;margin-left:1px}
+.cx-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:40;min-width:178px;padding:5px;border-radius:9px;background:#17191e;border:1px solid var(--border);box-shadow:0 10px 26px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:1px}
+.cx-menu[hidden]{display:none}
+.cx-menu button{display:flex;align-items:center;gap:9px;background:none;border:none;color:var(--text);padding:6px 9px;border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:600;text-align:left;white-space:nowrap}
+.cx-menu button:hover{background:var(--card-hover)}
+.cx-menu button.active{color:var(--gold);background:var(--gold-soft)}
+.cx-menu button img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
+.cx-menu .cx-sep{height:1px;background:var(--border-soft);margin:4px 2px}
 .filter-btn{background:#0d0e11;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:5px 10px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap}
 .filter-btn:hover{color:var(--text)}
 .filter-btn.active{color:#1a1405;background:var(--gold);border-color:var(--gold)}
@@ -542,8 +551,15 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
       </div>
       <div class="search"><input id="libSearch" placeholder="Search the library"></div>
       <div class="lib-sort" id="libSortWrap"><span class="tb-label">Order</span>
-        <div class="seg" id="libSort"><button data-sort="optimal">Optimal</button><button data-sort="az">A to Z</button></div>
-        <button class="filter-btn" id="libCombat" title="Only quests that give Attack, Strength, Defence, Hitpoints, Ranged, Magic or Prayer XP, fewest missing requirements first">Combat XP</button></div>
+        <select class="sel lib-sort-sel" id="libSort" title="Order of the quest list">
+          <option value="az">A to Z</option><option value="za">Z to A</option>
+          <option value="optimal">Optimal</option><option value="optimal_iron">Optimal Ironman</option>
+          <option value="release">Release date</option>
+          <option value="qp_asc">Quest points (low to high)</option><option value="qp_desc">Quest points (high to low)</option>
+          <option value="missing" data-combat="1">Fewest missing requirements</option><option value="cxp" data-combat="1">Most XP</option>
+        </select>
+        <div class="cx-wrap"><button class="filter-btn cx-btn" id="libCombat" title="Only quests that give combat XP: all combat skills or one of them"></button>
+          <div class="cx-menu" id="libCombatMenu" hidden></div></div></div>
     </div>
     <div class="scroll"><div class="lib-list" id="libList"></div></div>
   </aside>

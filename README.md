@@ -129,7 +129,11 @@ something switches on, the spacebar when it switches off). Turn it off in Planne
   reorders slightly without breaking requirements or adding time; variety picks between near-equal plans so
   lists differ from each other.
 - **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.
-- **Library filters**, including quests that give combat XP sorted by fewest requirements.
+- **Library sorting and filters**: the quest list sorts A to Z, Z to A, by the wiki's Optimal or Optimal
+  Ironman order, by release date (shown on each quest) or by quest points. The Combat XP menu shows only
+  quests that give combat XP: all combat skills, or one skill (Attack, Strength, Defence, Hitpoints, Ranged,
+  Magic, Prayer), with that skill's sprite on the button. While it's on, two more sorts are offered:
+  fewest missing requirements (the default) and most XP.
 
 ## Building from source
 

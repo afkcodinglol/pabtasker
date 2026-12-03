@@ -46,7 +46,7 @@ const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
-  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal', spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
+  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
@@ -66,6 +66,10 @@ function load(){
     if(raw){
       const d = JSON.parse(raw);
       settings = Object.assign({}, DEFAULTS, d.settings || {});
+      /* one time: the library's Optimal button followed the account type; now Optimal and Optimal Ironman
+         are separate sorts, and the Combat XP filter can be one skill ('ALL' = every combat skill) */
+      if(!(d.settings || {}).libSortV2){ if(settings.libSort === 'optimal' && settings.mode !== 'main') settings.libSort = 'optimal_iron'; settings.libSortV2 = true; }
+      if(settings.libCombat === true) settings.libCombat = 'ALL';
       /* one time: lamp defaults added after the setting was saved (Shadow of the Storm on Ranged) */
       if(settings.lampCfg && settings.lampCfg.quests && !settings.lampV2){
         if(!('SHADOW_OF_THE_STORM' in settings.lampCfg.quests)) settings.lampCfg.quests.SHADOW_OF_THE_STORM = 'RANGED';
@@ -563,13 +567,15 @@ function reqSummary(e){
 }
 /* ---- Combat XP quest filter ---- */
 const COMBAT_XP_SKILLS = ['ATTACK','STRENGTH','DEFENCE','HITPOINTS','RANGED','MAGIC','PRAYER'];
-/* Combat XP a quest gives: fixed rewards, plus lamps that can only go on combat skills */
-function combatXpOf(e){
+/* Combat XP a quest gives: fixed rewards, plus lamps that can only go on combat skills. With one skill
+   (sk), only that skill's XP and lamps limited to a few skills that include it. */
+function combatXpOf(e, sk){
+  const one = sk && sk !== 'ALL' ? sk : null, skills = one ? [one] : COMBAT_XP_SKILLS;
   const fixed = {};
-  COMBAT_XP_SKILLS.forEach(s => { if(e.xp[s]) fixed[s] = e.xp[s]; });
+  skills.forEach(s => { if(e.xp[s]) fixed[s] = e.xp[s]; });
   let lamp = 0;
-  (e.lamps || []).forEach(l => { if(l.skills && l.skills.every(s => COMBAT_XP_SKILLS.includes(s))) lamp += l.xp * l.n; });
-  const lampText = !lamp && /combat/i.test(e.lamp || '');
+  (e.lamps || []).forEach(l => { if(l.skills && (one ? l.skills.includes(one) : l.skills.every(s => COMBAT_XP_SKILLS.includes(s)))) lamp += l.xp * l.n; });
+  const lampText = !lamp && (one ? new RegExp(SKILL_LABEL(one) + '|combat', 'i') : /combat/i).test(e.lamp || '');
   const total = Object.values(fixed).reduce((a, b) => a + b, 0) + lamp;
   return {fixed, lamp, lampText, total, any: total > 0 || lampText};
 }
@@ -597,15 +603,13 @@ function libItems(){
   const mode = settings.mode;
   if(tab === 'goals') return PRESETS.map((p, i) => ({id:'preset:' + i, name:p.name, sub:p.sub, preset:p}));
   if(tab === 'quests' && settings.libCombat){
-    const S = sim.end;
-    return Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e).any && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron'))
-      .map(e => ({e, miss:missingCount(e, S), tot:totalReqCount(e), xp:combatXpOf(e).total}))
-      .sort((a, b) => a.miss - b.miss || a.tot - b.tot || b.xp - a.xp || a.e.name.localeCompare(b.e.name))
+    const S = sim.end, sk = settings.libCombat;
+    return sortQuests(Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e, sk).any && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron'))
+      .map(e => ({e, miss:missingCount(e, S), tot:totalReqCount(e), xp:combatXpOf(e, sk).total})))
       .map(x => ({id:x.e.key, name:x.e.name, entry:x.e, combat:true, miss:x.miss}));
   }
   if(tab === 'quests'){
-    let list = Object.values(DB).filter(e => e.type === 'QUEST');
-    list.sort(settings.libSort === 'az' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => guideIdx(a.key, mode) - guideIdx(b.key, mode));
+    const list = sortQuests(Object.values(DB).filter(e => e.type === 'QUEST').map(e => ({e}))).map(x => x.e);
     const rfd = {id:'preset:rfd', name:'Recipe for Disaster (full quest)', sub:'All subquests, ends with Barrows gloves', preset:PRESETS[0], feature:true};
     return [rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
   }
@@ -613,11 +617,47 @@ function libItems(){
   if(tab === 'skills') return SKILLS.filter(s => s !== 'HITPOINTS' || true).map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
   return Object.values(DB).filter(e => e.type === 'ACTIVITY').map(e => ({id:e.key, name:e.name, entry:e}));
 }
+/* The library's quest order (the Order dropdown). Items are {e, miss, tot, xp}; the last two sorts only
+   apply with the Combat XP filter on (fewest missing requirements, most XP). */
+const QUEST_SORTS_COMBAT = ['missing', 'cxp'];
+function sortQuests(items){
+  const by = settings.libSort, name = (a, b) => a.e.name.localeCompare(b.e.name);
+  const rel = x => QUEST_RELEASE[x.e.key.split(':')[1]] || '9999';
+  const cmp = {
+    az: name, za: (a, b) => -name(a, b),
+    optimal: (a, b) => guideIdx(a.e.key, 'main') - guideIdx(b.e.key, 'main') || name(a, b),
+    optimal_iron: (a, b) => guideIdx(a.e.key, 'iron') - guideIdx(b.e.key, 'iron') || name(a, b),
+    release: (a, b) => rel(a).localeCompare(rel(b)) || name(a, b),
+    qp_asc: (a, b) => (a.e.qp || 0) - (b.e.qp || 0) || name(a, b),
+    qp_desc: (a, b) => (b.e.qp || 0) - (a.e.qp || 0) || name(a, b),
+    missing: (a, b) => a.miss - b.miss || a.tot - b.tot || b.xp - a.xp || name(a, b),
+    cxp: (a, b) => b.xp - a.xp || a.miss - b.miss || name(a, b)}[by];
+  return cmp ? items.sort(cmp) : items.sort(name);
+}
+/* the Combat XP button and its menu: all combat skills or one, each with its sprite */
+function combatLabel(sk){
+  if(!sk) return `<img src="${CB_ICON}" alt="">Combat XP<span class="cx-caret">&#9660;</span>`;
+  if(sk === 'ALL') return `<img src="${CB_ICON}" alt="">All combat<span class="cx-caret">&#9660;</span>`;
+  return `<img src="${iconUrl(sk)}" alt="">${SKILL_LABEL(sk)} XP<span class="cx-caret">&#9660;</span>`;
+}
+function renderCombatMenu(){
+  const cur = settings.libCombat;
+  $('#libCombatMenu').innerHTML = `<button data-cx="ALL" class="${cur === 'ALL' ? 'active' : ''}"><img src="${CB_ICON}" alt="">All combat skills</button><div class="cx-sep"></div>`
+    + COMBAT_XP_SKILLS.map(s => `<button data-cx="${s}" class="${cur === s ? 'active' : ''}"><img src="${iconUrl(s)}" alt="">${SKILL_LABEL(s)}</button>`).join('')
+    + (cur ? `<div class="cx-sep"></div><button data-cx="">Show every quest</button>` : '');
+}
+/* the library numbers quests when the order means something to follow (the guides, fewest missing, most XP) */
+const numbered = () => ['optimal', 'optimal_iron', 'missing', 'cxp'].includes(settings.libSort);
+const fmtRelease = d => { const [y, m, day] = d.split('-').map(Number); return `${day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${y}`; };
 function renderLibrary(){
   $$('#libTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === settings.libTab));
   $('#libSortWrap').style.display = settings.libTab === 'quests' ? 'flex' : 'none';
-  $$('#libSort button').forEach(b => b.classList.toggle('active', !settings.libCombat && b.dataset.sort === settings.libSort));
+  /* the two combat-only sorts are offered only while the Combat XP filter is on */
+  [...$('#libSort').options].forEach(op => { op.hidden = !!op.dataset.combat && !settings.libCombat; });
+  if(!settings.libCombat && QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSort = settings.libSortPrev || 'optimal_iron';
+  $('#libSort').value = settings.libSort;
   $('#libCombat').classList.toggle('active', !!settings.libCombat);
+  $('#libCombat').innerHTML = combatLabel(settings.libCombat);
   const q = $('#libSearch').value.trim().toLowerCase();
   const S = sim.end;
   const o = opts();
@@ -629,7 +669,8 @@ function renderLibrary(){
       const e = it.entry;
       status = entryStatus(e, S);
       const bits = [];
-      if(e.type === 'QUEST'){ if(e.qp) bits.push(`${e.qp} QP`); bits.push(fmtTime(entryMinutes(e, o))); }
+      if(e.type === 'QUEST'){ if(e.qp) bits.push(`${e.qp} QP`); bits.push(fmtTime(entryMinutes(e, o)));
+        if(settings.libSort === 'release'){ const r = QUEST_RELEASE[e.key.split(':')[1]]; if(r) bits.push(fmtRelease(r)); } }
       if(e.type === 'ACTIVITY' && e.note) bits.push(esc(e.note));
       if(e.approx) bits.push('approx. reqs');
       sub = `<span class="lib-bits">${bits.join(' | ')}</span>${reqSummary(e)}`;
@@ -640,8 +681,8 @@ function renderLibrary(){
         if(c.lampText) parts.push(`<span class="ls cxp">${esc(e.lamp)}</span>`);
         sub = `<span class="lib-xp">${parts.join('')}</span>` + sub;
         status = it.miss ? {cls:'locked', text:`${it.miss} missing`, title:status.title || ''} : {cls:'ready', text:'Ready'};
-        idx++; left = `<span class="lib-idx">${idx}</span>`;
-      } else if(e.type === 'QUEST' && settings.libSort === 'optimal'){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
+        if(numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
+      } else if(e.type === 'QUEST' && numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
     } else if(it.preset){
       const p = it.preset;
       const targets = p.all ? allQuestKeys() : (p.targets || []);
@@ -1327,9 +1368,19 @@ function bind(){
 
   /* Library */
   $('#libTabs').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.libTab = b.dataset.tab; renderLibrary(); save(); });
-  $('#libSort').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.libSort = b.dataset.sort; settings.libCombat = false; renderLibrary(); save(); });
-  $('#libCombat').addEventListener('click', () => { settings.libCombat = !settings.libCombat; renderLibrary(); save();
-    if(settings.libCombat) toast('Showing quests with combat XP, fewest missing requirements first'); });
+  $('#libSort').addEventListener('change', e => { settings.libSort = e.target.value; if(!QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSortPrev = settings.libSort; renderLibrary(); save(); });
+  /* Combat XP: opens a menu of all combat skills or one skill; picking one filters the list */
+  $('#libCombat').addEventListener('click', e => { e.stopPropagation(); const m = $('#libCombatMenu'); if(m.hidden) renderCombatMenu(); m.hidden = !m.hidden; });
+  $('#libCombatMenu').addEventListener('click', e => {
+    const b = e.target.closest('button[data-cx]'); if(!b) return;
+    const was = settings.libCombat, sk = b.dataset.cx || false;
+    settings.libCombat = sk;
+    /* turning the filter on starts with fewest missing requirements first (as before); off goes back */
+    if(sk && !was){ if(!QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSortPrev = settings.libSort; settings.libSort = 'missing'; }
+    $('#libCombatMenu').hidden = true; renderLibrary(); save();
+    if(sk) toast(`Showing quests with ${sk === 'ALL' ? 'combat' : SKILL_LABEL(sk)} XP`);
+  });
+  document.addEventListener('click', e => { if(!e.target.closest('.cx-wrap')) $('#libCombatMenu').hidden = true; });
   $('#libSearch').addEventListener('input', renderLibrary);
   $('#libList').addEventListener('click', e => { const it = e.target.closest('.lib-item'); if(it) onLibClick(it.dataset.id); });
   $('#libList').addEventListener('mousemove', e => {

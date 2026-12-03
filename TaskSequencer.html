@@ -105,9 +105,18 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
 .lib-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.lib-sort .seg{height:30px;align-items:stretch}
-.lib-sort .seg button{padding:0 10px;font-size:.76rem}
-.lib-sort .filter-btn{height:30px;padding:0 11px;margin-left:auto}
+.lib-sort .lib-sort-sel{height:30px;flex:1 1 150px;min-width:150px;max-width:220px;cursor:pointer}
+.cx-wrap{position:relative;margin-left:auto}
+.lib-sort .filter-btn{height:30px;padding:0 9px 0 8px;display:inline-flex;align-items:center;gap:6px}
+.cx-btn img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
+.cx-btn .cx-caret{font-size:.6rem;opacity:.7;margin-left:1px}
+.cx-menu{position:absolute;right:0;top:calc(100% + 5px);z-index:40;min-width:178px;padding:5px;border-radius:9px;background:#17191e;border:1px solid var(--border);box-shadow:0 10px 26px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:1px}
+.cx-menu[hidden]{display:none}
+.cx-menu button{display:flex;align-items:center;gap:9px;background:none;border:none;color:var(--text);padding:6px 9px;border-radius:6px;cursor:pointer;font-size:.8rem;font-weight:600;text-align:left;white-space:nowrap}
+.cx-menu button:hover{background:var(--card-hover)}
+.cx-menu button.active{color:var(--gold);background:var(--gold-soft)}
+.cx-menu button img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
+.cx-menu .cx-sep{height:1px;background:var(--border-soft);margin:4px 2px}
 .filter-btn{background:#0d0e11;border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:5px 10px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap}
 .filter-btn:hover{color:var(--text)}
 .filter-btn.active{color:#1a1405;background:var(--gold);border-color:var(--gold)}
@@ -493,7 +502,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.24</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 06:56</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.25</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 07:17</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -542,8 +551,15 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
       </div>
       <div class="search"><input id="libSearch" placeholder="Search the library"></div>
       <div class="lib-sort" id="libSortWrap"><span class="tb-label">Order</span>
-        <div class="seg" id="libSort"><button data-sort="optimal">Optimal</button><button data-sort="az">A to Z</button></div>
-        <button class="filter-btn" id="libCombat" title="Only quests that give Attack, Strength, Defence, Hitpoints, Ranged, Magic or Prayer XP, fewest missing requirements first">Combat XP</button></div>
+        <select class="sel lib-sort-sel" id="libSort" title="Order of the quest list">
+          <option value="az">A to Z</option><option value="za">Z to A</option>
+          <option value="optimal">Optimal</option><option value="optimal_iron">Optimal Ironman</option>
+          <option value="release">Release date</option>
+          <option value="qp_asc">Quest points (low to high)</option><option value="qp_desc">Quest points (high to low)</option>
+          <option value="missing" data-combat="1">Fewest missing requirements</option><option value="cxp" data-combat="1">Most XP</option>
+        </select>
+        <div class="cx-wrap"><button class="filter-btn cx-btn" id="libCombat" title="Only quests that give combat XP: all combat skills or one of them"></button>
+          <div class="cx-menu" id="libCombatMenu" hidden></div></div></div>
     </div>
     <div class="scroll"><div class="lib-list" id="libList"></div></div>
   </aside>
@@ -1282,6 +1298,65 @@ const PRESETS = [
   {name:'Monkey Madness II', sub:'Heavy ballista, zenyte access', targets:['QUEST:MONKEY_MADNESS_II']},
   {name:'Prifddinas', sub:'Song of the Elves', targets:['QUEST:SONG_OF_THE_ELVES']}
 ];
+/* Quest release dates (OSRS Wiki, Quests/List: the original release, so RuneScape 2 dates for older quests),
+   for sorting the library by release date. Natural History Quiz has none and sorts last. */
+const QUEST_RELEASE = {
+  COOKS_ASSISTANT:'2001-01-04', DORICS_QUEST:'2001-04-06', DRUIDIC_RITUAL:'2002-02-27',
+  IMP_CATCHER:'2001-02-16', DWARF_CANNON:'2003-05-27', ROMEO_AND_JULIET:'2001-01-04', SEA_SLUG:'2002-09-09',
+  SHEEP_SHEARER:'2001-01-04', THE_FEUD:'2005-04-04', WITCHS_HOUSE:'2002-02-27', WITCHS_POTION:'2001-04-06',
+  BLACK_KNIGHTS_FORTRESS:'2001-04-06', GERTRUDES_CAT:'2003-07-28', HORROR_FROM_THE_DEEP:'2004-11-17',
+  ELEMENTAL_WORKSHOP_I:'2004-06-02', DEATH_PLATEAU:'2004-08-09', TROLL_STRONGHOLD:'2004-08-24',
+  X_MARKS_THE_SPOT:'2019-02-07', BARCRAWL:'2002-03-25', CLIENT_OF_KOUREND:'2017-04-20',
+  THE_RESTLESS_GHOST:'2001-01-04', RUNE_MYSTERIES:'2004-03-29', VAMPYRE_SLAYER:'2001-01-28',
+  WATERFALL_QUEST:'2002-09-24', PLAGUE_CITY:'2002-08-27', BIOHAZARD:'2002-10-23',
+  THE_KNIGHTS_SWORD:'2001-04-06', ERNEST_THE_CHICKEN:'2001-01-21', MONKS_FRIEND:'2002-05-28',
+  FIGHT_ARENA:'2002-07-23', TREE_GNOME_VILLAGE:'2002-07-23', PRIEST_IN_PERIL:'2004-06-29',
+  NATURE_SPIRIT:'2004-07-13', RFD_COOK:'2006-03-15', RFD_DWARF:'2006-03-15', FISHING_CONTEST:'2002-05-28',
+  A_PORCINE_OF_INTEREST:'2020-09-10', ANIMAL_MAGNETISM:'2006-12-12', MERLINS_CRYSTAL:'2002-02-27',
+  HOLY_GRAIL:'2002-07-23', DRAGON_SLAYER_I:'2001-09-23', LOST_CITY:'2002-02-27', WHAT_LIES_BELOW:'2007-03-27',
+  THE_DIG_SITE:'2003-07-09', THE_GRAND_TREE:'2002-12-12', GOBLIN_DIPLOMACY:'2001-05-08',
+  RFD_GOBLINS:'2006-03-15', FAIRYTALE_I:'2006-02-27', BONE_VOYAGE:'2017-09-07', JUNGLE_POTION:'2002-10-23',
+  THE_ASCENT_OF_ARCEUUS:'2019-01-10', SHILO_VILLAGE:'2003-01-27', ONE_SMALL_FAVOUR:'2005-02-28',
+  MURDER_MYSTERY:'2003-06-09', KINGS_RANSOM:'2007-07-24', THE_TOURIST_TRAP:'2003-04-14',
+  TEMPLE_OF_IKOV:'2002-06-17', DESERT_TREASURE_I:'2005-04-18', THE_FREMENNIK_TRIALS:'2004-11-02',
+  OBSERVATORY_QUEST:'2003-03-17', DEMON_SLAYER:'2001-01-04', UNDERGROUND_PASS:'2003-03-03',
+  THE_GOLEM:'2005-04-11', SHADOW_OF_THE_STORM:'2005-11-14', GHOSTS_AHOY:'2005-02-15',
+  MAKING_HISTORY:'2005-11-22', MOUNTAIN_DAUGHTER:'2005-03-07', HAZEEL_CULT:'2002-08-15',
+  CHILDREN_OF_THE_SUN:'2024-01-10', PRINCE_ALI_RESCUE:'2001-02-28', ICTHLARINS_LITTLE_HELPER:'2005-04-26',
+  ENTER_THE_ABYSS:'2005-06-13', TEMPLE_OF_THE_EYE:'2022-03-23', CREATURE_OF_FENKENSTRAIN:'2005-01-31',
+  THE_DEPTHS_OF_DESPAIR:'2017-11-09', THE_QUEEN_OF_THIEVES:'2017-11-09', ENLIGHTENED_JOURNEY:'2006-11-06',
+  SHEEP_HERDER:'2002-08-15', BIG_CHOMPY_BIRD_HUNTING:'2004-05-18', RFD_OGRE:'2006-03-15',
+  RFD_EVIL_DAVE:'2006-03-15', RFD_PIRATE:'2006-03-15', RFD_GUIDE:'2006-03-15', RFD_MONKEY:'2006-03-15',
+  RFD_AMIK_VARZE:'2006-03-15', RFD_CULINAROMANCER:'2006-03-15', SHIELD_OF_ARRAV:'2001-01-04',
+  HEROES_QUEST:'2002-02-27', TOWER_OF_LIFE:'2007-02-19', CLOCK_TOWER:'2002-06-17', TRIBAL_TOTEM:'2002-04-30',
+  WATCHTOWER:'2003-05-07', GETTING_AHEAD:'2020-11-25', PIRATES_TREASURE:'2001-06-11',
+  SCORPION_CATCHER:'2002-03-25', THE_CORSAIR_CURSE:'2017-12-07', FAMILY_CREST:'2002-04-09',
+  THE_GARDEN_OF_DEATH:'2022-11-30', MONKEY_MADNESS_I:'2004-12-06', THE_FORSAKEN_TOWER:'2019-01-10',
+  HAUNTED_MINE:'2004-12-21', TALE_OF_THE_RIGHTEOUS:'2018-04-19', SLEEPING_GIANTS:'2022-06-08',
+  TROLL_ROMANCE:'2005-01-05', THE_LOST_TRIBE:'2005-05-31', RECRUITMENT_DRIVE:'2005-06-27',
+  A_KINGDOM_DIVIDED:'2021-06-16', DEATH_ON_THE_ISLE:'2024-09-25', WANTED:'2005-10-17',
+  TWILIGHTS_PROMISE:'2024-03-20', REGICIDE:'2004-09-20', ROVING_ELVES:'2005-02-07',
+  MOURNINGS_END_PART_I:'2005-07-19', MOURNINGS_END_PART_II:'2005-10-17',
+  ETHICALLY_ACQUIRED_ANTIQUITIES:'2024-09-25', DADDYS_HOME:'2020-08-26', LUNAR_DIPLOMACY:'2006-07-24',
+  IN_SEARCH_OF_THE_MYREQUE:'2005-01-10', IN_AID_OF_THE_MYREQUE:'2006-03-22',
+  THRONE_OF_MISCELLANIA:'2004-11-29', ROYAL_TROUBLE:'2006-05-22', THE_HAND_IN_THE_SAND:'2006-01-10',
+  ZOGRE_FLESH_EATERS:'2005-05-17', RUM_DEAL:'2005-10-31', CABIN_FEVER:'2006-02-07',
+  THE_EYES_OF_GLOUPHRIE:'2006-08-15', THE_SLUG_MENACE:'2006-09-20', BELOW_ICE_MOUNTAIN:'2021-04-14',
+  EADGARS_RUSE:'2004-10-05', GARDEN_OF_TRANQUILLITY:'2005-08-30', A_SOULS_BANE:'2006-04-03',
+  SHADOWS_OF_CUSTODIA:'2025-07-23', MONKEY_MADNESS_II:'2016-05-06', TAI_BWO_WANNAI_TRIO:'2004-09-14',
+  BARBARIAN_TRAINING:'2007-07-03', THE_FREMENNIK_ISLES:'2007-02-06', PANDEMONIUM:'2025-11-19',
+  PRYING_TIMES:'2025-11-19', CURRENT_AFFAIRS:'2025-11-19', MA1:'2003-09-22', MA2:'2017-11-23',
+  SONG_OF_THE_ELVES:'2019-07-25', DARKNESS_OF_HALLOWVALE:'2006-09-04', DEVIOUS_MINDS:'2005-12-19',
+  COLD_WAR:'2007-01-29', MY_ARMS_BIG_ADVENTURE:'2006-10-23', SWAN_SONG:'2006-05-02', EAGLES_PEAK:'2006-11-28',
+  AT_FIRST_LIGHT:'2024-03-20', ENAKHRAS_LAMENT:'2006-01-23', SPIRITS_OF_THE_ELID:'2005-12-05',
+  A_RUFF_SITUATION:'2026-09-08', CRAB_QUEST:'2026-09-08', RIBBITING_TALE:'2024-03-20',
+  TEARS_OF_GUTHIX:'2005-05-04', RAG_AND_BONE_MAN_I:'2006-04-10', THE_IDES_OF_MILK:'2026-02-25',
+  TROUBLED_TORTUGANS:'2025-11-19', FALLEN_FROM_GRACE:'2026-07-29', FAIRYTALE_II:'2006-07-11',
+  MEAT_AND_GREET:'2024-09-25', A_TAIL_OF_TWO_CATS:'2005-09-26', DEFENDER_OF_VARROCK:'2024-02-21',
+  MUDFOOTS_BIG_ADVENTURE:'2026-11-03', A_SHELL_OF_A_FRIEND:'2026-11-11', SKIPPY_AND_THE_MOGRES:'2005-10-24',
+  DEATH_TO_THE_DORGESHUUN:'2006-06-21', GRIM_TALES:'2007-06-04', MAKING_FRIENDS_WITH_MY_ARM:'2018-09-06',
+  LAIR_OF_TARN_RAZORLOR:'2007-01-22'
+};
 
 </script>
 <script>
@@ -4600,7 +4675,7 @@ const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
-  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal', spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
+  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
@@ -4620,6 +4695,10 @@ function load(){
     if(raw){
       const d = JSON.parse(raw);
       settings = Object.assign({}, DEFAULTS, d.settings || {});
+      /* one time: the library's Optimal button followed the account type; now Optimal and Optimal Ironman
+         are separate sorts, and the Combat XP filter can be one skill ('ALL' = every combat skill) */
+      if(!(d.settings || {}).libSortV2){ if(settings.libSort === 'optimal' && settings.mode !== 'main') settings.libSort = 'optimal_iron'; settings.libSortV2 = true; }
+      if(settings.libCombat === true) settings.libCombat = 'ALL';
       /* one time: lamp defaults added after the setting was saved (Shadow of the Storm on Ranged) */
       if(settings.lampCfg && settings.lampCfg.quests && !settings.lampV2){
         if(!('SHADOW_OF_THE_STORM' in settings.lampCfg.quests)) settings.lampCfg.quests.SHADOW_OF_THE_STORM = 'RANGED';
@@ -5117,13 +5196,15 @@ function reqSummary(e){
 }
 /* ---- Combat XP quest filter ---- */
 const COMBAT_XP_SKILLS = ['ATTACK','STRENGTH','DEFENCE','HITPOINTS','RANGED','MAGIC','PRAYER'];
-/* Combat XP a quest gives: fixed rewards, plus lamps that can only go on combat skills */
-function combatXpOf(e){
+/* Combat XP a quest gives: fixed rewards, plus lamps that can only go on combat skills. With one skill
+   (sk), only that skill's XP and lamps limited to a few skills that include it. */
+function combatXpOf(e, sk){
+  const one = sk && sk !== 'ALL' ? sk : null, skills = one ? [one] : COMBAT_XP_SKILLS;
   const fixed = {};
-  COMBAT_XP_SKILLS.forEach(s => { if(e.xp[s]) fixed[s] = e.xp[s]; });
+  skills.forEach(s => { if(e.xp[s]) fixed[s] = e.xp[s]; });
   let lamp = 0;
-  (e.lamps || []).forEach(l => { if(l.skills && l.skills.every(s => COMBAT_XP_SKILLS.includes(s))) lamp += l.xp * l.n; });
-  const lampText = !lamp && /combat/i.test(e.lamp || '');
+  (e.lamps || []).forEach(l => { if(l.skills && (one ? l.skills.includes(one) : l.skills.every(s => COMBAT_XP_SKILLS.includes(s)))) lamp += l.xp * l.n; });
+  const lampText = !lamp && (one ? new RegExp(SKILL_LABEL(one) + '|combat', 'i') : /combat/i).test(e.lamp || '');
   const total = Object.values(fixed).reduce((a, b) => a + b, 0) + lamp;
   return {fixed, lamp, lampText, total, any: total > 0 || lampText};
 }
@@ -5151,15 +5232,13 @@ function libItems(){
   const mode = settings.mode;
   if(tab === 'goals') return PRESETS.map((p, i) => ({id:'preset:' + i, name:p.name, sub:p.sub, preset:p}));
   if(tab === 'quests' && settings.libCombat){
-    const S = sim.end;
-    return Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e).any && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron'))
-      .map(e => ({e, miss:missingCount(e, S), tot:totalReqCount(e), xp:combatXpOf(e).total}))
-      .sort((a, b) => a.miss - b.miss || a.tot - b.tot || b.xp - a.xp || a.e.name.localeCompare(b.e.name))
+    const S = sim.end, sk = settings.libCombat;
+    return sortQuests(Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e, sk).any && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron'))
+      .map(e => ({e, miss:missingCount(e, S), tot:totalReqCount(e), xp:combatXpOf(e, sk).total})))
       .map(x => ({id:x.e.key, name:x.e.name, entry:x.e, combat:true, miss:x.miss}));
   }
   if(tab === 'quests'){
-    let list = Object.values(DB).filter(e => e.type === 'QUEST');
-    list.sort(settings.libSort === 'az' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => guideIdx(a.key, mode) - guideIdx(b.key, mode));
+    const list = sortQuests(Object.values(DB).filter(e => e.type === 'QUEST').map(e => ({e}))).map(x => x.e);
     const rfd = {id:'preset:rfd', name:'Recipe for Disaster (full quest)', sub:'All subquests, ends with Barrows gloves', preset:PRESETS[0], feature:true};
     return [rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
   }
@@ -5167,11 +5246,47 @@ function libItems(){
   if(tab === 'skills') return SKILLS.filter(s => s !== 'HITPOINTS' || true).map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
   return Object.values(DB).filter(e => e.type === 'ACTIVITY').map(e => ({id:e.key, name:e.name, entry:e}));
 }
+/* The library's quest order (the Order dropdown). Items are {e, miss, tot, xp}; the last two sorts only
+   apply with the Combat XP filter on (fewest missing requirements, most XP). */
+const QUEST_SORTS_COMBAT = ['missing', 'cxp'];
+function sortQuests(items){
+  const by = settings.libSort, name = (a, b) => a.e.name.localeCompare(b.e.name);
+  const rel = x => QUEST_RELEASE[x.e.key.split(':')[1]] || '9999';
+  const cmp = {
+    az: name, za: (a, b) => -name(a, b),
+    optimal: (a, b) => guideIdx(a.e.key, 'main') - guideIdx(b.e.key, 'main') || name(a, b),
+    optimal_iron: (a, b) => guideIdx(a.e.key, 'iron') - guideIdx(b.e.key, 'iron') || name(a, b),
+    release: (a, b) => rel(a).localeCompare(rel(b)) || name(a, b),
+    qp_asc: (a, b) => (a.e.qp || 0) - (b.e.qp || 0) || name(a, b),
+    qp_desc: (a, b) => (b.e.qp || 0) - (a.e.qp || 0) || name(a, b),
+    missing: (a, b) => a.miss - b.miss || a.tot - b.tot || b.xp - a.xp || name(a, b),
+    cxp: (a, b) => b.xp - a.xp || a.miss - b.miss || name(a, b)}[by];
+  return cmp ? items.sort(cmp) : items.sort(name);
+}
+/* the Combat XP button and its menu: all combat skills or one, each with its sprite */
+function combatLabel(sk){
+  if(!sk) return `<img src="${CB_ICON}" alt="">Combat XP<span class="cx-caret">&#9660;</span>`;
+  if(sk === 'ALL') return `<img src="${CB_ICON}" alt="">All combat<span class="cx-caret">&#9660;</span>`;
+  return `<img src="${iconUrl(sk)}" alt="">${SKILL_LABEL(sk)} XP<span class="cx-caret">&#9660;</span>`;
+}
+function renderCombatMenu(){
+  const cur = settings.libCombat;
+  $('#libCombatMenu').innerHTML = `<button data-cx="ALL" class="${cur === 'ALL' ? 'active' : ''}"><img src="${CB_ICON}" alt="">All combat skills</button><div class="cx-sep"></div>`
+    + COMBAT_XP_SKILLS.map(s => `<button data-cx="${s}" class="${cur === s ? 'active' : ''}"><img src="${iconUrl(s)}" alt="">${SKILL_LABEL(s)}</button>`).join('')
+    + (cur ? `<div class="cx-sep"></div><button data-cx="">Show every quest</button>` : '');
+}
+/* the library numbers quests when the order means something to follow (the guides, fewest missing, most XP) */
+const numbered = () => ['optimal', 'optimal_iron', 'missing', 'cxp'].includes(settings.libSort);
+const fmtRelease = d => { const [y, m, day] = d.split('-').map(Number); return `${day} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]} ${y}`; };
 function renderLibrary(){
   $$('#libTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === settings.libTab));
   $('#libSortWrap').style.display = settings.libTab === 'quests' ? 'flex' : 'none';
-  $$('#libSort button').forEach(b => b.classList.toggle('active', !settings.libCombat && b.dataset.sort === settings.libSort));
+  /* the two combat-only sorts are offered only while the Combat XP filter is on */
+  [...$('#libSort').options].forEach(op => { op.hidden = !!op.dataset.combat && !settings.libCombat; });
+  if(!settings.libCombat && QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSort = settings.libSortPrev || 'optimal_iron';
+  $('#libSort').value = settings.libSort;
   $('#libCombat').classList.toggle('active', !!settings.libCombat);
+  $('#libCombat').innerHTML = combatLabel(settings.libCombat);
   const q = $('#libSearch').value.trim().toLowerCase();
   const S = sim.end;
   const o = opts();
@@ -5183,7 +5298,8 @@ function renderLibrary(){
       const e = it.entry;
       status = entryStatus(e, S);
       const bits = [];
-      if(e.type === 'QUEST'){ if(e.qp) bits.push(`${e.qp} QP`); bits.push(fmtTime(entryMinutes(e, o))); }
+      if(e.type === 'QUEST'){ if(e.qp) bits.push(`${e.qp} QP`); bits.push(fmtTime(entryMinutes(e, o)));
+        if(settings.libSort === 'release'){ const r = QUEST_RELEASE[e.key.split(':')[1]]; if(r) bits.push(fmtRelease(r)); } }
       if(e.type === 'ACTIVITY' && e.note) bits.push(esc(e.note));
       if(e.approx) bits.push('approx. reqs');
       sub = `<span class="lib-bits">${bits.join(' | ')}</span>${reqSummary(e)}`;
@@ -5194,8 +5310,8 @@ function renderLibrary(){
         if(c.lampText) parts.push(`<span class="ls cxp">${esc(e.lamp)}</span>`);
         sub = `<span class="lib-xp">${parts.join('')}</span>` + sub;
         status = it.miss ? {cls:'locked', text:`${it.miss} missing`, title:status.title || ''} : {cls:'ready', text:'Ready'};
-        idx++; left = `<span class="lib-idx">${idx}</span>`;
-      } else if(e.type === 'QUEST' && settings.libSort === 'optimal'){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
+        if(numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
+      } else if(e.type === 'QUEST' && numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
     } else if(it.preset){
       const p = it.preset;
       const targets = p.all ? allQuestKeys() : (p.targets || []);
@@ -5881,9 +5997,19 @@ function bind(){
 
   /* Library */
   $('#libTabs').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.libTab = b.dataset.tab; renderLibrary(); save(); });
-  $('#libSort').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.libSort = b.dataset.sort; settings.libCombat = false; renderLibrary(); save(); });
-  $('#libCombat').addEventListener('click', () => { settings.libCombat = !settings.libCombat; renderLibrary(); save();
-    if(settings.libCombat) toast('Showing quests with combat XP, fewest missing requirements first'); });
+  $('#libSort').addEventListener('change', e => { settings.libSort = e.target.value; if(!QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSortPrev = settings.libSort; renderLibrary(); save(); });
+  /* Combat XP: opens a menu of all combat skills or one skill; picking one filters the list */
+  $('#libCombat').addEventListener('click', e => { e.stopPropagation(); const m = $('#libCombatMenu'); if(m.hidden) renderCombatMenu(); m.hidden = !m.hidden; });
+  $('#libCombatMenu').addEventListener('click', e => {
+    const b = e.target.closest('button[data-cx]'); if(!b) return;
+    const was = settings.libCombat, sk = b.dataset.cx || false;
+    settings.libCombat = sk;
+    /* turning the filter on starts with fewest missing requirements first (as before); off goes back */
+    if(sk && !was){ if(!QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSortPrev = settings.libSort; settings.libSort = 'missing'; }
+    $('#libCombatMenu').hidden = true; renderLibrary(); save();
+    if(sk) toast(`Showing quests with ${sk === 'ALL' ? 'combat' : SKILL_LABEL(sk)} XP`);
+  });
+  document.addEventListener('click', e => { if(!e.target.closest('.cx-wrap')) $('#libCombatMenu').hidden = true; });
   $('#libSearch').addEventListener('input', renderLibrary);
   $('#libList').addEventListener('click', e => { const it = e.target.closest('.lib-item'); if(it) onLibClick(it.dataset.id); });
   $('#libList').addEventListener('mousemove', e => {
