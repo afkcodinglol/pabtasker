@@ -79,15 +79,14 @@ function lampCfg(o){
    and Prayer XP from quests counts extra, until it */
 function prayerTop(o){ const e = lampCfg(o).order.find(x => x.s === 'PRAYER'); return e ? (e.until || 99) : 0; }
 function lamp30(e){ const ls = e && e.lamps || []; return !!(ls.length && ls.every(l => !l.skills && l.min >= 30)); }
-/* the order a lamp follows ([{s, until}]), or null when it is free (regular accounts' low-level lamps) */
+/* the order a lamp follows ([{s, until}]): the Lamp XP priority on every account (any-skill lamps too) */
 function lampOrder(e, o){
   if(!e || !(e.lamps || []).length) return null;
   const c = lampCfg(o);
   if(o && o.mode === 'iron' && e.id === 'CLIENT_OF_KOUREND' && !c.quests[e.id] && !((o && o.mode === 'iron') || lamp30(e))) return [{s:'MAGIC'}];
   if(c.quests[e.id]) return [{s:c.quests[e.id]}];
   if(e.lamps.some(l => l.skills)) return c.combat;   /* combat lamps, every account */
-  if((o && o.mode === 'iron') || lamp30(e)) return c.order;
-  return null;
+  return c.order;
 }
 function fixedLampSkill(e, o, S){
   /* ironmen have no way to train Magic below 7 except quest XP: Client of Kourend's two lamps (1 to 9
@@ -1700,12 +1699,28 @@ function spreadTraining(list, start, o, recent){
       /* training that came before a quest giving XP in the same skill stays before it:
          otherwise the quest XP makes the training redundant and changes the plan (e.g. Hitpoints) */
       const e = head.p.entry;
-      const feeds = h => head.p.kind === 'STARTER' || (e && ((e.xp && e.xp[h.p.skill]) || head.p.lampSkill === h.p.skill));
+      /* (quest XP under a tenth of the chunk, such as A Shell of a Friend's 2,500 Construction, doesn't hold
+         the training in front of it) */
+      const feeds = h => head.p.kind === 'STARTER' || head.p.lampSkill === h.p.skill
+        || (e && e.xp && e.xp[h.p.skill] && e.xp[h.p.skill] * 10 >= xpFor(h.p.level) - base.states[h.i].xp[h.p.skill]);
       const must = heads.filter(h => h.barrier <= placed && feeds(h));
       if(!must.length){
         if(canDefer(head)){ head.deferred = true; advance(); continue; }
         placeMain(head); continue;
       }
+      /* the quest waits for that training, which keeps to the rotation: a skill from the last two training
+         tasks lets another skill (or a quest) go first */
+      const mf = must.filter(h => !last2.includes(h.p.skill));
+      if(mf.length || !prevSkill){
+        const pool = mf.length ? mf : must;
+        pool.sort((a, b) => ((a.p.skill === prevSkill) - (b.p.skill === prevSkill)) || (gap(b.p.skill) - gap(a.p.skill)) || (a.i - b.i));
+        streams[pool[0].p.skill].shift();
+        place(pool[0]);
+        continue;
+      }
+      const other = heads.filter(h => !feeds(h) && !last2.includes(h.p.skill) && chunkOk(h) && (h.barrier <= placed || jumpOk(h)));
+      if(other.length){ const h = other[Math.floor(Math.random() * other.length)]; streams[h.p.skill].shift(); place(h); continue; }
+      if(weave()) continue;
       must.sort((a, b) => ((a.p.skill === prevSkill) - (b.p.skill === prevSkill)) || (gap(b.p.skill) - gap(a.p.skill)) || (a.i - b.i));
       streams[must[0].p.skill].shift();
       place(must[0]);

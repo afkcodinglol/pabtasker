@@ -526,7 +526,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.37</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 15:51</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.38</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 15:56</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -654,7 +654,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="lamp-sub"><span>Drag or use the arrows to order the skills; "until" stops a skill at that level</span></div></div>
   <div class="lp-cols">
     <div class="lp-card">
-      <div class="lp-card-head"><b>Lamp XP priority</b><span>Ironman lamps, and lamps that need 30+ on any account</span></div>
+      <div class="lp-card-head"><b>Lamp XP priority</b><span>Every lamp on every account (except combat-only lamps)</span></div>
       <div class="lp-list" id="lpList"></div>
       <div class="lp-section">Add a skill</div>
       <div class="lp-addgrid" id="lpAdd"></div>
@@ -673,7 +673,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <button class="lp-reset" id="lpReset">Reset to default</button>
     <button class="lamp-confirm" id="lpSave"><span>Save</span></button>
   </div>
-  <div class="lp-note">The order applies to ironman lamps and to lamps that need the skill at 30+ on every account; lamps limited to combat skills follow the combat list (pures never put lamps on Defence); a quest set to a skill always uses that skill (if the account meets the lamp's minimum). On ironmen below 7 Magic, Client of Kourend's lamps always go on Magic (the only way to train it that low). Lamps you pick with a card's lamp button are never changed.</div>
+  <div class="lp-note">The order applies to every lamp on every account; lamps limited to combat skills follow the combat list (pures never put lamps on Defence); a quest set to a skill always uses that skill (if the account meets the lamp's minimum). On ironmen below 7 Magic, Client of Kourend's lamps always go on Magic (the only way to train it that low). Lamps you pick with a card's lamp button are never changed.</div>
 </div></div>
 <div class="modal-backdrop modal-hidden" id="paramModal"><div class="modal">
   <div class="modal-head"><div><h3 id="paramTitle"></h3><div class="sub" id="paramDesc"></div></div><button class="modal-x" data-close="paramModal"></button></div>
@@ -1439,15 +1439,14 @@ function lampCfg(o){
    and Prayer XP from quests counts extra, until it */
 function prayerTop(o){ const e = lampCfg(o).order.find(x => x.s === 'PRAYER'); return e ? (e.until || 99) : 0; }
 function lamp30(e){ const ls = e && e.lamps || []; return !!(ls.length && ls.every(l => !l.skills && l.min >= 30)); }
-/* the order a lamp follows ([{s, until}]), or null when it is free (regular accounts' low-level lamps) */
+/* the order a lamp follows ([{s, until}]): the Lamp XP priority on every account (any-skill lamps too) */
 function lampOrder(e, o){
   if(!e || !(e.lamps || []).length) return null;
   const c = lampCfg(o);
   if(o && o.mode === 'iron' && e.id === 'CLIENT_OF_KOUREND' && !c.quests[e.id] && !((o && o.mode === 'iron') || lamp30(e))) return [{s:'MAGIC'}];
   if(c.quests[e.id]) return [{s:c.quests[e.id]}];
   if(e.lamps.some(l => l.skills)) return c.combat;   /* combat lamps, every account */
-  if((o && o.mode === 'iron') || lamp30(e)) return c.order;
-  return null;
+  return c.order;
 }
 function fixedLampSkill(e, o, S){
   /* ironmen have no way to train Magic below 7 except quest XP: Client of Kourend's two lamps (1 to 9
@@ -3060,12 +3059,28 @@ function spreadTraining(list, start, o, recent){
       /* training that came before a quest giving XP in the same skill stays before it:
          otherwise the quest XP makes the training redundant and changes the plan (e.g. Hitpoints) */
       const e = head.p.entry;
-      const feeds = h => head.p.kind === 'STARTER' || (e && ((e.xp && e.xp[h.p.skill]) || head.p.lampSkill === h.p.skill));
+      /* (quest XP under a tenth of the chunk, such as A Shell of a Friend's 2,500 Construction, doesn't hold
+         the training in front of it) */
+      const feeds = h => head.p.kind === 'STARTER' || head.p.lampSkill === h.p.skill
+        || (e && e.xp && e.xp[h.p.skill] && e.xp[h.p.skill] * 10 >= xpFor(h.p.level) - base.states[h.i].xp[h.p.skill]);
       const must = heads.filter(h => h.barrier <= placed && feeds(h));
       if(!must.length){
         if(canDefer(head)){ head.deferred = true; advance(); continue; }
         placeMain(head); continue;
       }
+      /* the quest waits for that training, which keeps to the rotation: a skill from the last two training
+         tasks lets another skill (or a quest) go first */
+      const mf = must.filter(h => !last2.includes(h.p.skill));
+      if(mf.length || !prevSkill){
+        const pool = mf.length ? mf : must;
+        pool.sort((a, b) => ((a.p.skill === prevSkill) - (b.p.skill === prevSkill)) || (gap(b.p.skill) - gap(a.p.skill)) || (a.i - b.i));
+        streams[pool[0].p.skill].shift();
+        place(pool[0]);
+        continue;
+      }
+      const other = heads.filter(h => !feeds(h) && !last2.includes(h.p.skill) && chunkOk(h) && (h.barrier <= placed || jumpOk(h)));
+      if(other.length){ const h = other[Math.floor(Math.random() * other.length)]; streams[h.p.skill].shift(); place(h); continue; }
+      if(weave()) continue;
       must.sort((a, b) => ((a.p.skill === prevSkill) - (b.p.skill === prevSkill)) || (gap(b.p.skill) - gap(a.p.skill)) || (a.i - b.i));
       streams[must[0].p.skill].shift();
       place(must[0]);
@@ -5404,7 +5419,7 @@ function taskSkills(p){
 let lpDraft = null, lpDrag = -1, lpDragList = '', lpBusy = false;
 const LP_COMBAT = ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC', 'HITPOINTS', 'PRAYER'];
 const LP_LISTS = [
-  {key:'order', list:'#lpList', add:'#lpAdd', pool:() => LAMP_GRID.filter(sk => !LAMP_COMBAT_ONLY.includes(sk)), empty:'No skills: ironman lamps and 30+ lamps stay unassigned for you to pick by hand'},
+  {key:'order', list:'#lpList', add:'#lpAdd', pool:() => LAMP_GRID.filter(sk => !LAMP_COMBAT_ONLY.includes(sk)), empty:'No skills: lamps stay unassigned for you to pick by hand'},
   {key:'combat', list:'#lpCombat', add:'#lpAddCombat', pool:() => LAMP_GRID.filter(sk => LP_COMBAT.includes(sk)), empty:'No skills: combat lamps stay unassigned for you to pick by hand'}];
 function openLampPrio(){
   lpDraft = JSON.parse(JSON.stringify(lampCfg({lampCfg:settings.lampCfg})));
@@ -5418,7 +5433,7 @@ function openLampPrio(){
 }
 function renderLampPrio(){
   const d = lpDraft;
-  /* the two priority cards: Lamp XP (ironman and 30+ lamps) and Combat (lamps limited to combat skills) */
+  /* the two priority cards: Lamp XP (every lamp not limited to combat skills) and Combat (lamps limited to combat skills) */
   for(const L of LP_LISTS){
     const arr = d[L.key];
     $(L.list).innerHTML = arr.length ? arr.map((x, i) => `

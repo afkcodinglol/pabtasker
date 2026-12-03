@@ -543,7 +543,7 @@ function taskSkills(p){
 let lpDraft = null, lpDrag = -1, lpDragList = '', lpBusy = false;
 const LP_COMBAT = ['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'MAGIC', 'HITPOINTS', 'PRAYER'];
 const LP_LISTS = [
-  {key:'order', list:'#lpList', add:'#lpAdd', pool:() => LAMP_GRID.filter(sk => !LAMP_COMBAT_ONLY.includes(sk)), empty:'No skills: ironman lamps and 30+ lamps stay unassigned for you to pick by hand'},
+  {key:'order', list:'#lpList', add:'#lpAdd', pool:() => LAMP_GRID.filter(sk => !LAMP_COMBAT_ONLY.includes(sk)), empty:'No skills: lamps stay unassigned for you to pick by hand'},
   {key:'combat', list:'#lpCombat', add:'#lpAddCombat', pool:() => LAMP_GRID.filter(sk => LP_COMBAT.includes(sk)), empty:'No skills: combat lamps stay unassigned for you to pick by hand'}];
 function openLampPrio(){
   lpDraft = JSON.parse(JSON.stringify(lampCfg({lampCfg:settings.lampCfg})));
@@ -557,7 +557,7 @@ function openLampPrio(){
 }
 function renderLampPrio(){
   const d = lpDraft;
-  /* the two priority cards: Lamp XP (ironman and 30+ lamps) and Combat (lamps limited to combat skills) */
+  /* the two priority cards: Lamp XP (every lamp not limited to combat skills) and Combat (lamps limited to combat skills) */
   for(const L of LP_LISTS){
     const arr = d[L.key];
     $(L.list).innerHTML = arr.length ? arr.map((x, i) => `

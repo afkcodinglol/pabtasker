@@ -47,7 +47,7 @@ something switches on, the spacebar when it switches off). They are always on.
   never Slayer), a Combat lamp priority beside it for lamps limited to combat skills (default: Prayer until 43,
   Ranged, Magic, Strength, Attack, Defence, Hitpoints; pures skip Defence), and a Quest lamps list where any quest or diary that gives lamps can be set to one skill (lamps limited
   to a few skills, like The Tourist Trap's, show just those; defaults: Tourist Trap on Agility, Client of Kourend
-  on Magic, Shadow of the Storm on Ranged). The order applies to ironman lamps and to lamps that need the skill at 30+ on every account; saving
+  on Magic, Shadow of the Storm on Ranged). The order applies to every lamp on every account (mains too); saving
   re-checks the lamps in your list, and lamps you picked with a card's lamp button are never changed.
 - **Ironman combat route**: instead of training early combat on crabs, fresh ironmen do X Marks the Spot,
   Client of Kourend, Witch's House, Waterfall Quest, Tree Gnome Village and Fight Arena in that order
