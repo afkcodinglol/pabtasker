@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OSRS Account Builder - shopping list data
+   pTaskBuilder - shopping list data
    Quest items: "Items required" from each quest's OSRS Wiki details box (items the
    wiki marks as obtained during the quest are left out).
    Skilling supplies: per training method, XP earned per item used.

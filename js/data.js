@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OSRS Account Builder - game data
+   pTaskBuilder - game data
    Quest requirements: OSRS Wiki "Quests/Requirements by skill" merged with the
    backend's own stated requirements (whichever is higher wins).
    Quest XP rewards: OSRS Wiki "Quest experience rewards".

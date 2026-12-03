@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OSRS Account Builder - simulation and planning engine
+   pTaskBuilder - simulation and planning engine
    ========================================================================== */
 'use strict';
 

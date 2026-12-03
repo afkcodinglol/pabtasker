@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OSRS Account Builder - interface
+   pTaskBuilder - interface
    ========================================================================== */
 'use strict';
 
@@ -24,7 +24,7 @@ const ICON = {
   exp:'<svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 10V2M4.5 5.5L8 2l3.5 3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   shuffle:'<svg viewBox="0 0 16 16" width="14" height="14"><path d="M2 4.5h2.5c3 0 4 7 7 7H14M2 11.5h2.5c1.2 0 2-1.1 2.7-2.4M9 6.4c.7-1.1 1.5-1.9 2.5-1.9H14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M12 2.5l2 2-2 2M12 9.5l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   dice:'<svg viewBox="0 0 16 16" width="14" height="14"><rect x="2" y="2" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5.5" cy="5.5" r="1.1" fill="currentColor"/><circle cx="10.5" cy="10.5" r="1.1" fill="currentColor"/><circle cx="8" cy="8" r="1.1" fill="currentColor"/></svg>',
-  logo:'<svg viewBox="0 0 32 32" width="30" height="30"><rect x="2" y="2" width="28" height="28" rx="7" fill="#2a2416" stroke="#cfa853" stroke-width="1.5"/><path d="M9 21l6-11 3 6 2-3 3 8z" fill="#cfa853"/><circle cx="21.5" cy="10.5" r="2" fill="#cfa853"/></svg>'
+  logo:'<img src="data:image/png;base64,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" alt="pTaskBuilder" class="logo-img">'
 };
 
 const iconUrl = s => `https://oldschool.runescape.wiki/images/${s === 'RUNECRAFT' ? 'Runecraft' : SKILL_LABEL(s)}_icon.png`;
@@ -681,32 +681,37 @@ function renderStats(){
 }
 
 /* ---------------- Skill window ---------------- */
-/* Projected stats: levels at the end of the list. Each skill has a level box: type a level and press
-   Enter to add training to it at the end of the list (planned like a library click: Autofill, questing
-   and the other settings decide how). */
+/* Stats: each skill shows the account's level now (top, a box: type your own levels to plan the list
+   from your account; adds no tasks) and the level at the end of the list (bottom, green when the list
+   raises it) */
+const startLvl = s => s === 'HITPOINTS' ? 10 : 1;   /* a fresh account */
 function renderSkills(){
-  const end = sim.end;
+  const end = sim.end, st = startState();
   let html = '', total = 0;
   SKILLS.forEach(s => {
-    const pl = lvl(end, s);
+    const pl = lvl(end, s), sl = lvl(st, s);
     total += pl;
-    html += `<div class="sk" data-skill="${s}">
+    html += `<div class="sk${pl > sl ? ' up' : ''}" data-skill="${s}">
       <img src="${iconUrl(s)}" alt="${SKILL_LABEL(s)}" onerror="this.style.visibility='hidden'">
-      <div class="sk-nums"><span class="sk-top">${pl}</span><span class="sk-slash"></span><span class="sk-bot"><input class="sk-input" data-skill="${s}" type="number" min="1" max="99" placeholder="${pl}" aria-label="${SKILL_LABEL(s)} target level"></span></div></div>`;
+      <div class="sk-nums"><span class="sk-top"><input class="sk-input" data-skill="${s}" type="number" min="${startLvl(s)}" max="99" value="${sl}" aria-label="Your ${SKILL_LABEL(s)} level now"></span><span class="sk-slash"></span><span class="sk-bot" title="Level at the end of the list">${pl}</span></div></div>`;
   });
   $('#skillGrid').innerHTML = html;
   $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
-  $('#skillHint').textContent = 'Levels at the end of the list. Type a level in a skill and press Enter to add training to it at the end of the list.';
-  $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'Custom start' : 'Fresh account';
+  $('#skillHint').textContent = 'Top: your account\'s level now. Type your levels (Enter or Tab moves on) and the list is planned from your account; no tasks are added. Bottom: the level at the end of the list.';
+  $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'your levels' : 'fresh account';
 }
-/* a level typed into the projected stats: training to it goes at the end of the list */
-function addSkillLevel(s, v){
-  const cur = lvl(sim.end, s);
-  if(!(v >= 1 && v <= 99)){ toast('Enter a level from 1 to 99'); return; }
-  if(v <= cur){ toast(`${SKILL_LABEL(s)} is already ${cur} at the end of the list`); return; }
-  if(s === 'DEFENCE' && settings.defPure){ toast('Defence stays at 1 on a pure: not added', 'warn'); return; }
-  if(s === 'HITPOINTS' && !settings.autofill){ toast('Hitpoints has no backend task; turn Autofill on to train it through combat'); return; }
-  planAndInsert({skills:[{skill:s, level:v, why:`Goal: ${v} ${SKILL_LABEL(s)}`}], label:`${SKILL_LABEL(s)} ${v}`});
+/* a level typed into a skill's top box: the list starts from it (no tasks added) */
+function setStartLevel(s, v){
+  const min = startLvl(s);
+  if(isNaN(v)) return false;
+  v = Math.max(min, Math.min(99, v));
+  const lv = Object.assign({}, settings.startMode === 'custom' ? settings.startLevels : {});
+  if((lv[s] || min) === v) return false;
+  if(v === min) delete lv[s]; else lv[s] = v;
+  settings.startLevels = lv;
+  settings.startMode = Object.keys(lv).length ? 'custom' : 'fresh';
+  renderAll();
+  return true;
 }
 
 /* ---------------- Library ---------------- */
@@ -1660,16 +1665,29 @@ function bind(){
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
 
   /* Skill window */
+  /* typing your levels: Enter or Tab sets the level and moves to the next skill (the grid re-renders, so
+     the box that should have the cursor gets it back) */
+  const focusSkill = s => { const b = s && $(`#skillGrid .sk-input[data-skill="${s}"]`); if(b){ b.focus(); b.select(); } };
+  const commitSkill = (box, next) => {
+    const s = box.dataset.skill, v = parseInt(box.value, 10);
+    const changed = setStartLevel(s, v);
+    if(!changed) box.value = lvl(startState(), s);
+    if(next !== undefined) focusSkill(next);
+  };
   $('#skillGrid').addEventListener('keydown', e => {
     if(!e.target.classList.contains('sk-input')) return;
-    if(e.key === 'Escape'){ e.target.value = ''; e.target.blur(); return; }
-    if(e.key !== 'Enter') return;
+    if(e.key === 'Escape'){ e.target.value = lvl(startState(), e.target.dataset.skill); e.target.blur(); return; }
+    if(e.key !== 'Enter' && e.key !== 'Tab') return;
     e.preventDefault();
-    const v = parseInt(e.target.value, 10);
-    if(isNaN(v)){ e.target.blur(); return; }
-    addSkillLevel(e.target.dataset.skill, v);
-    if(e.target.isConnected) e.target.value = '';   /* not added (already reached, say): clear the box */
+    const i = SKILLS.indexOf(e.target.dataset.skill), step = e.shiftKey ? -1 : 1;
+    commitSkill(e.target, SKILLS[(i + step + SKILLS.length) % SKILLS.length]);
   });
+  $('#skillGrid').addEventListener('focusout', e => {
+    if(!e.target.classList.contains('sk-input')) return;
+    const box = e.target, to = e.relatedTarget && e.relatedTarget.classList && e.relatedTarget.classList.contains('sk-input') ? e.relatedTarget.dataset.skill : null;
+    setTimeout(() => { if(box.isConnected && String(lvl(startState(), box.dataset.skill)) !== box.value) commitSkill(box, to || undefined); }, 0);
+  });
+  $('#skillGrid').addEventListener('focusin', e => { if(e.target.classList.contains('sk-input')) e.target.select(); });
   /* clicking anywhere on a skill puts the cursor in its level box */
   $('#skillGrid').addEventListener('click', e => {
     const t = e.target.closest('.sk'); if(!t || e.target.classList.contains('sk-input')) return;
@@ -1684,14 +1702,10 @@ function bind(){
       <div class="tip-row"><span>XP</span><div>${xp.toLocaleString()}</div></div>
       <div class="tip-row"><span>Next</span><div>${nxt}</div></div>
       <div class="tip-row"><span>Method</span><div>${m ? esc(methLabel(m, opts())) + ', ' + Math.round(methRate(m, opts()) / 1000) + 'k/h' : (s === 'HITPOINTS' ? 'Trained with combat' : 'Needs unlock')}</div></div>
-      <div class="tip-foot">Type a level and press Enter to add training</div>`, e.clientX, e.clientY);
+      <div class="tip-foot">At the end of the list. Type your level now in the box (adds no tasks)</div>`, e.clientX, e.clientY);
   });
   $('#skillGrid').addEventListener('mouseleave', hideTip);
-  $('#startResetBtn').addEventListener('click', () => { settings.startMode = 'fresh'; settings.startLevels = {}; renderAll(); toast('Start reset to a fresh account'); });
-  $('#startFromPlanBtn').addEventListener('click', () => {
-    const S = sim.end; settings.startLevels = {}; SKILLS.forEach(s => settings.startLevels[s] = lvl(S, s));
-    settings.startMode = 'custom'; renderAll(); toast('Start levels copied from the end of the plan');
-  });
+  $('#startResetBtn').addEventListener('click', () => { settings.startMode = 'fresh'; settings.startLevels = {}; renderAll(); toast('Stats reset to a fresh account'); });
 
   /* Modals */
   $$('[data-close]').forEach(b => b.addEventListener('click', () => closeModal('#' + b.dataset.close)));
