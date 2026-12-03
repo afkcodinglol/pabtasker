@@ -31,9 +31,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .brand h1{font-family:'Outfit',system-ui,'Segoe UI',sans-serif;font-size:1.5rem;font-weight:800;color:var(--text);letter-spacing:.2px;line-height:1.1}
 .brand .wm-p{color:var(--gold-hi)}
 .brand .logo-img{width:40px;height:44px;display:block;border-radius:6px;box-shadow:0 0 0 1px var(--border)}
-.brand p{font-size:.78rem;color:var(--muted);margin-top:1px}
 .brand .ver{margin-left:6px;padding:1px 7px;border:1px solid var(--gold-soft);border-radius:9px;color:var(--gold-hi);font-family:Consolas,monospace;font-size:.72rem;font-weight:400;letter-spacing:0;vertical-align:2px}
-.brand .build{margin-left:8px;color:var(--dim);font-family:Consolas,monospace;font-size:.7rem}
 .top-stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .stat{display:flex;flex-direction:column;align-items:flex-end;padding:4px 12px;border-left:1px solid var(--border-soft)}
 .stat .sv{font-weight:700;font-size:.98rem;font-variant-numeric:tabular-nums}
@@ -513,13 +511,10 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 /* Narrower windows (a half-screen window, laptops): the page scrolls as a whole instead of squeezing the
    panels into the window height. Library and Task plan get about a screen of height each, and the Account
    panel goes full width underneath with its sections in columns. */
-.brand .build{white-space:nowrap}
 @media (max-width:1250px){
   body{overflow-y:auto;overflow-x:hidden}
   .topbar{flex-wrap:wrap;gap:10px 20px}
   .top-stats{flex-wrap:nowrap}
-  .brand .tagline{display:none}
-  .brand .build{margin-left:0}
   .stat{padding:4px 9px}
   .layout{flex:none;overflow:visible;grid-template-columns:minmax(240px,32%) minmax(0,1fr);grid-template-rows:max(460px,calc(100vh - 28px)) auto}
   .acct-panel{grid-column:1 / -1;overflow:visible}
@@ -537,7 +532,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update)">{{VERSION}}</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build {{BUILD}}</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built {{BUILD}}">{{VERSION}}</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
