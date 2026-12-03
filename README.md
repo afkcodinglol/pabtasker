@@ -25,9 +25,7 @@ The layout follows the window size. Wide windows show Library, Task plan and Sta
 narrower window (a half-screen window, a laptop) the page scrolls instead. Library and Task plan each get
 about a screen of height, and Stats goes full width underneath. Very narrow windows stack all three panels.
 
-Buttons sink slightly when pressed and play a keyboard click: the "NK Cream (original by Ryan)" sound pack
-that comes with the Mechvibes app, trimmed and embedded in the page (letter keys for buttons, enter when
-something switches on, the spacebar when it switches off). They are always on.
+Buttons sink slightly when pressed. The page makes no sounds.
 
 ## Features
 
