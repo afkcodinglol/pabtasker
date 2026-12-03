@@ -17,6 +17,10 @@ Use it online at **https://afkcodinglol.github.io/pabtasker/**, or run it offlin
 
 Your list and settings are saved in the browser's local storage.
 
+The layout follows the window size. Wide windows show Library, Task plan and Account side by side. In a
+narrower window (a half-screen window, a laptop) the page scrolls instead. Library and Task plan each get
+about a screen of height, and Account goes full width underneath. Very narrow windows stack all three panels.
+
 ## Features
 
 - **Goal planning**: clicking a goal (for example Recipe for Disaster) adds every prerequisite quest and skill
