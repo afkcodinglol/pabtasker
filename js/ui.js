@@ -64,7 +64,6 @@ const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:tru
   genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
-const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
 const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','DIARY:ARDOUGNE_EASY','QUEST:JUNGLE_POTION',
   'QUEST:DORICS_QUEST','QUEST:THE_TOURIST_TRAP','QUEST:THE_DEPTHS_OF_DESPAIR','SKILL:AGILITY:25','SKILL:RUNECRAFTING:50',
   'QUEST:THE_GRAND_TREE','QUEST:RECRUITMENT_DRIVE','QUEST:BIOHAZARD'];
@@ -124,15 +123,19 @@ function undo(){
   toast('Undone');
 }
 
+/* Variety is always on (high): every autofill picks a random seed and keeps the plan least like this
+   browser's recent ones while staying within 4% of the fastest, so two people building the same account
+   get different lists. Shuffle changes up a list that is already there. */
+const VARIETY = 3;
 function opts(extra){
-  return Object.assign({mode:settings.mode, variety:settings.variety, capMin:settings.capMin, minChunk:12,
-    /* ironmen always train recommended stats (the bot goes into fights prepared) */
+  return Object.assign({mode:settings.mode, variety:VARIETY, capMin:settings.capMin, minChunk:12,
+    /* hardcore ironmen always train recommended stats (the bot goes into fights prepared) */
     questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
-    wintertodt:settings.wintertodt, questUnlock:true, questFactor:QUEST_FACTOR[settings.questPref] || 0.3,
-    gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, gatherFirst:!!settings.gatherFirst, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
+    questUnlock:true, questFactor:0.3,
+    gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
 }
-function recOn(){ return settings.mode === 'iron' || !!settings.enforceRec; }
+function recOn(){ return isHardcore(); }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
 
 /* Pure accounts: why a task can't go on the list ('' when it can). S: the account at that point. */
@@ -420,6 +423,7 @@ function renderBoard(){
     const fixable = (p.entry && p.kind !== 'STARTER') || (p.skill && p.level);
     const issues = row.issues.length ? `<div class="issue-line">${ICON.warn}<span>Missing at this position:</span>${row.issues.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${fixable ? `<button class="fix-btn" title="Plan the missing quests and training directly above this task">Fix here</button>` : ''}</div>` : '';
     const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && recOn() ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
+    const ban = p.entry && p.entry.ban && !row.redundant ? `<div class="ban-line">${ICON.warn}<span><b>High ban risk:</b> ${esc(p.entry.ban)}</span></div>` : '';
     const red = row.redundant ? `<div class="muted-line">${esc(row.redundant)}</div>` : '';
     const note = p.entry && p.entry.note && !row.redundant && p.kind !== 'ACTIVITY' && p.kind !== 'STARTER' ? `<span class="note">${esc(p.entry.note)}</span>` : '';
     const xpl = !row.redundant && /^(QUEST|DIARY|MILESTONE|STARTER)$/.test(p.kind) ? xpLine(p, S, sim.states[i + 1] || sim.end) : '';
@@ -430,13 +434,13 @@ function renderBoard(){
         <span class="drag-handle" title="Drag to reorder">${ICON.grip}</span>
         <input type="number" class="order-box" min="1" max="${n}" value="${i + 1}" title="Type a position and press Enter">
         <span class="badge ${b.cls}">${b.label}</span>
-        ${row.dup ? '<span class="badge b-dup">DUPLICATE</span>' : ''}
+        ${row.dup ? '<span class="badge b-dup">DUPLICATE</span>' : ''}${p.entry && p.entry.ban ? '<span class="badge b-ban" title="High ban risk">BAN RISK</span>' : ''}
         <div class="card-content">
           <div class="card-title-row"><span class="card-title">${titleHtml(p)}</span>${lampBtn}<span class="card-raw">${esc(t.raw)}</span></div>
           ${why.length ? `<div class="why-line">${ICON.target}<span>${esc(why[0])}</span>${why[1] ? `<span class="method">${esc(why[1])}</span>` : ''}</div>` : ''}
           ${xpl}
           ${chips || note ? `<div class="card-meta">${chips}${note}</div>` : ''}
-          ${issues}${warns}${red}
+          ${ban}${issues}${warns}${red}
         </div>
       </div>
       <div class="card-right">
@@ -873,6 +877,7 @@ function renderLibrary(){
       const bits = [];
       if(e.type === 'QUEST'){ if(e.qp) bits.push(`${e.qp} QP`); bits.push(fmtTime(entryMinutes(e, o)));
         if(settings.libSort === 'release'){ const r = QUEST_RELEASE[e.key.split(':')[1]]; if(r) bits.push(fmtRelease(r)); } }
+      if(e.ban) bits.push('<span class="lib-ban">High ban risk: do 50 Firemaking yourself first</span>');
       if(e.type === 'ACTIVITY' && e.note) bits.push(esc(e.note));
       if(e.approx) bits.push('approx. reqs');
       sub = `<span class="lib-bits">${bits.join(' | ')}</span>${reqSummary(e)}`;
@@ -926,7 +931,6 @@ function renderToolbar(){
   $('#autofillToggle').checked = settings.autofill;
   $('#pureToggle').checked = !!settings.defPure;
   $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
-  $('#varietySel').value = String(settings.variety);
   $('#capSel').value = String(settings.capMin);
 }
 
@@ -996,11 +1000,11 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
       acts.forEach(a => { P.S.done.delete(a.key); P.addActivity(a.key, a.raw, a.why); });
       return P;
     }, opts());
-    const P = bestPlan(build, settings.variety, history());
+    const P = bestPlan(build, VARIETY, history());
     newTasks = spread(P.out, start, recentSkills(pos));
     if(P.skipped && P.skipped.size){ const names = [...P.skipped.keys()].map(k => DB[k].name); setTimeout(() => toast(`Pure: skipped ${names.length} quest${names.length === 1 ? '' : 's'} that give or need Defence XP: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' and more' : ''}`, 'warn'), 50); }
     mins = P.minutes;
-    if(settings.variety && newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
+    if(newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
   }
   /* Pure: nothing that trains Defence, gives or needs Defence XP, or fights on Defence goes in */
   let pureOut = 0;
@@ -1008,6 +1012,9 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   if(!newTasks.length){ toast(pureOut ? `${label}: not for pures (gives or needs Defence XP)` : `${label}: already complete at that point in the plan`, pureOut ? 'warn' : ''); return; }
   pushUndo();
   tasks.splice(pos, 0, ...newTasks);
+  /* every generated list is also shuffled a little (safe moves only), so the same build never comes out
+     the same twice */
+  if(settings.autofill && newTasks.length > 5) tasks = reorderRandomly(tasks, {from:pos, to:pos + newTasks.length, frac:0.3, ms:1500}).list;
   highlightIdx = pos;
   renderAll();
   const earlier = sim.rows.slice(0, pos).filter(r => r.issues.length).length;
@@ -1606,7 +1613,6 @@ function bind(){
     const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
     if(what) toast(`${name} view: ${what}. ${res.restored ? 'Restored as you left it.' : 'Switching back restores the list.'}`);
     else if(modeName() === 'hcim' && !tasks.length) toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); });
-  $('#varietySel').addEventListener('change', e => { settings.variety = +e.target.value; save(); });
   $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#importBtn').addEventListener('click', () => { $('#importText').value = ''; openModal('#importModal'); setTimeout(() => $('#importText').focus(), 20); });
@@ -1615,33 +1621,20 @@ function bind(){
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
-    ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns','sound'].forEach(k => $('#set_' + k).checked = !!settings[k]);
-    /* ironmen: recommended stats are always trained (shown on and locked) */
-    $('#set_enforceRec').checked = recOn(); $('#set_enforceRec').disabled = settings.mode === 'iron';
-    $('#set_enforceRec').closest('.set-row').title = settings.mode === 'iron' ? 'Always on for ironmen' : '';
-    $('#set_questPref').value = settings.questPref;
+    ['questXp','partner','autoStarter','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
     openModal('#settingsModal');
   });
-  ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
-  $('#set_sound').addEventListener('change', e => { settings.sound = e.target.checked; save(); });
+  ['questXp','partner','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
-  $('#set_gatherFirst').addEventListener('change', e => {
-    settings.gatherFirst = e.target.checked; save();
-    if(!(settings.acquire && settings.mode === 'iron')){ toast(settings.gatherFirst ? 'Gather all items first on (applies to ironman lists with Gather quest items on)' : 'Gather all items first off'); return; }
-    pushUndo();
-    tasks = addAcquires(tasks, startState(), opts());
-    renderAll();
-    toast(settings.gatherFirst ? 'Quest items now gathered up front. Undo is available.' : 'Quest items now gathered right before each quest. Undo is available.'); });
   $('#pureToggle').addEventListener('change', e => {
     const res = goView(modeName() + (e.target.checked ? '+pure' : ''));
     if(!res) return;
     if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
-  $('#set_questPref').addEventListener('change', e => { settings.questPref = e.target.value; save(); });
 
   /* Skill window */
   $('#skillGrid').addEventListener('keydown', e => {
@@ -1867,27 +1860,29 @@ $('#shopCopy').addEventListener('click', () => {
    no new unmet requirements or redundant tasks, total time within 1% of the current list, and no new
    back-to-back training of one skill. Gather / coin tasks stay attached to the task they are for,
    and the ironman starter stays first. */
-function shuffleList(){
-  if(tasks.length < 3){ toast('Add some tasks first'); return; }
+/* Random safe moves inside list[from..to): returns {list, moved, m0, measure}. frac: share of the
+   blocks to move; ms: time budget. */
+function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 2500} = {}){
   const start = startState(), o = opts();
   const isGather = t => { const w = t.why || ''; return w.startsWith(ACQUIRE_WHY) || isCoinWhy(w) || w.startsWith(GP_WHY); };
   const b2b = s => s.rows.filter((r, i) => i && r.p.skill && r.p.level && s.rows[i - 1].p.skill === r.p.skill && s.rows[i - 1].p.level).length;
-  const measure = list => { const s = simulate(list, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
-  const m0 = measure(tasks);
-  /* blocks: each task with the gather tasks right before it */
+  const measure = l => { const s = simulate(l, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
+  const m0 = measure(list);
+  /* blocks: each task with the gather tasks right before it; only the from..to range can move */
+  const head = list.slice(0, from), tail = list.slice(to), mid = list.slice(from, to);
   const blocks = [];
   let cur = [];
-  tasks.forEach(t => { cur.push(t); if(!isGather(t)){ blocks.push(cur); cur = []; } });
+  mid.forEach(t => { cur.push(t); if(!isGather(t)){ blocks.push(cur); cur = []; } });
   if(cur.length) blocks.push(cur);
   const locked = b => b.some(t => parseRaw(t.raw).kind === 'STARTER');
-  const hEnd = openerEnd(tasks);
-  let seen = 0;
+  const hEnd = openerEnd(list);
+  let seen = from;
   blocks.forEach(b => { b.inOpener = seen <= hEnd; seen += b.length; });
   let order = blocks.slice();
-  const want = Math.max(3, Math.round(blocks.length * 0.1));
+  const want = Math.max(3, Math.round(blocks.length * frac));
   let moved = 0;
   const t0 = performance.now();
-  for(let tries = 0; tries < want * 30 && moved < want && performance.now() - t0 < 2500; tries++){
+  for(let tries = 0; tries < want * 30 && moved < want && performance.now() - t0 < ms; tries++){
     const i = Math.floor(Math.random() * order.length);
     if(locked(order[i])) continue;
     const d = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 4));
@@ -1896,14 +1891,19 @@ function shuffleList(){
     const cand = order.slice();
     const [b] = cand.splice(i, 1);
     cand.splice(j, 0, b);
-    const m = measure(cand.flat());
+    const m = measure(head.concat(cand.flat(), tail));
     if(m.issues > m0.issues || m.red > m0.red || m.total > m0.total * 1.01 + 5 || (settings.spread && m.b2b > m0.b2b)) continue;
     order = cand;
     moved++;
   }
+  let next = head.concat(order.flat(), tail);
+  if(moved && settings.acquire && settings.mode === 'iron') next = addAcquires(next, start, o);
+  return {list:next, moved, m0, measure};
+}
+function shuffleList(){
+  if(tasks.length < 3){ toast('Add some tasks first'); return; }
+  const {list:next, moved, m0, measure} = reorderRandomly(tasks);
   if(!moved){ toast('No safe reorder found: this list is already tightly ordered'); return; }
-  let next = order.flat();
-  if(settings.acquire && settings.mode === 'iron') next = addAcquires(next, start, o);
   const changed = next.filter((t, i) => t !== tasks[i]).length;
   pushUndo();
   tasks = next;
@@ -1951,8 +1951,7 @@ function keyBuffers(){
   }
   return keyBufs;
 }
-function clickSound(kind, force){
-  if(!settings.sound && !force) return;
+function clickSound(kind){
   try{
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -1979,6 +1978,5 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if(!t.matches || !t.matches('input[type=checkbox]')) return;
-  if(t.id === 'set_sound'){ if(t.checked) clickSound('on', true); return; }
   clickSound(t.checked ? 'on' : 'off');
 }, true);

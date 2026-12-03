@@ -178,6 +178,10 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .note{font-size:.7rem;color:var(--muted);font-style:italic}
 .issue-line,.warn-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:.73rem;color:#fca5a5}
 .warn-line{color:#f6d38a}
+.ban-line{display:flex;align-items:flex-start;gap:6px;font-size:.73rem;color:#fca5a5;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);border-radius:6px;padding:5px 8px;margin-top:4px}
+.ban-line b{color:#f87171;white-space:nowrap}
+.badge.b-ban{background:#7f1d1d;color:#fecaca;border-color:#ef4444}
+.lib-ban{color:#f87171;font-weight:700}
 .issue-line .miss,.warn-line .miss{display:inline-flex;align-items:center;gap:3px}
 .miss .have{color:var(--dim)}
 .fix-btn{margin-left:auto;background:rgba(240,99,99,.14);color:#fecaca;border:1px solid rgba(240,99,99,.5);border-radius:5px;padding:2px 9px;font-size:.7rem;font-weight:700;cursor:pointer}
@@ -216,6 +220,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .lamp-sk .sk-xs{width:14px;height:14px;vertical-align:0}
 @keyframes lampPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,165,49,0)}50%{box-shadow:0 0 12px -2px rgba(240,165,49,.55)}}
 /* lamp priority window (same stone tablet) */
+.mode-ic{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;margin-right:5px;vertical-align:-2px}
 .tb-lamp{width:18px;height:15px;object-fit:contain;image-rendering:pixelated;margin-right:2px;vertical-align:-3px}
 #lampPrioModal.lamp-fade{opacity:0;transition:opacity 1.2s ease-out}
 .lamp-tablet.lp-tablet{width:940px;max-width:96vw;max-height:94vh;overflow-y:auto}
@@ -516,7 +521,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.29</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 10:37</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.30</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 13:29</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -528,15 +533,10 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   </div>
   <div class="tb-sep"></div>
   <div class="tb-group"><span class="tb-label">Account</span>
-    <div class="seg" id="modeSeg"><button data-mode="iron">Ironman</button><button data-mode="hcim" title="Hardcore ironman: every plan starts with 9 Magic and Witch's House">Hardcore</button><button data-mode="main">Main</button></div>
+    <div class="seg" id="modeSeg"><button data-mode="iron"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: every plan starts with 9 Magic and Witch's House"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main">Main</button></div>
     <label class="switch sm" title="Zero Defence XP: never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them)">
       <input type="checkbox" id="pureToggle"><span class="track"></span>Pure
     </label>
-  </div>
-  <div class="tb-group"><span class="tb-label">Variety</span>
-    <select class="sel" id="varietySel" title="How much generated lists differ from each other while staying within 4% of the fastest plan">
-      <option value="0">Off</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option>
-    </select>
   </div>
   <div class="tb-group"><span class="tb-label">Max task</span>
     <select class="sel" id="capSel" title="Longest a single training task may run">
@@ -704,14 +704,8 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Ironman farming quest route</div><div class="d">Bagged plants cost a fortune on an ironman, so Farming below 34 comes from quests instead: Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death, then Garden of Tranquillity (with their prerequisite quests). Farm runs take over after that. Switched off, ironmen use bagged plants below 36 instead.</div></div><label class="switch"><input type="checkbox" id="set_farmRoute"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman farm runs</div><div class="d">As soon as an ironman has Bone Voyage and 22 Farming, the list gets Wintertodt (seeds from supply crates) and then compost, herb and tree runs that repeat between tasks for the rest of the list. Farming XP from the runs builds up in the background; if a quest needs more Farming than the runs have earned, the list does more Wintertodt while they catch up. Bagged plants are never used on ironmen while this and the farming route are on; switched off, Farming above 36 can't be planned on an ironman (the backend's Farming task is bagged plants only).</div></div><label class="switch"><input type="checkbox" id="set_farmRuns"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Gather quest items (ironman)</div><div class="d">Puts ACQUIRE:Item,qty-qty tasks right before each quest for the items the backend can gather. If the account is missing the levels to gather them (for example 15 Mining for iron ore), that training is planned before the quest, unless it would take more than about 5 hours. Tools are gathered once.</div></div><label class="switch"><input type="checkbox" id="set_acquire"><span class="track"></span></label></div>
-    <div class="set-row"><div><div class="t">Gather all task items before starting</div><div class="d">Instead of gathering right before each quest, every quest item is gathered in one block at the start of the list, one task per item covering every quest that needs it. Items that need a level to gather (for example iron ore at 15 Mining) are gathered as soon as the account has it. If training uses banked items up, the quest gets a small top-up. Training supplies stay with their training.</div></div><label class="switch"><input type="checkbox" id="set_gatherFirst"><span class="track"></span></label></div>
-    <div class="set-row"><div><div class="t">Quest-first strength</div><div class="d">How much training time a quest (with its prerequisites and any small extra training it needs) must save before it is done for its XP or lamps instead of training.</div></div>
-      <select class="sel" id="set_questPref"><option value="questfirst">Quest-first (saves 30% of its time)</option><option value="balanced">Balanced (saves half its time)</option><option value="strict">Strict (saves all of its time)</option></select></div>
-    <div class="set-row"><div><div class="t">Train recommended stats</div><div class="d">Treat the backend's recommended levels (43 Prayer, 20 HP and similar) as requirements. Always on for ironmen.</div></div><label class="switch"><input type="checkbox" id="set_enforceRec"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest need websocket matchmaking.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
-    <div class="set-row"><div><div class="t">Use Wintertodt</div><div class="d">Train Firemaking 50+ with MINIGAME:WINTERTODT.</div></div><label class="switch"><input type="checkbox" id="set_wintertodt"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Start fresh ironmen with IRON_STARTER_PART1</div><div class="d">When the list is empty and the start is a fresh ironman, the first autofill begins with the starter route.</div></div><label class="switch"><input type="checkbox" id="set_autoStarter"><span class="track"></span></label></div>
-    <div class="set-row"><div><div class="t">Click sounds</div><div class="d">A keyboard click (NK Cream) when you press a button: the enter key when you switch something on, the spacebar when you switch it off.</div></div><label class="switch"><input type="checkbox" id="set_sound"><span class="track"></span></label></div>
   </div>
   <div class="modal-actions"><button class="btn" data-close="settingsModal">Done</button></div>
 </div></div>
@@ -816,7 +810,7 @@ function act(key, name, ex){
     rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', skill:ex.skill || null, method:ex.method || null,
     ipre:keyList(ex.ipre),
     param:ex.param || null, options:ex.options || null, example:ex.example || '', group:ex.group || 'Minigames',
-    defaultParam:ex.defaultParam || '', background:!!ex.background};
+    defaultParam:ex.defaultParam || '', background:!!ex.background, ban:ex.ban || ''};
 }
 
 const KUDOS = 'SHIELD_OF_ARRAV,DEMON_SLAYER,HAZEEL_CULT,MERLINS_CRYSTAL,MAKING_HISTORY,PRIEST_IN_PERIL,THE_GRAND_TREE,HOLY_GRAIL,OBSERVATORY_QUEST,RAG_AND_BONE_MAN_I,TREE_GNOME_VILLAGE,WHAT_LIES_BELOW,THE_GOLEM'.split(',');
@@ -1029,7 +1023,7 @@ ms('ROCK_CAKE','Dwarven rock cake','','RFD_DWARF','n');
 ms('BLACK_MASK','Black mask','SLA:58','CABIN_FEVER','m',{note:'Farms cave horrors until a black mask drops'});
 
 /* Minigames, repeating tasks and other backend tasks */
-act('IRON_STARTER_PART1','Ironman starter (part 1)',{group:'Starter',note:'Bruhsailer route to Ardougne, starting quests, Wintertodt and blackjacking requirements'});
+act('IRON_STARTER_PART1','Ironman starter (part 1)',{group:'Starter',ban:'Firemaking 50 in the starter route is a well-known bot pattern. Chop the logs for 50 Firemaking yourself and burn them slowly, by hand, before running it.',note:'Bruhsailer route to Ardougne, starting quests, Wintertodt and blackjacking requirements'});
 act('MINIGAME:WINTERTODT','Wintertodt',{skill:'FIREMAKING',method:'WT',req:'FM:50',param:'level',defaultParam:'80'});
 act('MINIGAME:MLM','Motherlode Mine',{skill:'MINING',method:'MLM',req:'MIN:30',param:'level',options:['COALBAG','GEMBAG','SET','HAT','TOP','LEGS','BOOTS'],defaultParam:'60'});
 act('MINIGAME:GF',"Giant's Foundry",{skill:'SMITHING',method:'GF',req:'SMI:15',param:'level',options:['MOULD','TOP','LEGS','GLOVES','BOOTS','COLOSSAL'],defaultParam:'60'});
@@ -1169,7 +1163,7 @@ const METHODS = {
   /* Ironmen chop their own logs first (ACQUIRE), so their rates include the chopping */
   FIREMAKING: [M(1,15,25000,'Normal logs',{irate:8000,ilabel:'Chop and burn logs',gp:1}), M(15,30,45000,'Oak logs',{irate:10000,ilabel:'Chop and burn oak logs',gp:1}),
                M(30,45,70000,'Willow logs',{irate:20000,ilabel:'Chop and burn willow logs',gp:1}), M(45,99,150000,'Maple and yew logs',{irate:22000,ilabel:'Chop and burn maple logs',gp:1}),
-               M(50,99,150000,'Wintertodt',{irate:120000,id:'WT',raw:'MINIGAME:WINTERTODT:{L}',toggle:'wintertodt'})],
+               M(50,99,150000,'Wintertodt',{irate:120000,id:'WT',raw:'MINIGAME:WINTERTODT:{L}'})],
   /* The backend's SKILL:CRAFTING glassblows to 20, then cuts gems (bought gems: a main account method).
      Ironmen keep glassblowing past 20 through ACQUIRE tasks instead: molten glass made from sand and
      soda ash (20 XP each), then the best glass item for the level (see GLASS_TIERS in items.js); about
@@ -1647,7 +1641,6 @@ function methodUsable(m, l, S, o, ignoreQuests){
   if(!methRate(m, o)) return false;
   if(m.stock && o.mode === 'iron' && stockLevel(m, S) <= lvl(S, m.skill)) return false;
   if(m.ifallback && o.mode === 'iron' && o.farmRoute !== false && o.farmRuns !== false) return false;
-  if(m.toggle === 'wintertodt' && !o.wintertodt) return false;
   for(const [k, v] of Object.entries(m.req)) if(lvl(S, k) < v) return false;
   if(!ignoreQuests && m.pre.some(p => !S.done.has(p))) return false;
   return true;
@@ -2366,7 +2359,6 @@ function createPlanner(start, o){
         if(meth && !methodBetter(m, meth, o)) continue;
         if(!methRate(m, o) || m.pre.some(p => !S.done.has(p))) continue;
         if(Object.entries(m.req).some(([k, v]) => lvl(S, k) < v)) continue;
-        if(m.toggle === 'wintertodt' && !o.wintertodt) continue;
         b = m.from;
       }
     }
@@ -2999,7 +2991,7 @@ const WAIT_SKILLS = ['AGILITY', 'WOODCUTTING', 'FISHING', 'MINING', 'HUNTER'];
 function waitFiller(S, o, mins, why){
   const opts = [];
   const fm = lvl(S, 'FIREMAKING');
-  if(fm >= 50 && fm < 99 && o.wintertodt !== false && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
+  if(fm >= 50 && fm < 99 && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
   for(const s of WAIT_SKILLS){ const l = lvl(S, s); const m = l < 99 && bestMethod(s, l, S, o, false, true); if(m && !m.gp) opts.push({s, l}); }
   if(!opts.length) return null;
   opts.sort((a, b) => a.l - b.l);
@@ -3612,7 +3604,7 @@ function meetsReq(req, S){ for(const [s, v] of Object.entries(req)) if(lvl(S, s)
 /* Use Wintertodt for this item instead of chopping? */
 function viaWintertodt(name, S, o){
   const d = ACQUIRE_ITEMS[name];
-  return !!(d && d.wt && o.wintertodt && !meetsReq(d.req, S));
+  return !!(d && d.wt && !meetsReq(d.req, S));
 }
 function canAcquire(name, S){
   const d = ACQUIRE_ITEMS[name];
@@ -4341,7 +4333,7 @@ function addAcquires(list, start, o){
     if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
   }
   finishUnlock();
-  return o.gatherFirst ? gatherFirst(out, start, o) : out;
+  return out;
 
   /* Crafting `to` from glass: enough molten glass for every band (20 XP each when made), then one
      ACQUIRE per glass item, the amount its band needs (glass XP + blowing XP per item) */
@@ -4515,67 +4507,6 @@ function addAcquires(list, start, o){
     }
     return {qty, what};
   }
-}
-
-/* "Gather all task items before starting": every quest-item gather moves into one block at the start
-   of the list (after the ironman starter / hardcore opener), one task per item covering every quest
-   that needs it. Items that need a level or quest to gather (iron ore at 15 Mining, gems after Shilo
-   Village) go to the earliest point the account can gather them instead, and never past a steel tool
-   bought for that skill. Training can use banked items up (Firemaking burns logs), so each quest is
-   checked afterwards and topped up right before it if it would be short. */
-function gatherFirst(list, start, o){
-  if(!list.some(t => t.qi)) return list;
-  const rest = list.filter(t => !t.qi);
-  const gathered = new Map();
-  list.filter(t => t.qi).forEach(t => gathered.set(t.qi.name, !!t.qi.tool));
-  const sim = simulate(rest, start, o);
-  let floor = 0;
-  rest.forEach((t, i) => { if(t.hc || sim.rows[i].p.kind === 'STARTER') floor = i + 1; });
-  const steelAt = {};
-  rest.forEach((t, i) => { for(const [sk, tool] of Object.entries(STEEL_TOOL)) if(t.raw === `ACQUIRE:${acquireName(tool)},1-1`) steelAt[sk] = i + 1; });
-  const at = new Map();   /* index in rest -> gathers placed right before it */
-  for(const [name, tool] of gathered){
-    const users = [];
-    rest.forEach((t, i) => {
-      const p = sim.rows[i].p;
-      if(p.kind === 'QUEST' && p.entry && !sim.states[i].done.has(p.key) && (QUEST_ITEMS[p.entry.id] || []).some(it => it.name === name)) users.push(i);
-    });
-    if(!users.length) continue;
-    const gx = GATHER_XP[name];
-    let lo = Math.max(floor, gx && steelAt[gx[0]] || 0);
-    let i = lo;
-    while(i < users[0] && !canAcquire(name, sim.states[i])) i++;
-    const later = users.filter(u => u >= i);
-    const need = tool ? 1 : later.reduce((a, u) => a + (QUEST_ITEMS[sim.rows[u].p.entry.id] || []).filter(it => it.name === name).reduce((b, it) => b + it.qty, 0), 0);
-    if(!need) continue;
-    (at.get(i) || at.set(i, []).get(i)).push({name, tool, need, quests:later.length});
-  }
-  const T = cloneState(start);
-  const out = [];
-  const stock = n => (T.items || {})[acquireName(n).toLowerCase()] || 0;
-  const emit = (raw, why, qi) => { out.push({raw, why, qi}); applyTask(T, parseRaw(raw)); };
-  rest.forEach((t, i) => {
-    for(const g of (at.get(i) || [])){
-      if(g.tool){ if(!stock(g.name)) emit(`ACQUIRE:${acquireName(g.name)},1-1`, `${ACQUIRE_WHY}all quests: ${g.name.toLowerCase()} (tool)`, {name:g.name, tool:true}); continue; }
-      const min = stock(g.name) + 1, max = min + g.need;
-      emit(`ACQUIRE:${acquireName(g.name)},${min}-${max}`,
-        `${ACQUIRE_WHY}all quests: ${g.need} needed for ${g.quests} quest${g.quests === 1 ? '' : 's'}${i > floor ? ' (as soon as the account can gather it)' : ''}, ${min} kept so it does not trigger again`,
-        {name:g.name});
-    }
-    const p = parseRaw(t.raw);
-    if(p.kind === 'QUEST' && p.entry && !T.done.has(p.key)){
-      for(const it of (QUEST_ITEMS[p.entry.id] || [])){
-        if(!gathered.has(it.name) || gathered.get(it.name) || !canAcquire(it.name, T)) continue;
-        const h = stock(it.name);
-        if(h >= it.qty) continue;
-        const min = h + 1;
-        emit(`ACQUIRE:${acquireName(it.name)},${min}-${min + it.qty}`, `${ACQUIRE_WHY}${p.entry.name}: top-up, earlier training used the banked ones`, {name:it.name});
-      }
-    }
-    out.push(t);
-    applyTask(T, p);
-  });
-  return out;
 }
 
 /* The last planning steps, shared by the page and the tests: gathers (ironmen), dropping training that
@@ -4819,7 +4750,6 @@ const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:tru
   genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
-const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
 const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','DIARY:ARDOUGNE_EASY','QUEST:JUNGLE_POTION',
   'QUEST:DORICS_QUEST','QUEST:THE_TOURIST_TRAP','QUEST:THE_DEPTHS_OF_DESPAIR','SKILL:AGILITY:25','SKILL:RUNECRAFTING:50',
   'QUEST:THE_GRAND_TREE','QUEST:RECRUITMENT_DRIVE','QUEST:BIOHAZARD'];
@@ -4879,15 +4809,19 @@ function undo(){
   toast('Undone');
 }
 
+/* Variety is always on (high): every autofill picks a random seed and keeps the plan least like this
+   browser's recent ones while staying within 4% of the fastest, so two people building the same account
+   get different lists. Shuffle changes up a list that is already there. */
+const VARIETY = 3;
 function opts(extra){
-  return Object.assign({mode:settings.mode, variety:settings.variety, capMin:settings.capMin, minChunk:12,
-    /* ironmen always train recommended stats (the bot goes into fights prepared) */
+  return Object.assign({mode:settings.mode, variety:VARIETY, capMin:settings.capMin, minChunk:12,
+    /* hardcore ironmen always train recommended stats (the bot goes into fights prepared) */
     questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
-    wintertodt:settings.wintertodt, questUnlock:true, questFactor:QUEST_FACTOR[settings.questPref] || 0.3,
-    gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, gatherFirst:!!settings.gatherFirst, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
+    questUnlock:true, questFactor:0.3,
+    gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
 }
-function recOn(){ return settings.mode === 'iron' || !!settings.enforceRec; }
+function recOn(){ return isHardcore(); }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
 
 /* Pure accounts: why a task can't go on the list ('' when it can). S: the account at that point. */
@@ -5175,6 +5109,7 @@ function renderBoard(){
     const fixable = (p.entry && p.kind !== 'STARTER') || (p.skill && p.level);
     const issues = row.issues.length ? `<div class="issue-line">${ICON.warn}<span>Missing at this position:</span>${row.issues.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${fixable ? `<button class="fix-btn" title="Plan the missing quests and training directly above this task">Fix here</button>` : ''}</div>` : '';
     const warns = row.warns.length ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && recOn() ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
+    const ban = p.entry && p.entry.ban && !row.redundant ? `<div class="ban-line">${ICON.warn}<span><b>High ban risk:</b> ${esc(p.entry.ban)}</span></div>` : '';
     const red = row.redundant ? `<div class="muted-line">${esc(row.redundant)}</div>` : '';
     const note = p.entry && p.entry.note && !row.redundant && p.kind !== 'ACTIVITY' && p.kind !== 'STARTER' ? `<span class="note">${esc(p.entry.note)}</span>` : '';
     const xpl = !row.redundant && /^(QUEST|DIARY|MILESTONE|STARTER)$/.test(p.kind) ? xpLine(p, S, sim.states[i + 1] || sim.end) : '';
@@ -5185,13 +5120,13 @@ function renderBoard(){
         <span class="drag-handle" title="Drag to reorder">${ICON.grip}</span>
         <input type="number" class="order-box" min="1" max="${n}" value="${i + 1}" title="Type a position and press Enter">
         <span class="badge ${b.cls}">${b.label}</span>
-        ${row.dup ? '<span class="badge b-dup">DUPLICATE</span>' : ''}
+        ${row.dup ? '<span class="badge b-dup">DUPLICATE</span>' : ''}${p.entry && p.entry.ban ? '<span class="badge b-ban" title="High ban risk">BAN RISK</span>' : ''}
         <div class="card-content">
           <div class="card-title-row"><span class="card-title">${titleHtml(p)}</span>${lampBtn}<span class="card-raw">${esc(t.raw)}</span></div>
           ${why.length ? `<div class="why-line">${ICON.target}<span>${esc(why[0])}</span>${why[1] ? `<span class="method">${esc(why[1])}</span>` : ''}</div>` : ''}
           ${xpl}
           ${chips || note ? `<div class="card-meta">${chips}${note}</div>` : ''}
-          ${issues}${warns}${red}
+          ${ban}${issues}${warns}${red}
         </div>
       </div>
       <div class="card-right">
@@ -5628,6 +5563,7 @@ function renderLibrary(){
       const bits = [];
       if(e.type === 'QUEST'){ if(e.qp) bits.push(`${e.qp} QP`); bits.push(fmtTime(entryMinutes(e, o)));
         if(settings.libSort === 'release'){ const r = QUEST_RELEASE[e.key.split(':')[1]]; if(r) bits.push(fmtRelease(r)); } }
+      if(e.ban) bits.push('<span class="lib-ban">High ban risk: do 50 Firemaking yourself first</span>');
       if(e.type === 'ACTIVITY' && e.note) bits.push(esc(e.note));
       if(e.approx) bits.push('approx. reqs');
       sub = `<span class="lib-bits">${bits.join(' | ')}</span>${reqSummary(e)}`;
@@ -5681,7 +5617,6 @@ function renderToolbar(){
   $('#autofillToggle').checked = settings.autofill;
   $('#pureToggle').checked = !!settings.defPure;
   $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
-  $('#varietySel').value = String(settings.variety);
   $('#capSel').value = String(settings.capMin);
 }
 
@@ -5751,11 +5686,11 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
       acts.forEach(a => { P.S.done.delete(a.key); P.addActivity(a.key, a.raw, a.why); });
       return P;
     }, opts());
-    const P = bestPlan(build, settings.variety, history());
+    const P = bestPlan(build, VARIETY, history());
     newTasks = spread(P.out, start, recentSkills(pos));
     if(P.skipped && P.skipped.size){ const names = [...P.skipped.keys()].map(k => DB[k].name); setTimeout(() => toast(`Pure: skipped ${names.length} quest${names.length === 1 ? '' : 's'} that give or need Defence XP: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' and more' : ''}`, 'warn'), 50); }
     mins = P.minutes;
-    if(settings.variety && newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
+    if(newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
   }
   /* Pure: nothing that trains Defence, gives or needs Defence XP, or fights on Defence goes in */
   let pureOut = 0;
@@ -5763,6 +5698,9 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   if(!newTasks.length){ toast(pureOut ? `${label}: not for pures (gives or needs Defence XP)` : `${label}: already complete at that point in the plan`, pureOut ? 'warn' : ''); return; }
   pushUndo();
   tasks.splice(pos, 0, ...newTasks);
+  /* every generated list is also shuffled a little (safe moves only), so the same build never comes out
+     the same twice */
+  if(settings.autofill && newTasks.length > 5) tasks = reorderRandomly(tasks, {from:pos, to:pos + newTasks.length, frac:0.3, ms:1500}).list;
   highlightIdx = pos;
   renderAll();
   const earlier = sim.rows.slice(0, pos).filter(r => r.issues.length).length;
@@ -6361,7 +6299,6 @@ function bind(){
     const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
     if(what) toast(`${name} view: ${what}. ${res.restored ? 'Restored as you left it.' : 'Switching back restores the list.'}`);
     else if(modeName() === 'hcim' && !tasks.length) toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); });
-  $('#varietySel').addEventListener('change', e => { settings.variety = +e.target.value; save(); });
   $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#importBtn').addEventListener('click', () => { $('#importText').value = ''; openModal('#importModal'); setTimeout(() => $('#importText').focus(), 20); });
@@ -6370,33 +6307,20 @@ function bind(){
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
-    ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','acquire','gatherFirst','combatRoute','farmRoute','farmRuns','sound'].forEach(k => $('#set_' + k).checked = !!settings[k]);
-    /* ironmen: recommended stats are always trained (shown on and locked) */
-    $('#set_enforceRec').checked = recOn(); $('#set_enforceRec').disabled = settings.mode === 'iron';
-    $('#set_enforceRec').closest('.set-row').title = settings.mode === 'iron' ? 'Always on for ironmen' : '';
-    $('#set_questPref').value = settings.questPref;
+    ['questXp','partner','autoStarter','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
     openModal('#settingsModal');
   });
-  ['questXp','enforceRec','partner','wintertodt','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
-  $('#set_sound').addEventListener('change', e => { settings.sound = e.target.checked; save(); });
+  ['questXp','partner','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
-  $('#set_gatherFirst').addEventListener('change', e => {
-    settings.gatherFirst = e.target.checked; save();
-    if(!(settings.acquire && settings.mode === 'iron')){ toast(settings.gatherFirst ? 'Gather all items first on (applies to ironman lists with Gather quest items on)' : 'Gather all items first off'); return; }
-    pushUndo();
-    tasks = addAcquires(tasks, startState(), opts());
-    renderAll();
-    toast(settings.gatherFirst ? 'Quest items now gathered up front. Undo is available.' : 'Quest items now gathered right before each quest. Undo is available.'); });
   $('#pureToggle').addEventListener('change', e => {
     const res = goView(modeName() + (e.target.checked ? '+pure' : ''));
     if(!res) return;
     if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
-  $('#set_questPref').addEventListener('change', e => { settings.questPref = e.target.value; save(); });
 
   /* Skill window */
   $('#skillGrid').addEventListener('keydown', e => {
@@ -6622,27 +6546,29 @@ $('#shopCopy').addEventListener('click', () => {
    no new unmet requirements or redundant tasks, total time within 1% of the current list, and no new
    back-to-back training of one skill. Gather / coin tasks stay attached to the task they are for,
    and the ironman starter stays first. */
-function shuffleList(){
-  if(tasks.length < 3){ toast('Add some tasks first'); return; }
+/* Random safe moves inside list[from..to): returns {list, moved, m0, measure}. frac: share of the
+   blocks to move; ms: time budget. */
+function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 2500} = {}){
   const start = startState(), o = opts();
   const isGather = t => { const w = t.why || ''; return w.startsWith(ACQUIRE_WHY) || isCoinWhy(w) || w.startsWith(GP_WHY); };
   const b2b = s => s.rows.filter((r, i) => i && r.p.skill && r.p.level && s.rows[i - 1].p.skill === r.p.skill && s.rows[i - 1].p.level).length;
-  const measure = list => { const s = simulate(list, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
-  const m0 = measure(tasks);
-  /* blocks: each task with the gather tasks right before it */
+  const measure = l => { const s = simulate(l, start, o); return {issues:s.issues, red:s.rows.filter(r => r.redundant).length, total:s.total, b2b:b2b(s)}; };
+  const m0 = measure(list);
+  /* blocks: each task with the gather tasks right before it; only the from..to range can move */
+  const head = list.slice(0, from), tail = list.slice(to), mid = list.slice(from, to);
   const blocks = [];
   let cur = [];
-  tasks.forEach(t => { cur.push(t); if(!isGather(t)){ blocks.push(cur); cur = []; } });
+  mid.forEach(t => { cur.push(t); if(!isGather(t)){ blocks.push(cur); cur = []; } });
   if(cur.length) blocks.push(cur);
   const locked = b => b.some(t => parseRaw(t.raw).kind === 'STARTER');
-  const hEnd = openerEnd(tasks);
-  let seen = 0;
+  const hEnd = openerEnd(list);
+  let seen = from;
   blocks.forEach(b => { b.inOpener = seen <= hEnd; seen += b.length; });
   let order = blocks.slice();
-  const want = Math.max(3, Math.round(blocks.length * 0.1));
+  const want = Math.max(3, Math.round(blocks.length * frac));
   let moved = 0;
   const t0 = performance.now();
-  for(let tries = 0; tries < want * 30 && moved < want && performance.now() - t0 < 2500; tries++){
+  for(let tries = 0; tries < want * 30 && moved < want && performance.now() - t0 < ms; tries++){
     const i = Math.floor(Math.random() * order.length);
     if(locked(order[i])) continue;
     const d = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 4));
@@ -6651,14 +6577,19 @@ function shuffleList(){
     const cand = order.slice();
     const [b] = cand.splice(i, 1);
     cand.splice(j, 0, b);
-    const m = measure(cand.flat());
+    const m = measure(head.concat(cand.flat(), tail));
     if(m.issues > m0.issues || m.red > m0.red || m.total > m0.total * 1.01 + 5 || (settings.spread && m.b2b > m0.b2b)) continue;
     order = cand;
     moved++;
   }
+  let next = head.concat(order.flat(), tail);
+  if(moved && settings.acquire && settings.mode === 'iron') next = addAcquires(next, start, o);
+  return {list:next, moved, m0, measure};
+}
+function shuffleList(){
+  if(tasks.length < 3){ toast('Add some tasks first'); return; }
+  const {list:next, moved, m0, measure} = reorderRandomly(tasks);
   if(!moved){ toast('No safe reorder found: this list is already tightly ordered'); return; }
-  let next = order.flat();
-  if(settings.acquire && settings.mode === 'iron') next = addAcquires(next, start, o);
   const changed = next.filter((t, i) => t !== tasks[i]).length;
   pushUndo();
   tasks = next;
@@ -6706,8 +6637,7 @@ function keyBuffers(){
   }
   return keyBufs;
 }
-function clickSound(kind, force){
-  if(!settings.sound && !force) return;
+function clickSound(kind){
   try{
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if(audioCtx.state === 'suspended') audioCtx.resume();
@@ -6734,7 +6664,6 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if(!t.matches || !t.matches('input[type=checkbox]')) return;
-  if(t.id === 'set_sound'){ if(t.checked) clickSound('on', true); return; }
   clickSound(t.checked ? 'on' : 'off');
 }, true);
 
@@ -6742,7 +6671,7 @@ document.addEventListener('change', e => {
 <script>
   /* Static icons */
   document.getElementById('logo').innerHTML = ICON.logo;
-  document.getElementById('settingsBtn').innerHTML = ICON.gear + 'Settings';
+  document.getElementById('settingsBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Settings.png" alt="" class="tb-lamp">Settings';
   document.getElementById('lampPrioBtn').innerHTML = '<img src="' + LAMP_ICON + '" alt="" class="tb-lamp">Lamp priority';
   document.getElementById('undoBtn').innerHTML = ICON.undo + 'Undo';
   document.getElementById('importBtn').innerHTML = ICON.imp + 'Import';

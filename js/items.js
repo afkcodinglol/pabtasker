@@ -455,7 +455,7 @@ function meetsReq(req, S){ for(const [s, v] of Object.entries(req)) if(lvl(S, s)
 /* Use Wintertodt for this item instead of chopping? */
 function viaWintertodt(name, S, o){
   const d = ACQUIRE_ITEMS[name];
-  return !!(d && d.wt && o.wintertodt && !meetsReq(d.req, S));
+  return !!(d && d.wt && !meetsReq(d.req, S));
 }
 function canAcquire(name, S){
   const d = ACQUIRE_ITEMS[name];
@@ -1184,7 +1184,7 @@ function addAcquires(list, start, o){
     if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
   }
   finishUnlock();
-  return o.gatherFirst ? gatherFirst(out, start, o) : out;
+  return out;
 
   /* Crafting `to` from glass: enough molten glass for every band (20 XP each when made), then one
      ACQUIRE per glass item, the amount its band needs (glass XP + blowing XP per item) */
@@ -1358,67 +1358,6 @@ function addAcquires(list, start, o){
     }
     return {qty, what};
   }
-}
-
-/* "Gather all task items before starting": every quest-item gather moves into one block at the start
-   of the list (after the ironman starter / hardcore opener), one task per item covering every quest
-   that needs it. Items that need a level or quest to gather (iron ore at 15 Mining, gems after Shilo
-   Village) go to the earliest point the account can gather them instead, and never past a steel tool
-   bought for that skill. Training can use banked items up (Firemaking burns logs), so each quest is
-   checked afterwards and topped up right before it if it would be short. */
-function gatherFirst(list, start, o){
-  if(!list.some(t => t.qi)) return list;
-  const rest = list.filter(t => !t.qi);
-  const gathered = new Map();
-  list.filter(t => t.qi).forEach(t => gathered.set(t.qi.name, !!t.qi.tool));
-  const sim = simulate(rest, start, o);
-  let floor = 0;
-  rest.forEach((t, i) => { if(t.hc || sim.rows[i].p.kind === 'STARTER') floor = i + 1; });
-  const steelAt = {};
-  rest.forEach((t, i) => { for(const [sk, tool] of Object.entries(STEEL_TOOL)) if(t.raw === `ACQUIRE:${acquireName(tool)},1-1`) steelAt[sk] = i + 1; });
-  const at = new Map();   /* index in rest -> gathers placed right before it */
-  for(const [name, tool] of gathered){
-    const users = [];
-    rest.forEach((t, i) => {
-      const p = sim.rows[i].p;
-      if(p.kind === 'QUEST' && p.entry && !sim.states[i].done.has(p.key) && (QUEST_ITEMS[p.entry.id] || []).some(it => it.name === name)) users.push(i);
-    });
-    if(!users.length) continue;
-    const gx = GATHER_XP[name];
-    let lo = Math.max(floor, gx && steelAt[gx[0]] || 0);
-    let i = lo;
-    while(i < users[0] && !canAcquire(name, sim.states[i])) i++;
-    const later = users.filter(u => u >= i);
-    const need = tool ? 1 : later.reduce((a, u) => a + (QUEST_ITEMS[sim.rows[u].p.entry.id] || []).filter(it => it.name === name).reduce((b, it) => b + it.qty, 0), 0);
-    if(!need) continue;
-    (at.get(i) || at.set(i, []).get(i)).push({name, tool, need, quests:later.length});
-  }
-  const T = cloneState(start);
-  const out = [];
-  const stock = n => (T.items || {})[acquireName(n).toLowerCase()] || 0;
-  const emit = (raw, why, qi) => { out.push({raw, why, qi}); applyTask(T, parseRaw(raw)); };
-  rest.forEach((t, i) => {
-    for(const g of (at.get(i) || [])){
-      if(g.tool){ if(!stock(g.name)) emit(`ACQUIRE:${acquireName(g.name)},1-1`, `${ACQUIRE_WHY}all quests: ${g.name.toLowerCase()} (tool)`, {name:g.name, tool:true}); continue; }
-      const min = stock(g.name) + 1, max = min + g.need;
-      emit(`ACQUIRE:${acquireName(g.name)},${min}-${max}`,
-        `${ACQUIRE_WHY}all quests: ${g.need} needed for ${g.quests} quest${g.quests === 1 ? '' : 's'}${i > floor ? ' (as soon as the account can gather it)' : ''}, ${min} kept so it does not trigger again`,
-        {name:g.name});
-    }
-    const p = parseRaw(t.raw);
-    if(p.kind === 'QUEST' && p.entry && !T.done.has(p.key)){
-      for(const it of (QUEST_ITEMS[p.entry.id] || [])){
-        if(!gathered.has(it.name) || gathered.get(it.name) || !canAcquire(it.name, T)) continue;
-        const h = stock(it.name);
-        if(h >= it.qty) continue;
-        const min = h + 1;
-        emit(`ACQUIRE:${acquireName(it.name)},${min}-${min + it.qty}`, `${ACQUIRE_WHY}${p.entry.name}: top-up, earlier training used the banked ones`, {name:it.name});
-      }
-    }
-    out.push(t);
-    applyTask(T, p);
-  });
-  return out;
 }
 
 /* The last planning steps, shared by the page and the tests: gathers (ironmen), dropping training that

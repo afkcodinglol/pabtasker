@@ -25,7 +25,7 @@ about a screen of height, and Projected stats goes full width underneath. Very n
 
 Buttons sink slightly when pressed and play a keyboard click: the "NK Cream (original by Ryan)" sound pack
 that comes with the Mechvibes app, trimmed and embedded in the page (letter keys for buttons, enter when
-something switches on, the spacebar when it switches off). Turn it off in Planner settings (Click sounds).
+something switches on, the spacebar when it switches off). They are always on.
 
 ## Features
 
@@ -74,8 +74,7 @@ something switches on, the spacebar when it switches off). Turn it off in Planne
   ore into gold bars at the Blast Furnace as far as it goes), coin quests for steel tools, and
   `ACQUIRE` tasks that gather quest items and training supplies right before they are needed. Gathers are sized
   in whole inventories so the bank never drops below the trigger amount, and the skills needed to gather an item
-  are trained first. With **Gather all task items before starting** on, every quest item is gathered in one block
-  at the start instead (items that need a level are gathered as soon as the account has it).
+  are trained first.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
   food for every quest with a fight, coin rewards). Coin quests go first; if the plan still needs more,
   money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
@@ -96,9 +95,9 @@ something switches on, the spacebar when it switches off). Turn it off in Planne
   training (Wintertodt, Agility, Woodcutting, Fishing, Mining, Hunter).
 - **Hardcore ironman**: every plan opens with 9 Magic and Witch's House, and deep Wilderness quests
   (Mage Arena I and II, level 53-56 Wilderness with player-killers) are never planned.
-- **Recommended stats**: ironmen always train quests' recommended levels (65 Fishing for Tai Bwo Wannai
-  Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared; on a main account
-  it is the "Train recommended stats" setting.
+- **Recommended stats**: hardcore ironmen always train quests' recommended levels (65 Fishing for Tai Bwo
+  Wannai Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared. Other accounts
+  show them as warnings.
 - **Ironman Cooking**: 1 to 35 on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius), the
   best fish the level allows: sardine, herring from 5, mackerel from 10, cod from 18 to 35. All of it is
   bought in one trip (one `ACQUIRE` with the fish joined by `&`), then cooked in one go with
@@ -134,10 +133,16 @@ something switches on, the spacebar when it switches off). Turn it off in Planne
   Defence tasks on a pure, the tasks the hardcore opener replaces) and adds what it needs, and remembers
   both. Switching back restores the list exactly as it was; tasks you added or removed in between are
   kept. The views form a tree with Ironman in the middle, so Hardcore to Main goes through Ironman.
-- **Optimize, Shuffle and Variety**: optimize rebuilds the list from the tasks you added (everything the planner
+- **Optimize, Shuffle and variety**: optimize rebuilds the list from the tasks you added (everything the planner
   added is planned again with your current settings) and shows a summary of the changes; shuffle
-  reorders slightly without breaking requirements or adding time; variety picks between near-equal plans so
-  lists differ from each other.
+  reorders slightly without breaking requirements or adding time. Variety is always on: every autofill picks
+  between near-equal plans (within 4% of the fastest) at random, so two people building the same account get
+  different lists.
+- **Fixed planner rules**: Wintertodt always trains Firemaking from 50, and quests are done for their XP when
+  they save at least 30% of the training time they replace (quest-first).
+- **Ironman starter ban risk**: IRON_STARTER_PART1 is flagged BAN RISK on the list and in the library. Its
+  Firemaking to 50 is a well-known bot pattern: chop the logs for 50 Firemaking yourself and burn them slowly,
+  by hand, before running it.
 - **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.
 - **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top), Skills,
   Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows

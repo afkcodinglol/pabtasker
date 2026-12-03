@@ -81,7 +81,7 @@ function act(key, name, ex){
     rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', skill:ex.skill || null, method:ex.method || null,
     ipre:keyList(ex.ipre),
     param:ex.param || null, options:ex.options || null, example:ex.example || '', group:ex.group || 'Minigames',
-    defaultParam:ex.defaultParam || '', background:!!ex.background};
+    defaultParam:ex.defaultParam || '', background:!!ex.background, ban:ex.ban || ''};
 }
 
 const KUDOS = 'SHIELD_OF_ARRAV,DEMON_SLAYER,HAZEEL_CULT,MERLINS_CRYSTAL,MAKING_HISTORY,PRIEST_IN_PERIL,THE_GRAND_TREE,HOLY_GRAIL,OBSERVATORY_QUEST,RAG_AND_BONE_MAN_I,TREE_GNOME_VILLAGE,WHAT_LIES_BELOW,THE_GOLEM'.split(',');
@@ -294,7 +294,7 @@ ms('ROCK_CAKE','Dwarven rock cake','','RFD_DWARF','n');
 ms('BLACK_MASK','Black mask','SLA:58','CABIN_FEVER','m',{note:'Farms cave horrors until a black mask drops'});
 
 /* Minigames, repeating tasks and other backend tasks */
-act('IRON_STARTER_PART1','Ironman starter (part 1)',{group:'Starter',note:'Bruhsailer route to Ardougne, starting quests, Wintertodt and blackjacking requirements'});
+act('IRON_STARTER_PART1','Ironman starter (part 1)',{group:'Starter',ban:'Firemaking 50 in the starter route is a well-known bot pattern. Chop the logs for 50 Firemaking yourself and burn them slowly, by hand, before running it.',note:'Bruhsailer route to Ardougne, starting quests, Wintertodt and blackjacking requirements'});
 act('MINIGAME:WINTERTODT','Wintertodt',{skill:'FIREMAKING',method:'WT',req:'FM:50',param:'level',defaultParam:'80'});
 act('MINIGAME:MLM','Motherlode Mine',{skill:'MINING',method:'MLM',req:'MIN:30',param:'level',options:['COALBAG','GEMBAG','SET','HAT','TOP','LEGS','BOOTS'],defaultParam:'60'});
 act('MINIGAME:GF',"Giant's Foundry",{skill:'SMITHING',method:'GF',req:'SMI:15',param:'level',options:['MOULD','TOP','LEGS','GLOVES','BOOTS','COLOSSAL'],defaultParam:'60'});
@@ -434,7 +434,7 @@ const METHODS = {
   /* Ironmen chop their own logs first (ACQUIRE), so their rates include the chopping */
   FIREMAKING: [M(1,15,25000,'Normal logs',{irate:8000,ilabel:'Chop and burn logs',gp:1}), M(15,30,45000,'Oak logs',{irate:10000,ilabel:'Chop and burn oak logs',gp:1}),
                M(30,45,70000,'Willow logs',{irate:20000,ilabel:'Chop and burn willow logs',gp:1}), M(45,99,150000,'Maple and yew logs',{irate:22000,ilabel:'Chop and burn maple logs',gp:1}),
-               M(50,99,150000,'Wintertodt',{irate:120000,id:'WT',raw:'MINIGAME:WINTERTODT:{L}',toggle:'wintertodt'})],
+               M(50,99,150000,'Wintertodt',{irate:120000,id:'WT',raw:'MINIGAME:WINTERTODT:{L}'})],
   /* The backend's SKILL:CRAFTING glassblows to 20, then cuts gems (bought gems: a main account method).
      Ironmen keep glassblowing past 20 through ACQUIRE tasks instead: molten glass made from sand and
      soda ash (20 XP each), then the best glass item for the level (see GLASS_TIERS in items.js); about

@@ -289,7 +289,6 @@ function methodUsable(m, l, S, o, ignoreQuests){
   if(!methRate(m, o)) return false;
   if(m.stock && o.mode === 'iron' && stockLevel(m, S) <= lvl(S, m.skill)) return false;
   if(m.ifallback && o.mode === 'iron' && o.farmRoute !== false && o.farmRuns !== false) return false;
-  if(m.toggle === 'wintertodt' && !o.wintertodt) return false;
   for(const [k, v] of Object.entries(m.req)) if(lvl(S, k) < v) return false;
   if(!ignoreQuests && m.pre.some(p => !S.done.has(p))) return false;
   return true;
@@ -1008,7 +1007,6 @@ function createPlanner(start, o){
         if(meth && !methodBetter(m, meth, o)) continue;
         if(!methRate(m, o) || m.pre.some(p => !S.done.has(p))) continue;
         if(Object.entries(m.req).some(([k, v]) => lvl(S, k) < v)) continue;
-        if(m.toggle === 'wintertodt' && !o.wintertodt) continue;
         b = m.from;
       }
     }
@@ -1641,7 +1639,7 @@ const WAIT_SKILLS = ['AGILITY', 'WOODCUTTING', 'FISHING', 'MINING', 'HUNTER'];
 function waitFiller(S, o, mins, why){
   const opts = [];
   const fm = lvl(S, 'FIREMAKING');
-  if(fm >= 50 && fm < 99 && o.wintertodt !== false && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
+  if(fm >= 50 && fm < 99 && methodById('WT', fm)) opts.push({s:'FIREMAKING', l:fm, wt:true});
   for(const s of WAIT_SKILLS){ const l = lvl(S, s); const m = l < 99 && bestMethod(s, l, S, o, false, true); if(m && !m.gp) opts.push({s, l}); }
   if(!opts.length) return null;
   opts.sort((a, b) => a.l - b.l);
