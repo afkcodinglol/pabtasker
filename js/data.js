@@ -447,9 +447,10 @@ const METHODS = {
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
             M(90,99,62000,'Ardougne rooftop')],
   /* The backend's SKILL:FLETCHING: headless arrows to 10, then stringing bows. Ironmen gather the
-     supplies first (ACQUIRE fletches arrow shafts and unstrung bows, buys feathers, makes bow strings),
-     and train this way to 20, where Vale Totems starts; stringing is split at 20 so that task stops there */
-  FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,20,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
+     arrow shafts and feathers for 1-10 first; 10-20 is unstrung longbows fletched from chopped logs by
+     ACQUIRE (no bow strings, about 250 an hour with the chopping), and Vale Totems starts at 20;
+     stringing is split at 20 so that part stops there */
+  FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,20,90000,'Stringing shortbows and longbows',{irate:2500,gp:1}),
               M(20,50,90000,'Stringing shortbows and longbows',{irate:35000,gp:1}),
               M(50,99,200000,'Stringing maple, yew and magic bows',{irate:50000,gp:1}),
               /* Ironmen: Vale Totems on logs gathered first (ACQUIRE tasks sized for the level, VALE_LOGS in

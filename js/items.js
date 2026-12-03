@@ -516,6 +516,7 @@ const GLASS_TIERS = [['Empty oil lamp', 25, 20, 42], ['Empty fishbowl', 42.5, 42
   ['Lantern lens', 55, 49, 87], ['Empty light orb', 70, 87, 99]];
 const GLASS_IDS = new Set(GLASS_TIERS.map(g => g[0].toLowerCase()));
 const GLASS_WHY = 'Crafting (glassblowing): ';
+const UNSTRUNG_WHY = 'Fletching (unstrung bows): ';
 /* minutes an ACQUIRE task takes, for the gathers that are training: about 1,500 molten glass made and
    1,750 items blown an hour */
 function acquireMinutes(S, raw){
@@ -1157,6 +1158,26 @@ function addAcquires(list, start, o){
       if(!unlockChunk()) coinChunk();
       continue;
     }
+    /* ironman Fletching 10-20 (Vale Totems starts at 20): unstrung longbows fletched from normal logs by
+       ACQUIRE (10 XP each), so no bow strings or flax; headless arrows (a Fletching task) below 10, and
+       stringing bows past 20 */
+    if(p.kind === 'SKILL' && p.skill === 'FLETCHING' && p.level > 10 && lvl(S, 'FLETCHING') < Math.min(p.level, 20)){
+      const glass = {id:'u' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
+      if(lvl(S, 'FLETCHING') < 10){
+        const p10 = parseRaw('SKILL:FLETCHING:10');
+        gatherSupplies(p10); paySupplies(p10);
+        const m10 = taskMinutes(S, p10, o);
+        out.push({raw:'SKILL:FLETCHING:10', why:t.why, glass}); applyTask(S, p10); placed(p10, m10);
+      }
+      const to = Math.min(p.level, 20), q = Math.ceil((xpFor(to) - S.xp.FLETCHING) / 10), h = stock('Longbow (u)');
+      const ru = `ACQUIRE:${acquireName('Longbow (u)')},${h + 1}-${h + 1 + q}`, mu = taskMinutes(S, parseRaw(ru), o);
+      out.push({raw:ru, why:`${UNSTRUNG_WHY}Fletching ${to}: fletch ${q} longbows (u) from logs (10 XP each), ${h + 1} kept so it does not trigger again`, glass});
+      applyTask(S, parseRaw(ru)); placed(null, mu);
+      if(lvl(S, 'FLETCHING') < to) raise(S, 'FLETCHING', to);
+      if(p.level > 20){ gatherSupplies(p); paySupplies(p); const m = taskMinutes(S, p, o); out.push({raw:t.raw, why:t.why, glass}); applyTask(S, p); placed(p, m); }
+      if(!unlockChunk()) coinChunk();
+      continue;
+    }
     gatherSupplies(p);
     paySupplies(p);
     const m = taskMinutes(S, p, o);
@@ -1273,7 +1294,7 @@ function addAcquires(list, start, o){
         ensureSteel('WOODCUTTING');
         out.push({raw:rw, why:`Woodcutting ${VALE_LOGS[0][2]} to chop oak logs for Vale Totems`}); applyTask(S, pw); placed(pw, mw);
       }
-      /* stringing bows needs bow strings: 10 Crafting to spin the flax */
+      /* stringing bows (past 20; 10-20 is unstrung longbows) needs bow strings: 10 Crafting to spin the flax */
       if(p.skill === 'FLETCHING' && !vale && p.level > 10 && lvl(S, 'CRAFTING') < 10){
         const rc = 'SKILL:CRAFTING:10', pc = parseRaw(rc);
         gatherSupplies(pc); paySupplies(pc);
