@@ -527,7 +527,7 @@ const MILESTONES = {
   CRAFTING:{20:'Gem cutting'},
   COOKING:{25:'Mess hall',35:'Jugs of wine'},
   FIREMAKING:{15:'Oak logs',30:'Willow logs',45:'Maple logs',50:'Wintertodt',60:'Yew logs'},
-  FLETCHING:{10:'Bow stringing',50:'Maple bows'},
+  FLETCHING:{10:'Bows',50:'Maple bows'},
   HERBLORE:{26:'Energy potions',38:'Prayer potions',52:'Super energy potions'},
   CONSTRUCTION:{20:'Mahogany Homes novice',50:'Mahogany Homes adept',70:'Mahogany Homes expert'},
   FARMING:{15:'Tree runs',36:'Farm runs'},

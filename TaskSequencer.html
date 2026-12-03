@@ -461,7 +461,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.20</span></h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-03 05:36</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.21</span></h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-03 06:09</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -1217,7 +1217,7 @@ const MILESTONES = {
   CRAFTING:{20:'Gem cutting'},
   COOKING:{25:'Mess hall',35:'Jugs of wine'},
   FIREMAKING:{15:'Oak logs',30:'Willow logs',45:'Maple logs',50:'Wintertodt',60:'Yew logs'},
-  FLETCHING:{10:'Bow stringing',50:'Maple bows'},
+  FLETCHING:{10:'Bows',50:'Maple bows'},
   HERBLORE:{26:'Energy potions',38:'Prayer potions',52:'Super energy potions'},
   CONSTRUCTION:{20:'Mahogany Homes novice',50:'Mahogany Homes adept',70:'Mahogany Homes expert'},
   FARMING:{15:'Tree runs',36:'Farm runs'},
@@ -3278,7 +3278,8 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
   'Raw shark':170, 'Pink skirt':2, 'Fake beard':1, 'Kharidian headpiece':1, 'Bolt of cloth':650, 'Bronze axe':16, 'Steel longsword':500,
   'Steel mace':225, 'Steel warhammer':640, 'Steel dagger':125, 'Black dagger':240, 'Mithril 2h sword':2600, 'Black full helm':1372,
   'Black platebody':3840, 'Black platelegs':1920, 'Steel platebody':2000, 'Steel platelegs':1000, 'Cooked meat':4, 'Cup of tea':10,
-  'Spice':230, 'Iron spear':91, 'Mithril axe':520, 'Steel full helm':715, 'Oak plank':250, 'Teak plank':500, 'Mahogany plank':1500};
+  'Spice':230, 'Iron spear':91, 'Mithril axe':520, 'Steel full helm':715, 'Oak plank':250, 'Teak plank':500, 'Mahogany plank':1500,
+  'Oak longbow':160, 'Willow longbow':320};
 /* Stealing valuables (Civitas illa Fortis, 50 Thieving, Children of the Sun) is the ironman coin
    method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
@@ -3419,6 +3420,9 @@ const ACQUIRE_ITEMS = (() => {
   add('Shantay pass|Desert shirt|Desert robe|Desert boots|Bronze med helm|Iron chainbody');
   /* swamp paste: shops (Khazard General Store 42, Seb's Shipyard Supplies 39, charter ship traders 75) */
   add('Swamp paste');
+  /* strung bows: archery shops (Lowe's in Varrock, Brian's in Rimmington; OSRS Wiki): oak longbow 160,
+     willow longbow 320, so no Fletching level or bow string is needed */
+  add('Oak longbow|Willow longbow');
   /* other quest items NPC shops sell (OSRS Wiki shop tables; shops behind a late unlock left out) */
   add('Bread|Cake|Pot of flour|Cabbage|Onion|Lemon|Raw chicken|Stew|Papyrus|Bag of salt|Empty sack|Seaweed|Compost');
   add('Raw cod|Raw sardine|Raw mackerel|Raw tuna|Raw shark');   /* Frankie's Fishing Emporium */
@@ -3464,7 +3468,6 @@ const ACQUIRE_ITEMS = (() => {
   add('Ranarr potion (unf)|Defence potion', 'HER:30', 'DRUIDIC_RITUAL');
   add('Agility potion(4)', 'HER:34', 'DRUIDIC_RITUAL');
   /* Fletching */
-  add('Oak longbow', 'FLE:25'); add('Willow longbow', 'FLE:40');
   /* fletched from logs the backend chops (ironman Fletching below 20 Vale Totems) */
   add('Arrow shaft', 'FLE:1');
   FLETCH_BOWS.forEach(([n, l]) => add(n, 'FLE:' + l));
@@ -3679,12 +3682,15 @@ function consumeTraining(S, skill, gain){
   const m = Object.assign({}, consumesMap()[skill] || {});
   /* Firemaking can only burn the logs its level allows (oak logs from 15) */
   if(skill === 'FIREMAKING') FM_LOGS.forEach(([n, fl]) => { if(fl > lvl(S, 'FIREMAKING')) delete m[n.toLowerCase()]; });
-  /* Fletching fletches logs into longbows (u) only from 10 to 20 (past it, it strings bows): one log per
-     10 XP gained in that band */
+  /* Fletching by level: headless arrows to 10 (an arrow shaft and a feather a point of XP), longbows (u)
+     from logs 10-20 (a log per 10 XP), stringing bows past 20 (the rest, below) */
   if(skill === 'FLETCHING'){
-    delete m.logs;
-    const band = Math.max(0, Math.min(S.xp.FLETCHING + gain, XP[20]) - Math.max(S.xp.FLETCHING, XP[10]));
-    if(band > 0 && S.items.logs) S.items.logs = Math.max(0, S.items.logs - Math.ceil(band / 10 - 1e-9));
+    const x0 = S.xp.FLETCHING, part = (a, b) => Math.max(0, Math.min(x0 + gain, b) - Math.max(x0, a));
+    const use = (id, n) => { if(n > 0 && S.items[id]) S.items[id] = Math.max(0, S.items[id] - Math.ceil(n - 1e-9)); };
+    const arrows = part(0, XP[10]), bows = part(XP[10], XP[20]);
+    use('arrow shaft', arrows); use('feather', arrows); use('logs', bows / 10);
+    ['arrow shaft', 'feather', 'logs'].forEach(id => delete m[id]);
+    gain = part(XP[20], Infinity);
   }
   /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
   if(skill === 'SMITHING' && m['gold ore'] && !S.done.has('QUEST:FAMILY_CREST')) m['gold ore'] = 22.5;

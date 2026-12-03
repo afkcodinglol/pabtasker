@@ -102,7 +102,9 @@ Your list and settings are saved in the browser's local storage.
   `SKILL:FLETCHING`: headless arrows to 10 (on arrow shafts and feathers gathered first), then
   `SKILL:FLETCHING:20` fletches longbows (u) from normal logs chopped first (10 XP a log, so no bow
   strings or flax are needed). The same log trip also chops the normal logs for Firemaking. An imported
-  Vale Totems task below 20 trains to 20 this way first.
+  Vale Totems task below 20 trains to 20 this way first. Strung bows that quests need (the oak longbow for
+  Ghosts Ahoy, willow longbows) are bought from an archery shop (Lowe's in Varrock: 160 and 320 coins),
+  so they need no Fletching level.
 - **Ironman logs (Firemaking and Fletching)**: from 20, Fletching is Vale Totems on logs the account chops
   first (`ACQUIRE` right before each task): the best log the Fletching and Woodcutting levels allow (oak
   from 20, willow 35, maple 50, yew 65, magic 80, redwood 90), sized from the XP each log gives there (5
