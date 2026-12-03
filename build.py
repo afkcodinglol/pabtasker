@@ -1,4 +1,4 @@
-# Inlines js/*.js into src.html and writes the single-file TaskSequencer.html
+# Inlines js/*.js into src.html and writes the single-file app as index.html (the site's front page)
 import re, pathlib
 root = pathlib.Path(__file__).parent
 html = (root / 'src.html').read_text(encoding='utf-8')
@@ -16,5 +16,5 @@ try:
 except Exception:
     version = 'v1'
 html = html.replace('{{VERSION}}', version)
-(root / 'TaskSequencer.html').write_text(html, encoding='utf-8')
+(root / 'index.html').write_text(html, encoding='utf-8')
 print('wrote', len(html), 'bytes,', version)

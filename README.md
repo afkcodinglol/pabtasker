@@ -8,9 +8,9 @@ It is a single HTML file: no install, no server, nothing leaves your browser.
 
 ## Using it
 
-Use it online at **https://afkcodinglol.github.io/pabtasker/**, or run it offline:
+Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it offline:
 
-1. Download `TaskSequencer.html` (from the latest release or this repository) and open it in any modern browser.
+1. Download `index.html` (from the latest release or this repository) and open it in any modern browser.
 2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure button).
 3. To plan for an account you already have, type its levels into the top box of each skill in Stats (Enter or
    Tab moves to the next skill). That adds no tasks: the list is planned from those levels. The bottom number
@@ -185,7 +185,7 @@ js/data.js      skills, quests, diaries, milestones, training methods and XP rat
 js/engine.js    state simulation, requirement checks and the planner
 js/items.js     quest items, training supplies and ACQUIRE task generation
 js/ui.js        the interface
-build.py        inlines the scripts into TaskSequencer.html
+build.py        inlines the scripts into index.html (the whole app in one file)
 ```
 
 After changing anything, rebuild with Python 3:
@@ -194,7 +194,7 @@ After changing anything, rebuild with Python 3:
 python build.py
 ```
 
-Then reload `TaskSequencer.html`. Commit the rebuilt file along with your changes so the download stays current.
+Then reload `index.html`. Commit the rebuilt file along with your changes so the download stays current.
 
 The version shown next to the title (top left) is `v1.N`, where N counts the commits since the `v1.0.0`
 release tag, including the commit the build goes into, so every pushed update goes up by one. The build
