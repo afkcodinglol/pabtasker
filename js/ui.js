@@ -931,7 +931,7 @@ function renderToolbar(){
   $('#autofillToggle').checked = settings.autofill;
   $('#pureBtn').classList.toggle('active', !!settings.defPure);
   $('#pureBtn').setAttribute('aria-pressed', String(!!settings.defPure));
-  $$('#modeSeg button').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
+  $$('#modeSeg button[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
   $('#capSel').value = String(settings.capMin);
 }
 
@@ -1607,7 +1607,7 @@ function bind(){
 
   /* Toolbar */
   $('#autofillToggle').addEventListener('change', e => { settings.autofill = e.target.checked; save(); renderLibrary(); toast(settings.autofill ? 'Autofill on: goals load full optimized task lists' : 'Autofill off: clicks add single tasks'); });
-  $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
+  $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if(!b) return;
     const res = goView(b.dataset.mode + (settings.defPure ? '+pure' : ''));
     if(!res) return;
     const name = {main:'Main', iron:'Ironman', hcim:'Hardcore ironman'}[modeName()];

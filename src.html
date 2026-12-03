@@ -224,6 +224,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .lamp-sk .sk-xs{width:14px;height:14px;vertical-align:0}
 @keyframes lampPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,165,49,0)}50%{box-shadow:0 0 12px -2px rgba(240,165,49,.55)}}
 /* lamp priority window (same stone tablet) */
+.seg-sep{width:1px;align-self:stretch;margin:3px;background:var(--border)}
 .mode-ic{width:13px;height:13px;object-fit:contain;image-rendering:pixelated;margin-right:5px;vertical-align:-2px}
 .tb-lamp{width:18px;height:15px;object-fit:contain;image-rendering:pixelated;margin-right:2px;vertical-align:-3px}
 #lampPrioModal.lamp-fade{opacity:0;transition:opacity 1.2s ease-out}
@@ -537,8 +538,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   </div>
   <div class="tb-sep"></div>
   <div class="tb-group"><span class="tb-label">Account</span>
-    <div class="seg" id="modeSeg"><button data-mode="iron"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: every plan starts with 9 Magic and Witch's House"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main">Main</button></div>
-    <div class="seg"><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). Click again to turn it off.">Pure</button></div>
+    <div class="seg" id="modeSeg"><button data-mode="iron"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: every plan starts with 9 Magic and Witch's House"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main"><img src="https://oldschool.runescape.wiki/images/Infernal_cape.png" alt="" class="mode-ic">Main</button><span class="seg-sep"></span><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). Click again to turn it off."><img src="https://oldschool.runescape.wiki/images/Robin_Hood_hat.png" alt="" class="mode-ic">Pure</button></div>
   </div>
   <div class="tb-group"><span class="tb-label">Max task</span>
     <select class="sel" id="capSel" title="Longest a single training task may run">
