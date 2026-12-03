@@ -32,6 +32,21 @@ const QP_ICON = 'https://oldschool.runescape.wiki/images/Quest_point_icon.png';
 const CB_ICON = 'https://oldschool.runescape.wiki/images/Combat_icon.png';
 const LAMP_PICK = '(your pick)';
 const LAMP_ICON = 'https://oldschool.runescape.wiki/images/Lamp.png';
+/* ---- Task sprites (TASK_SPRITES and ITEM_SPRITES, in sprites.js) ---- */
+const spriteUrl = n => 'https://oldschool.runescape.wiki/images/' + encodeURI(n) + '.png';
+const ITEM_SPRITE_LC = Object.fromEntries(Object.entries(ITEM_SPRITES).map(([k, v]) => [k.toLowerCase(), v]));
+/* sprite for a task key (raw: for ACQUIRE tasks, whose sprite is the first item gathered); quests
+   without one get the quest icon */
+function spriteSrc(key, raw){
+  if(key === 'ACQUIRE'){
+    if(!raw || raw.length <= 8) return spriteUrl(TASK_SPRITES.ACQUIRE);
+    const name = raw.slice(8).split('&')[0].replace(/,.*$/, '').replace(/_/g, ' ').trim();
+    return spriteUrl(ITEM_SPRITE_LC[name.toLowerCase()] || name.replace(/ /g, '_'));
+  }
+  if(TASK_SPRITES[key]) return spriteUrl(TASK_SPRITES[key]);
+  return /^QUEST:/.test(key || '') ? QP_ICON : null;
+}
+const spriteTag = (src, cls) => src ? `<img src="${src}" class="${cls} task-sprite" alt="" onerror="this.remove()">` : '';
 function skillImg(s, cls){ return `<img src="${iconUrl(s)}" class="${cls || 'sk-xs'}" alt="${SKILL_LABEL(s)}" title="${SKILL_LABEL(s)}" onerror="this.replaceWith(document.createTextNode('${SKILL_LABEL(s)}'))">`; }
 function fmtTime(min){
   if(!isFinite(min)) return '?';
@@ -46,7 +61,7 @@ const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
-  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
+  genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
@@ -56,6 +71,7 @@ const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','D
 
 let settings = Object.assign({}, DEFAULTS);
 let tasks = [];
+let views = {list:[]};   /* see Views below */
 let undoStack = [];
 let sim = null;
 let highlightIdx = -1;
@@ -70,6 +86,8 @@ function load(){
          are separate sorts, and the Combat XP filter can be one skill ('ALL' = every combat skill) */
       if(!(d.settings || {}).libSortV2){ if(settings.libSort === 'optimal' && settings.mode !== 'main') settings.libSort = 'optimal_iron'; settings.libSortV2 = true; }
       if(settings.libCombat === true) settings.libCombat = 'ALL';
+      /* library tabs renamed: Goals went into Quests and Milestones, Activities became Repeating */
+      settings.libTab = {goals:'quests', activities:'repeating'}[settings.libTab] || settings.libTab;
       /* one time: lamp defaults added after the setting was saved (Shadow of the Storm on Ranged) */
       if(settings.lampCfg && settings.lampCfg.quests && !settings.lampV2){
         if(!('SHADOW_OF_THE_STORM' in settings.lampCfg.quests)) settings.lampCfg.quests.SHADOW_OF_THE_STORM = 'RANGED';
@@ -82,6 +100,7 @@ function load(){
       }
       tasks = Array.isArray(d.tasks) ? d.tasks.filter(t => t && t.raw) : [];
       tasks.forEach(t => { t.raw = fixAcquireRaw(t.raw); });
+      if(d.views && Array.isArray(d.views.list)) views = d.views;
       return;
     }
   }catch(e){}
@@ -90,7 +109,7 @@ function load(){
 let saveTimer = null;
 function save(){
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try{ localStorage.setItem(STORE_KEY, JSON.stringify({settings, tasks})); }catch(e){} }, 150);
+  saveTimer = setTimeout(() => { try{ localStorage.setItem(STORE_KEY, JSON.stringify({settings, tasks, views})); }catch(e){} }, 150);
 }
 function history(){ try{ return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); }catch(e){ return []; } }
 function pushHistory(seq){
@@ -115,6 +134,144 @@ function opts(extra){
 }
 function recOn(){ return settings.mode === 'iron' || !!settings.enforceRec; }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
+
+/* Pure accounts: why a task can't go on the list ('' when it can). S: the account at that point. */
+function pureReason(raw, S){
+  const p = parseRaw(raw);
+  if(p.kind === 'STARTER') return '';
+  if(p.kind === 'SKILL' && p.skill === 'DEFENCE') return 'trains Defence';
+  if(p.entry && p.key !== 'ACQUIRE'){ const b = pureBlocked(p.key, S); if(b) return b === p.key ? 'gives Defence XP or needs Defence' : `needs ${DB[b].name}, which gives Defence XP`; }
+  if(p.lampSkill === 'DEFENCE') return 'puts lamp XP on Defence';
+  if(/:(DEFENCE|DEF)\s*$/i.test(raw) && p.kind !== 'SKILL' && p.key !== 'ACQUIRE') return 'uses the Defence combat style';
+  return '';
+}
+const pureToast = (name, why) => toast(`${name} ${why}: not added on a pure`, 'warn');
+
+/* ---------------- Views ----------------
+   Main, Ironman and Hardcore, each with or without Pure, are views of the same list. Switching takes
+   out what the new view can't use (ACQUIRE tasks on a main, Imp Catcher on an ironman, Defence tasks on
+   a pure, the tasks the hardcore opener replaces) and puts in what it needs (ACQUIRE tasks, the opener).
+   The views form a tree with Ironman at the root (Main and Hardcore hang off it, each view's Pure off
+   that view), and a switch walks the tree one step at a time. Each step is recorded: the list before it,
+   and the tasks taken out (with the tasks around them) and put in. Stepping back undoes the record:
+   exactly (the old list) when nothing changed since, otherwise by taking out what it put in and putting
+   back what it took out, in the same places, so edits made in between are kept. Every task carries a
+   uid for this. A new list (import, generate, clear) starts the records over. */
+let uidN = 0;
+function ensureUids(list){
+  const seen = new Set();
+  list.forEach(t => { if(!t.uid || seen.has(t.uid)) t.uid = Date.now().toString(36) + '.' + (uidN++).toString(36); seen.add(t.uid); });
+}
+function resetViews(){ views = {list:[]}; }
+const modeName = () => isHardcore() ? 'hcim' : settings.mode;
+const viewKey = () => modeName() + (settings.defPure ? '+pure' : '');
+function setView(k){ const [m, p] = k.split('+'); settings.mode = m === 'hcim' ? 'iron' : m; settings.hardcore = m === 'hcim'; settings.defPure = p === 'pure'; }
+const viewParent = k => k.endsWith('+pure') ? k.slice(0, -5) : k === 'iron' ? null : 'iron';
+function viewRoute(a, b){
+  const up = k => { const l = [k]; while((k = viewParent(k))) l.push(k); return l; };
+  const A = up(a), B = up(b), top = A.find(k => B.includes(k));
+  return A.slice(0, A.indexOf(top) + 1).concat(B.slice(0, B.indexOf(top)).reverse());
+}
+/* fingerprint of a list (uids, tasks, notes, opener flags): tells whether it changed since a step */
+function listSig(list){
+  let h = 2166136261;
+  const s = list.map(t => (t.uid || '') + '\u0001' + t.raw + (t.hc ? '\u0002' : '') + '\u0001' + (t.why || '')).join('\n');
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + list.length;
+}
+/* the current view's own rules, applied to the whole list */
+function normalizeView(){
+  const iron = settings.mode === 'iron', S0 = startState();
+  tasks = tasks.flatMap(t => {
+    const p = parseRaw(t.raw);
+    if(!iron && p.key === 'ACQUIRE') return [];
+    if(iron && p.entry && p.entry.noIron) return [];
+    if(settings.defPure){
+      /* a lamp on Defence goes back to an open lamp (a new task, so switching back restores the old one) */
+      if(p.lampSkill === 'DEFENCE' && p.entry && !pureBlocked(p.key, S0)){ const parts = t.raw.split(':'); parts.splice(2, 1); return [{raw:parts.join(':'), why:t.why}]; }
+      if(pureReason(t.raw, S0)) return [];
+    }
+    return [t];
+  });
+  const prev = tasks;
+  tasks = addAcquires(tasks, S0, opts(iron && settings.acquire ? {} : {mode:'main'}));
+  /* ACQUIRE tasks are made again each time: one that is the same as before keeps its uid (it is the same task) */
+  const kept = new Set(tasks), pool = new Map(), key = t => t.raw + '|' + (t.why || '');
+  prev.forEach(t => { if(t.uid && !kept.has(t)){ if(!pool.has(key(t))) pool.set(key(t), []); pool.get(key(t)).push(t.uid); } });
+  const prevSet = new Set(prev);
+  tasks.forEach(t => { if(!prevSet.has(t)){ const q = pool.get(key(t)); t.uid = q && q.length ? q.shift() : undefined; } });
+}
+function recordView(from, to, before){
+  ensureUids(tasks);
+  const now = new Map(tasks.map(t => [t.uid, t])), was = new Set(before.map(t => t.uid));
+  const removed = [];
+  before.forEach((t, i) => { if(!now.has(t.uid)) removed.push({t, i,
+    prev:before.slice(Math.max(0, i - 8), i).map(x => x.uid).reverse(), next:before.slice(i + 1, i + 9).map(x => x.uid)}); });
+  const added = tasks.filter(t => !was.has(t.uid)).map(t => t.uid);
+  /* opener tasks that became normal tasks (leaving Hardcore) */
+  const flags = before.filter(t => t.hc && now.has(t.uid) && !now.get(t.uid).hc).map(t => t.uid);
+  /* a sample of the tasks that stayed (not ACQUIRE tasks, which other views take out): if most are gone
+     later, the list was replaced and the records no longer apply */
+  const keep = before.filter(t => now.has(t.uid) && !/^ACQUIRE:/i.test(t.raw)).slice(0, 60).map(t => t.uid);
+  views.list.push({from, to, before, sig:listSig(tasks), removed, added, flags, keep});
+  if(views.list.length > 16) views.list.shift();
+}
+function unwindRecord(rec){
+  const added = new Set(rec.added);
+  tasks = tasks.filter(t => !added.has(t.uid));
+  rec.flags.forEach(u => { const t = tasks.find(x => x.uid === u); if(t) t.hc = true; });
+  rec.removed.forEach(r => {
+    if(tasks.some(t => t.uid === r.t.uid)) return;
+    const at = (() => {
+      for(const u of r.prev){ const i = tasks.findIndex(t => t.uid === u); if(i >= 0) return i + 1; }
+      for(const u of r.next){ const i = tasks.findIndex(t => t.uid === u); if(i >= 0) return i; }
+      return Math.min(r.i, tasks.length);
+    })();
+    tasks.splice(at, 0, JSON.parse(JSON.stringify(r.t)));
+  });
+}
+/* one step along the tree, from view `from` to the next view `to` */
+function viewStep(from, to){
+  const st = views.list, top = st[st.length - 1];
+  const fromList = JSON.parse(JSON.stringify(tasks));
+  if(top && top.from === to && top.to === from){
+    /* stepping back: exactly the old list if nothing changed since, otherwise undo the step's changes */
+    st.pop();
+    if(listSig(tasks) === top.sig){ tasks = JSON.parse(JSON.stringify(top.before)); setView(to); return; }
+    unwindRecord(top);
+    ensureUids(tasks);
+  }
+  setView(to);
+  /* the view's own rules (after undoing a step they also pick up edits made since) */
+  if(modeName() === 'hcim') openerInto();
+  else tasks.forEach(t => delete t.hc);
+  normalizeView();
+  recordView(from, to, fromList);
+}
+/* switch to view `target` (a viewKey). Returns {restored, out, in} for the toast, or null if no change. */
+function goView(target){
+  const from = viewKey();
+  if(from === target){ renderAll(); return null; }
+  ensureUids(tasks);
+  pushUndo();
+  const st = views.list;
+  /* records made in another view or on a different list (replaced since) are dropped */
+  if(st.length && st[st.length - 1].to !== from) st.length = 0;
+  const ids = new Set(tasks.map(t => t.uid));
+  st.forEach(r => r.removed.forEach(x => ids.add(x.t.uid)));   /* set aside by a view */
+  for(let k = st.length - 1; k >= 0; k--){
+    const r = st[k];
+    if(r.keep.length && r.keep.filter(u => ids.has(u)).length < r.keep.length / 2){ st.splice(0, k + 1); break; }
+  }
+  const start = tasks.slice(), was = new Set(start.map(t => t.uid));
+  const sawBefore = st.some(r => r.from === target);
+  const route = viewRoute(from, target);
+  for(let i = 1; i < route.length; i++) viewStep(route[i - 1], route[i]);
+  const now = new Set(tasks.map(t => t.uid));
+  const res = {restored:sawBefore, out:start.filter(t => !now.has(t.uid)).length, in:tasks.filter(t => !was.has(t.uid)).length};
+  renderAll();
+  return res;
+}
 
 /* ---------------- Toasts ---------------- */
 function toast(msg, kind, ms){
@@ -165,8 +322,9 @@ function titleText(p){
 }
 function titleHtml(p){
   if(p.kind === 'SKILL' && p.skill) return `<span class="skill-title">${skillImg(p.skill, 'sk-lg')}<span>${SKILL_LABEL(p.skill)}</span><span class="lv">Level ${p.level || '?'}</span></span>`;
-  if(p.kind === 'ACTIVITY' && p.skill && p.level) return `<span class="skill-title">${skillImg(p.skill, 'sk-lg')}<span>${esc(p.entry.name)}</span><span class="lv">Level ${p.level}</span></span>`;
-  return esc(titleText(p));
+  const sprite = spriteTag(spriteSrc(p.key, p.raw), 'sk-lg');
+  if(p.kind === 'ACTIVITY' && p.skill && p.level) return `<span class="skill-title">${sprite || skillImg(p.skill, 'sk-lg')}<span>${esc(p.entry.name)}</span><span class="lv">Level ${p.level}</span></span>`;
+  return sprite ? `<span class="skill-title">${sprite}<span>${esc(titleText(p))}</span></span>` : esc(titleText(p));
 }
 function missText(m){
   switch(m.t){
@@ -601,7 +759,21 @@ function totalReqCount(e){
 function libItems(){
   const tab = settings.libTab;
   const mode = settings.mode;
-  if(tab === 'goals') return PRESETS.map((p, i) => ({id:'preset:' + i, name:p.name, sub:p.sub, preset:p}));
+  const preset = i => ({id:'preset:' + i, name:PRESETS[i].name, sub:PRESETS[i].sub, preset:PRESETS[i]});
+  if(tab === 'milestones'){
+    /* milestones, then unlock goals (quests that open something up); goals that are a milestone or
+       set up a repeating task are listed there instead */
+    const unlocks = PRESETS.map((p, i) => i).filter(i => { const p = PRESETS[i];
+      return !p.all && !p.extra && !(p.skills || []).length && !(p.targets || []).some(k => k.startsWith('MILESTONE:')); });
+    return [{header:'Milestones'}].concat(Object.values(DB).filter(e => e.type === 'MILESTONE').map(e => ({id:e.key, name:e.name, entry:e})),
+      [{header:'Unlocks'}], unlocks.map(preset));
+  }
+  if(tab === 'repeating'){
+    const acts = Object.values(DB).filter(e => e.type === 'ACTIVITY'), item = e => ({id:e.key, name:e.name, entry:e});
+    return [{header:'Runs and Kingdom'}].concat(acts.filter(e => e.group === 'Repeating').map(item),
+      [{header:'Minigames'}], acts.filter(e => e.group === 'Minigames').map(item),
+      [{header:'Other'}], acts.filter(e => e.group === 'Starter' || e.group === 'Other').map(item));
+  }
   if(tab === 'quests' && settings.libCombat){
     const S = sim.end, sk = settings.libCombat;
     return sortQuests(Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e, sk).any && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron'))
@@ -611,11 +783,11 @@ function libItems(){
   if(tab === 'quests'){
     const list = sortQuests(Object.values(DB).filter(e => e.type === 'QUEST').map(e => ({e}))).map(x => x.e);
     const rfd = {id:'preset:rfd', name:'Recipe for Disaster (full quest)', sub:'All subquests, ends with Barrows gloves', preset:PRESETS[0], feature:true};
-    return [rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
+    const all = Object.assign(preset(PRESETS.findIndex(p => p.all)), {feature:true});
+    return [all, rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
   }
-  if(tab === 'diaries') return Object.values(DB).filter(e => e.type === 'DIARY' || e.type === 'MILESTONE').map(e => ({id:e.key, name:e.name, entry:e}));
-  if(tab === 'skills') return SKILLS.filter(s => s !== 'HITPOINTS' || true).map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
-  return Object.values(DB).filter(e => e.type === 'ACTIVITY').map(e => ({id:e.key, name:e.name, entry:e}));
+  if(tab === 'diaries') return Object.values(DB).filter(e => e.type === 'DIARY').map(e => ({id:e.key, name:e.name, entry:e}));
+  return SKILLS.map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
 }
 /* The library's quest order (the Order dropdown). Items are {e, miss, tot, xp}; the last two sorts only
    apply with the Combat XP filter on (fewest missing requirements, most XP). */
@@ -661,9 +833,11 @@ function renderLibrary(){
   const q = $('#libSearch').value.trim().toLowerCase();
   const S = sim.end;
   const o = opts();
-  let html = '';
+  let html = '', head = '';
   let idx = 0;
   for(const it of libItems()){
+    /* a group heading is shown only above items that pass the search */
+    if(it.header){ head = `<div class="lib-head">${esc(it.header)}</div>`; continue; }
     let sub = it.sub || '', status = null, left = '';
     if(it.entry){
       const e = it.entry;
@@ -683,8 +857,10 @@ function renderLibrary(){
         status = it.miss ? {cls:'locked', text:`${it.miss} missing`, title:status.title || ''} : {cls:'ready', text:'Ready'};
         if(numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
       } else if(e.type === 'QUEST' && numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
+      left += spriteTag(spriteSrc(e.key), 'lib-skill-icon');
     } else if(it.preset){
       const p = it.preset;
+      left = spriteTag(p.all ? QP_ICON : spriteSrc((p.targets || []).slice(-1)[0] || (p.extra || '').split('|')[0].split(':').slice(0, 2).join(':')), 'lib-skill-icon');
       const targets = p.all ? allQuestKeys() : (p.targets || []);
       const done = targets.length && targets.every(k => S.done.has(k));
       status = done ? {cls:'done', text:'Done'} : {cls:'goal', text:'Goal'};
@@ -693,10 +869,11 @@ function renderLibrary(){
       const m = bestMethod(s, l, S, o);
       left = `<img src="${iconUrl(s)}" class="lib-skill-icon" alt="" onerror="this.style.visibility='hidden'">`;
       sub = s === 'HITPOINTS' ? 'Trained through Attack and Strength' : (m ? `${esc(methLabel(m, o))}, about ${Math.round(methRate(m, o) / 1000)}k XP/h` : 'Needs a quest unlock first');
-      status = {cls:'lvl', text:`Lv ${l}`};
+      status = s === 'DEFENCE' && settings.defPure ? {cls:'pure', text:'Not for pures', title:'Defence stays at 1 on a pure'} : {cls:'lvl', text:`Lv ${l}`};
     }
     const hay = (it.name + ' ' + (it.sub || '') + ' ' + (it.entry ? it.entry.key : '')).toLowerCase();
     if(q && !hay.includes(q)) continue;
+    html += head; head = '';
     html += `<div class="lib-item${it.feature ? ' feature' : ''}" data-id="${esc(it.id)}">
       ${left}
       <div class="lib-main"><div class="lib-name">${esc(it.name)}</div><div class="lib-sub">${sub}</div></div>
@@ -799,7 +976,10 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
     mins = P.minutes;
     if(settings.variety && newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
   }
-  if(!newTasks.length){ toast(`${label}: already complete at that point in the plan`); return; }
+  /* Pure: nothing that trains Defence, gives or needs Defence XP, or fights on Defence goes in */
+  let pureOut = 0;
+  if(settings.defPure){ const n = newTasks.length; newTasks = newTasks.filter(t => !pureReason(t.raw, start)); pureOut = n - newTasks.length; }
+  if(!newTasks.length){ toast(pureOut ? `${label}: not for pures (gives or needs Defence XP)` : `${label}: already complete at that point in the plan`, pureOut ? 'warn' : ''); return; }
   pushUndo();
   tasks.splice(pos, 0, ...newTasks);
   highlightIdx = pos;
@@ -807,7 +987,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   const earlier = sim.rows.slice(0, pos).filter(r => r.issues.length).length;
   toast((settings.autofill
     ? `${label}: added ${newTasks.length} task${newTasks.length === 1 ? '' : 's'} (about ${fmtTime(mins)})`
-    : `${label}: added`) + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
+ : `${label}: added`) + (pureOut ? `; ${pureOut} Defence task${pureOut === 1 ? '' : 's'} left out (Pure)` : '') + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
     earlier ? 'warn' : '');
 }
 
@@ -827,11 +1007,17 @@ function onLibClick(id){
         return;
       }
     }
+    if(settings.defPure && !settings.autofill){
+      const ok = t => !pureReason(t.raw || DB[t.key].raw, sim.end);
+      planAndInsert({targets:targets.filter(ok), skills:skills.filter(s => s.skill !== 'DEFENCE'), acts:acts.filter(ok), label:p.name});
+      return;
+    }
     planAndInsert({targets, skills, acts, label:p.name});
     return;
   }
   if(id.startsWith('skill:')){
     const s = id.split(':')[1];
+    if(s === 'DEFENCE' && settings.defPure){ toast('Defence stays at 1 on a pure: not added', 'warn'); return; }
     openParam({title:`Train ${SKILL_LABEL(s)}`, desc: settings.autofill
       ? 'Training is split at gear and method milestones and capped at the max task length. Quest unlocks are added when they save time.'
       : 'Adds a single SKILL task.', kind:'level', value:Math.min(99, lvl(sim.end, s) + 10),
@@ -855,7 +1041,7 @@ function onLibClick(id){
   }
   if(sim.end.done.has(e.key)){ toast(`${e.name} is already in the plan`); return; }
   if(e.noIron && settings.mode === 'iron'){ toast(`${e.name} is not possible on an ironman: imp beads only drop from imps`, 'warn'); return; }
-  if(settings.defPure && settings.autofill){ const b = pureBlocked(e.key, sim.end); if(b){ toast(b === e.key ? `${e.name} gives Defence XP: not added on a pure` : `${e.name} needs ${DB[b].name}, which gives Defence XP: not added on a pure`, 'warn'); return; } }
+  if(settings.defPure){ const why = pureReason(e.raw || e.key, sim.end); if(why){ pureToast(e.name, why); return; } }
   planAndInsert({targets:[{key:e.key, why:`Goal: ${e.name}`}], label:e.name});
 }
 
@@ -1004,7 +1190,7 @@ function generateFromGoals(){
   const gen = spread(P.out, start, replace ? [] : recentSkills(tasks.length));
   pushHistory(gen.map(t => t.raw));
   pushUndo();
-  if(replace) tasks = gen.slice(); else tasks.push(...gen);
+  if(replace){ tasks = gen.slice(); resetViews(); } else tasks.push(...gen);
   highlightIdx = replace ? 0 : tasks.length - gen.length;
   renderAll();
   toast(`Generated ${P.out.length} tasks, about ${fmtTime(P.minutes)}`);
@@ -1216,8 +1402,10 @@ function openEdit(i){
 function saveEdit(){
   const v = $('#editInput').value.trim();
   if(!v || editIdx < 0) return;
+  const bad = settings.defPure && pureReason(v, sim.states[editIdx] || sim.end);
+  if(bad){ pureToast(titleText(parseRaw(v)), bad); return; }
   pushUndo();
-  tasks[editIdx] = {raw:v, why:$('#editWhy').value.trim()};
+  tasks[editIdx] = {raw:v, why:$('#editWhy').value.trim(), uid:tasks[editIdx].uid};
   highlightIdx = editIdx;
   closeModal('#editModal');
   renderAll();
@@ -1235,8 +1423,10 @@ function openInsert(i, dir){
 function confirmInsert(){
   const raw = $('#insertInput').value.trim();
   if(!raw) return;
-  closeModal('#insertModal');
   const p = parseRaw(raw);
+  const bad = settings.defPure && pureReason(raw, sim.states[insertAt] || sim.end);
+  if(bad){ pureToast(titleText(p), bad); return; }
+  closeModal('#insertModal');
   if(settings.autofill){
     if(p.entry && (p.kind === 'QUEST' || p.kind === 'DIARY' || p.kind === 'MILESTONE')){ planAndInsert({targets:[{key:p.key, raw, why:''}], label:p.entry.name, at:insertAt}); return; }
     if(p.kind === 'SKILL' && p.skill && p.level){ planAndInsert({skills:[{skill:p.skill, level:p.level, why:`Goal: ${p.level} ${SKILL_LABEL(p.skill)}`}], label:titleText(p), at:insertAt}); return; }
@@ -1259,11 +1449,18 @@ function doImport(mode){
   const lines = parseLines($('#importText').value);
   if(!lines.length){ toast('Paste a task list first'); return; }
   pushUndo();
-  const list = lines.map(raw => ({raw, why:''}));
-  if(mode === 'replace') tasks = list; else tasks.push(...list);
+  let list = lines.map(raw => ({raw, why:''}));
+  let left = 0;
+  if(settings.defPure){
+    /* a pure list takes no Defence tasks */
+    const S0 = mode === 'replace' ? startState() : sim.end, n = list.length;
+    list = list.filter(t => !pureReason(t.raw, S0));
+    left = n - list.length;
+  }
+  if(mode === 'replace'){ tasks = list; resetViews(); } else tasks.push(...list);
   closeModal('#importModal');
   renderAll();
-  toast(`Loaded ${list.length} tasks`);
+  toast(`Loaded ${list.length} tasks${left ? `; ${left} left out (they give or need Defence XP, and Pure is on)` : ''}`, left ? 'warn' : '');
 }
 function openExport(){
   $('#exportText').value = tasks.map(t => t.raw).join('\n');
@@ -1404,19 +1601,18 @@ function bind(){
   /* Toolbar */
   $('#autofillToggle').addEventListener('change', e => { settings.autofill = e.target.checked; save(); renderLibrary(); toast(settings.autofill ? 'Autofill on: goals load full optimized task lists' : 'Autofill off: clicks add single tasks'); });
   $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
-    const wasHc = isHardcore();
-    settings.mode = b.dataset.mode === 'hcim' ? 'iron' : b.dataset.mode;
-    settings.hardcore = b.dataset.mode === 'hcim';
-    renderAll();
-    if(isHardcore() && !wasHc) applyOpener();
-    if(!isHardcore() && wasHc && tasks.some(t => t.hc)){ tasks.forEach(t => delete t.hc); save(); toast('Hardcore off: the opener tasks are now normal tasks'); }
-    if(settings.acquire){ const d = refreshAcquires(settings.mode === 'iron'); if(d) toast(d > 0 ? `Added ${d} ACQUIRE tasks for quest items` : `Removed ${-d} ACQUIRE tasks (main account)`); } });
+    const res = goView(b.dataset.mode + (settings.defPure ? '+pure' : ''));
+    if(!res) return;
+    const name = {main:'Main', iron:'Ironman', hcim:'Hardcore ironman'}[modeName()];
+    const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
+    if(what) toast(`${name} view: ${what}. ${res.restored ? 'Restored as you left it.' : 'Switching back restores the list.'}`);
+    else if(modeName() === 'hcim' && !tasks.length) toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); });
   $('#varietySel').addEventListener('change', e => { settings.variety = +e.target.value; save(); });
   $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#importBtn').addEventListener('click', () => { $('#importText').value = ''; openModal('#importModal'); setTimeout(() => $('#importText').focus(), 20); });
   $('#exportBtn').addEventListener('click', openExport);
-  $('#clearBtn').addEventListener('click', () => { if(!tasks.length) return; pushUndo(); tasks = []; renderAll(); toast('List cleared. Undo is available.'); });
+  $('#clearBtn').addEventListener('click', () => { if(!tasks.length) return; pushUndo(); tasks = []; resetViews(); renderAll(); toast('List cleared. Undo is available.'); });
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
@@ -1441,8 +1637,11 @@ function bind(){
     tasks = addAcquires(tasks, startState(), opts());
     renderAll();
     toast(settings.gatherFirst ? 'Quest items now gathered up front. Undo is available.' : 'Quest items now gathered right before each quest. Undo is available.'); });
-  $('#pureToggle').addEventListener('change', e => { settings.defPure = e.target.checked; renderAll();
-    toast(settings.defPure ? 'Pure on: no Defence training, no Defence XP from quests or lamps' : 'Pure off'); });
+  $('#pureToggle').addEventListener('change', e => {
+    const res = goView(modeName() + (e.target.checked ? '+pure' : ''));
+    if(!res) return;
+    if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
+    else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
   $('#set_questPref').addEventListener('change', e => { settings.questPref = e.target.value; save(); });
 
   /* Skill window */
@@ -1736,24 +1935,21 @@ function shuffleList(){
 }
 
 
-/* Switching an existing list to Hardcore: put the opener in front and drop what it replaces */
-function applyOpener(){
-  if(!tasks.length){ toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); return; }
-  if(tasks.some(t => t.hc)) return;
+/* Switching an existing list to Hardcore: put the opener in front and drop what it replaces
+   (recorded by viewStep, so switching back puts them back) */
+function openerInto(){
+  if(!tasks.length || tasks.some(t => t.hc)) return false;
   const start = startState();
   const P = createPlanner(start, opts({variety:0}));
   emitOpener(P);
   const keys = new Set(P.out.map(t => parseRaw(t.raw).key).filter(Boolean));
   const rest = tasks.filter(t => { const p = parseRaw(t.raw); return !(p.kind === 'QUEST' && keys.has(p.key)); });
-  let list = P.out.concat(rest);
-  if(settings.acquire) list = addAcquires(list, start, opts());
+  let list = P.out.concat(rest);   /* ACQUIRE tasks: normalizeView, after this */
   const s2 = simulate(list, start, opts());
   list = list.filter((t, i) => !(s2.rows[i].p.kind === 'SKILL' && s2.rows[i].redundant && !t.hc));
-  pushUndo();
   tasks = list;
   highlightIdx = 0;
-  renderAll();
-  toast('Hardcore: 9 Magic and Witch\'s House now come first. Undo is available.');
+  return true;
 }
 
 /* ---- Click sounds: real key recordings (NK Cream, from Mechvibes; KEY_SOUNDS in sounds.js), played

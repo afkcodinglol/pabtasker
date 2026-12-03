@@ -104,6 +104,8 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .status.pure{color:#fca5a5;background:rgba(240,99,99,.1)}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
+.lib-head{padding:10px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.lib-head:first-child{padding-top:2px}
 .lib-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lib-sort .lib-sort-sel{height:30px;flex:1 1 150px;min-width:150px;max-width:220px;cursor:pointer}
 .cx-wrap{position:relative;margin-left:auto}
@@ -161,6 +163,8 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .skill-title{display:inline-flex;align-items:center;gap:6px}
 .skill-title .lv{color:var(--gold)}
 .sk-lg{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
+.task-sprite{flex-shrink:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.card-title .task-sprite{width:24px;height:24px}
 .sk-xs{width:15px;height:15px;object-fit:contain;image-rendering:pixelated;vertical-align:-3px}
 .why-line{display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--gold);min-width:0}
 .why-line svg{flex-shrink:0}
@@ -546,8 +550,8 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="panel-head">
       <div class="panel-title"><span>Library</span></div>
       <div class="tabs" id="libTabs">
-        <button data-tab="goals">Goals</button><button data-tab="quests">Quests</button><button data-tab="diaries">Diaries</button>
-        <button data-tab="skills">Skills</button><button data-tab="activities">Activities</button>
+        <button data-tab="quests">Quests</button><button data-tab="skills">Skills</button><button data-tab="diaries">Diaries</button>
+        <button data-tab="milestones">Milestones</button><button data-tab="repeating">Repeating</button>
       </div>
       <div class="search"><input id="libSearch" placeholder="Search the library"></div>
       <div class="lib-sort" id="libSortWrap"><span class="tb-label">Order</span>
@@ -740,6 +744,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 <script src="js/engine.js"></script>
 <script src="js/items.js"></script>
 <script src="js/sounds.js"></script>
+<script src="js/sprites.js"></script>
 <script src="js/ui.js"></script>
 <script>
   /* Static icons */

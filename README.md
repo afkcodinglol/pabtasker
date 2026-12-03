@@ -12,7 +12,7 @@ Use it online at **https://afkcodinglol.github.io/pabtasker/**, or run it offlin
 
 1. Download `TaskSequencer.html` (from the latest release or this repository) and open it in any modern browser.
 2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure toggle).
-3. Click goals in the library (quests, diaries, milestones, minigames) or set end-goal levels in the skill panel.
+3. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating) or set end-goal levels in the skill panel.
 4. Run **Optimize**, then **Export** and paste the list into your account builder.
 
 Your list and settings are saved in the browser's local storage.
@@ -124,11 +124,26 @@ something switches on, the spacebar when it switches off). Turn it off in Planne
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.
 - **Pure mode**: never trains Defence, never puts a lamp on it, and skips quests that give Defence XP.
+  With Pure on, nothing that isn't for pures can go on the list: library clicks, inserts, edits and
+  imports that train Defence, give or need Defence XP, or fight on the Defence style are refused (an
+  import leaves those lines out and says how many).
+- **Account views**: Main, Ironman and Hardcore, each with or without Pure, are views of the same list.
+  Switching sets aside what the new view can't use (ACQUIRE tasks on a main, Imp Catcher on an ironman,
+  Defence tasks on a pure, the tasks the hardcore opener replaces) and adds what it needs, and remembers
+  both. Switching back restores the list exactly as it was; tasks you added or removed in between are
+  kept. The views form a tree with Ironman in the middle, so Hardcore to Main goes through Ironman.
 - **Optimize, Shuffle and Variety**: optimize rebuilds the list from the tasks you added (everything the planner
   added is planned again with your current settings) and shows a summary of the changes; shuffle
   reorders slightly without breaking requirements or adding time; variety picks between near-equal plans so
   lists differ from each other.
 - **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.
+- **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top), Skills,
+  Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows
+  gloves, Ancient Magicks and Prifddinas) and Repeating (farming and birdhouse runs, Kingdom of Miscellania,
+  minigames, and other repeatable tasks).
+- **Sprites**: every task and library entry shows an OSRS Wiki sprite: an item from each quest, each
+  diary's reward, the milestone or activity's item (Pest Control: a void helm, Wintertodt: a bruma torch),
+  and for ACQUIRE tasks the item being gathered. Skill tasks keep the skill icon.
 - **Library sorting and filters**: the quest list sorts A to Z, Z to A, by the wiki's Optimal or Optimal
   Ironman order, by release date (shown on each quest) or by quest points. The Combat XP menu shows only
   quests that give combat XP: all combat skills, or one skill (Attack, Strength, Defence, Hitpoints, Ranged,

@@ -104,6 +104,8 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .status.pure{color:#fca5a5;background:rgba(240,99,99,.1)}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
+.lib-head{padding:10px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.lib-head:first-child{padding-top:2px}
 .lib-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lib-sort .lib-sort-sel{height:30px;flex:1 1 150px;min-width:150px;max-width:220px;cursor:pointer}
 .cx-wrap{position:relative;margin-left:auto}
@@ -161,6 +163,8 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .skill-title{display:inline-flex;align-items:center;gap:6px}
 .skill-title .lv{color:var(--gold)}
 .sk-lg{width:20px;height:20px;object-fit:contain;image-rendering:pixelated}
+.task-sprite{flex-shrink:0;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.card-title .task-sprite{width:24px;height:24px}
 .sk-xs{width:15px;height:15px;object-fit:contain;image-rendering:pixelated;vertical-align:-3px}
 .why-line{display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--gold);min-width:0}
 .why-line svg{flex-shrink:0}
@@ -502,7 +506,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.25</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 07:17</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder <span class="ver" title="Version (goes up by one with every update)">v1.26</span></h1><p><span class="tagline">Goal-based task lists using the wiki optimal quest order </span><span class="build">Build 2026-12-03 08:59</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -546,8 +550,8 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="panel-head">
       <div class="panel-title"><span>Library</span></div>
       <div class="tabs" id="libTabs">
-        <button data-tab="goals">Goals</button><button data-tab="quests">Quests</button><button data-tab="diaries">Diaries</button>
-        <button data-tab="skills">Skills</button><button data-tab="activities">Activities</button>
+        <button data-tab="quests">Quests</button><button data-tab="skills">Skills</button><button data-tab="diaries">Diaries</button>
+        <button data-tab="milestones">Milestones</button><button data-tab="repeating">Repeating</button>
       </div>
       <div class="search"><input id="libSearch" placeholder="Search the library"></div>
       <div class="lib-sort" id="libSortWrap"><span class="tb-label">Order</span>
@@ -4627,6 +4631,136 @@ const KEY_SOUNDS = {
 
 </script>
 <script>
+/* OSRS Wiki sprites for the tasks (file names under oldschool.runescape.wiki/images/, each checked to
+   exist): an item from each quest, the reward of each diary, the item of each milestone and activity
+   (Pest Control: a void helm), and for ACQUIRE tasks the item being gathered. Skill tasks use the skill icon. */
+const TASK_SPRITES = {
+  "QUEST:COOKS_ASSISTANT":"Egg", "QUEST:DORICS_QUEST":"Clay", "QUEST:DRUIDIC_RITUAL":"Enchanted_beef",
+  "QUEST:IMP_CATCHER":"Black_bead", "QUEST:DWARF_CANNON":"Cannon_base", "QUEST:NATURAL_HISTORY_QUIZ":"Antique_lamp",
+  "QUEST:ROMEO_AND_JULIET":"Cadava_berries", "QUEST:SEA_SLUG":"Swamp_paste", "QUEST:SHEEP_SHEARER":"Ball_of_wool",
+  "QUEST:THE_FEUD":"Oak_blackjack", "QUEST:WITCHS_HOUSE":"Cheese", "QUEST:WITCHS_POTION":"Eye_of_newt",
+  "QUEST:BLACK_KNIGHTS_FORTRESS":"Cabbage", "QUEST:GERTRUDES_CAT":"Doogle_leaves", "QUEST:HORROR_FROM_THE_DEEP":"Rusty_casket",
+  "QUEST:ELEMENTAL_WORKSHOP_I":"Elemental_shield", "QUEST:DEATH_PLATEAU":"Climbing_boots", "QUEST:TROLL_STRONGHOLD":"Cell_key_1",
+  "QUEST:X_MARKS_THE_SPOT":"Spade", "QUEST:BARCRAWL":"Barcrawl_card", "QUEST:CLIENT_OF_KOUREND":"Kharedst's_memoirs",
+  "QUEST:THE_RESTLESS_GHOST":"Ghostspeak_amulet", "QUEST:RUNE_MYSTERIES":"Air_talisman", "QUEST:VAMPYRE_SLAYER":"Garlic",
+  "QUEST:WATERFALL_QUEST":"Glarial's_amulet", "QUEST:PLAGUE_CITY":"Gas_mask", "QUEST:BIOHAZARD":"Pigeon_cage",
+  "QUEST:THE_KNIGHTS_SWORD":"Blurite_sword", "QUEST:ERNEST_THE_CHICKEN":"Oil_can", "QUEST:MONKS_FRIEND":"Child's_blanket",
+  "QUEST:FIGHT_ARENA":"Khazard_helmet", "QUEST:TREE_GNOME_VILLAGE":"Gnome_amulet", "QUEST:PRIEST_IN_PERIL":"Wolfbane",
+  "QUEST:NATURE_SPIRIT":"Silver_sickle_(b)", "QUEST:RFD_COOK":"Chef's_hat", "QUEST:RFD_DWARF":"Dwarven_rock_cake_(hot)",
+  "QUEST:FISHING_CONTEST":"Giant_carp", "QUEST:A_PORCINE_OF_INTEREST":"Sourhog_foot", "QUEST:ANIMAL_MAGNETISM":"Ava's_attractor",
+  "QUEST:MERLINS_CRYSTAL":"Excalibur", "QUEST:HOLY_GRAIL":"Holy_grail", "QUEST:DRAGON_SLAYER_I":"Anti-dragon_shield",
+  "QUEST:LOST_CITY":"Dramen_staff", "QUEST:WHAT_LIES_BELOW":"Beacon_ring", "QUEST:THE_DIG_SITE":"Specimen_brush",
+  "QUEST:THE_GRAND_TREE":"Daconia_rock", "QUEST:GOBLIN_DIPLOMACY":"Goblin_mail", "QUEST:RFD_GOBLINS":"Slop_of_compromise",
+  "QUEST:FAIRYTALE_I":"Magic_secateurs", "QUEST:BONE_VOYAGE":"Unidentified_small_fossil", "QUEST:JUNGLE_POTION":"Snake_weed",
+  "QUEST:THE_ASCENT_OF_ARCEUUS":"Dark_essence_block", "QUEST:SHILO_VILLAGE":"Bone_beads",
+  "QUEST:ONE_SMALL_FAVOUR":"Steel_key_ring", "QUEST:MURDER_MYSTERY":"Criminal's_dagger", "QUEST:KINGS_RANSOM":"Hair_clip",
+  "QUEST:THE_TOURIST_TRAP":"Desert_shirt", "QUEST:TEMPLE_OF_IKOV":"Staff_of_Armadyl", "QUEST:DESERT_TREASURE_I":"Ice_diamond",
+  "QUEST:THE_FREMENNIK_TRIALS":"Enchanted_lyre", "QUEST:OBSERVATORY_QUEST":"Molten_glass", "QUEST:DEMON_SLAYER":"Silverlight",
+  "QUEST:UNDERGROUND_PASS":"Iban's_staff", "QUEST:THE_GOLEM":"Statuette_(The_Golem)", "QUEST:SHADOW_OF_THE_STORM":"Darklight",
+  "QUEST:GHOSTS_AHOY":"Ectophial", "QUEST:MAKING_HISTORY":"Enchanted_key", "QUEST:MOUNTAIN_DAUGHTER":"Bearhead",
+  "QUEST:HAZEEL_CULT":"Hazeel_scroll", "QUEST:CHILDREN_OF_THE_SUN":"Sun-kissed_bones", "QUEST:PRINCE_ALI_RESCUE":"Wig",
+  "QUEST:ICTHLARINS_LITTLE_HELPER":"Embalming_manual", "QUEST:ENTER_THE_ABYSS":"Small_pouch",
+  "QUEST:TEMPLE_OF_THE_EYE":"Guardian_fragments", "QUEST:CREATURE_OF_FENKENSTRAIN":"Marble_amulet",
+  "QUEST:THE_DEPTHS_OF_DESPAIR":"Dark_totem", "QUEST:THE_QUEEN_OF_THIEVES":"Lockpick",
+  "QUEST:ENLIGHTENED_JOURNEY":"Origami_balloon", "QUEST:SHEEP_HERDER":"Cattleprod", "QUEST:BIG_CHOMPY_BIRD_HUNTING":"Ogre_bow",
+  "QUEST:RFD_OGRE":"Cooked_chompy", "QUEST:RFD_EVIL_DAVE":"Spicy_stew", "QUEST:RFD_PIRATE":"Cooked_fishcake",
+  "QUEST:RFD_GUIDE":"Cake", "QUEST:RFD_MONKEY":"Stuffed_snake", "QUEST:RFD_AMIK_VARZE":"Brulee_supreme",
+  "QUEST:RFD_CULINAROMANCER":"Barrows_gloves", "QUEST:SHIELD_OF_ARRAV":"Phoenix_crossbow", "QUEST:HEROES_QUEST":"Amulet_of_glory",
+  "QUEST:TOWER_OF_LIFE":"Hard_hat", "QUEST:CLOCK_TOWER":"Red_cog", "QUEST:TRIBAL_TOTEM":"Totem", "QUEST:WATCHTOWER":"Ogre_relic",
+  "QUEST:GETTING_AHEAD":"Clay_head", "QUEST:PIRATES_TREASURE":"Karamjan_rum", "QUEST:SCORPION_CATCHER":"Scorpion_cage_(empty)",
+  "QUEST:THE_CORSAIR_CURSE":"Tinderbox", "QUEST:FAMILY_CREST":"Goldsmith_gauntlets", "QUEST:THE_GARDEN_OF_DEATH":"Strange_book",
+  "QUEST:MONKEY_MADNESS_I":"Dragon_scimitar", "QUEST:THE_FORSAKEN_TOWER":"Dynamite", "QUEST:HAUNTED_MINE":"Salve_amulet",
+  "QUEST:TALE_OF_THE_RIGHTEOUS":"Antique_lamp", "QUEST:SLEEPING_GIANTS":"Kovac's_grog", "QUEST:TROLL_ROMANCE":"Trollweiss",
+  "QUEST:THE_LOST_TRIBE":"Silverware", "QUEST:RECRUITMENT_DRIVE":"Initiate_sallet", "QUEST:DEATH_ON_THE_ISLE":"Antique_lamp",
+  "QUEST:WANTED":"Commorb", "QUEST:TWILIGHTS_PROMISE":"Antique_lamp", "QUEST:REGICIDE":"Crystal_teleport_seed",
+  "QUEST:ROVING_ELVES":"Crystal_bow", "QUEST:MOURNINGS_END_PART_I":"Mourner_top", "QUEST:MOURNINGS_END_PART_II":"Death_talisman",
+  "QUEST:ETHICALLY_ACQUIRED_ANTIQUITIES":"Antique_lamp", "QUEST:DADDYS_HOME":"Plank", "QUEST:LUNAR_DIPLOMACY":"Lunar_helm",
+  "QUEST:IN_SEARCH_OF_THE_MYREQUE":"Druid_pouch", "QUEST:IN_AID_OF_THE_MYREQUE":"Silver_sickle",
+  "QUEST:THRONE_OF_MISCELLANIA":"Royal_crown", "QUEST:ROYAL_TROUBLE":"Royal_sceptre",
+  "QUEST:THE_HAND_IN_THE_SAND":"Bucket_of_sand", "QUEST:ZOGRE_FLESH_EATERS":"Comp_ogre_bow", "QUEST:RUM_DEAL":"Holy_wrench",
+  "QUEST:CABIN_FEVER":"Pirate_bandana_(white)", "QUEST:THE_EYES_OF_GLOUPHRIE":"Crystal_saw",
+  "QUEST:THE_SLUG_MENACE":"Proselyte_sallet", "QUEST:BELOW_ICE_MOUNTAIN":"Antique_lamp", "QUEST:EADGARS_RUSE":"Goutweed",
+  "QUEST:GARDEN_OF_TRANQUILLITY":"Trolley", "QUEST:A_SOULS_BANE":"Antique_lamp", "QUEST:SHADOWS_OF_CUSTODIA":"Antique_lamp",
+  "QUEST:MONKEY_MADNESS_II":"Heavy_ballista", "QUEST:TAI_BWO_WANNAI_TRIO":"Raw_karambwan",
+  "QUEST:BARBARIAN_TRAINING":"Barbarian_rod", "QUEST:THE_FREMENNIK_ISLES":"Helm_of_Neitiznot", "QUEST:PANDEMONIUM":"Sailing_icon",
+  "QUEST:PRYING_TIMES":"Sailing_icon", "QUEST:CURRENT_AFFAIRS":"Sailing_icon", "QUEST:TROUBLED_TORTUGANS":"Sailing_icon",
+  "QUEST:MA1":"Saradomin_cape", "QUEST:MA2":"Saradomin_cape", "QUEST:SONG_OF_THE_ELVES":"Enhanced_crystal_teleport_seed",
+  "QUEST:DARKNESS_OF_HALLOWVALE":"Vyre_noble_top", "QUEST:DEVIOUS_MINDS":"Bow-sword", "QUEST:COLD_WAR":"Clockwork_suit",
+  "QUEST:MY_ARMS_BIG_ADVENTURE":"Ugthanki_dung", "QUEST:SWAN_SONG":"Raw_monkfish", "QUEST:EAGLES_PEAK":"Box_trap",
+  "QUEST:AT_FIRST_LIGHT":"Antique_lamp", "QUEST:ENAKHRAS_LAMENT":"Camulet", "QUEST:SPIRITS_OF_THE_ELID":"Waterskin(4)",
+  "QUEST:A_RUFF_SITUATION":"Antique_lamp", "QUEST:CRAB_QUEST":"Antique_lamp", "QUEST:RIBBITING_TALE":"Antique_lamp",
+  "QUEST:TEARS_OF_GUTHIX":"Stone_bowl", "QUEST:RAG_AND_BONE_MAN_I":"Bones", "QUEST:THE_IDES_OF_MILK":"Bucket_of_milk",
+  "QUEST:FALLEN_FROM_GRACE":"Antique_lamp", "QUEST:FAIRYTALE_II":"Queen's_secateurs", "QUEST:MEAT_AND_GREET":"Antique_lamp",
+  "QUEST:A_TAIL_OF_TWO_CATS":"Doctor's_hat", "QUEST:DEFENDER_OF_VARROCK":"Antique_lamp",
+  "QUEST:MUDFOOTS_BIG_ADVENTURE":"Antique_lamp", "QUEST:A_SHELL_OF_A_FRIEND":"Antique_lamp",
+  "QUEST:SKIPPY_AND_THE_MOGRES":"Hangover_cure", "QUEST:DEATH_TO_THE_DORGESHUUN":"Dorgeshuun_crossbow",
+  "QUEST:GRIM_TALES":"Dwarven_helmet", "QUEST:MAKING_FRIENDS_WITH_MY_ARM":"Antique_lamp",
+  "QUEST:LAIR_OF_TARN_RAZORLOR":"Tarn's_diary", "DIARY:ARDOUGNE_EASY":"Ardougne_cloak_1",
+  "DIARY:ARDOUGNE_MEDIUM":"Ardougne_cloak_2", "DIARY:LUMBRIDGE_EASY":"Explorer's_ring_1",
+  "DIARY:LUMBRIDGE_MEDIUM":"Explorer's_ring_2", "DIARY:VARROCK_EASY":"Varrock_armour_1", "DIARY:VARROCK_MEDIUM":"Varrock_armour_2",
+  "DIARY:KARAMJA_EASY":"Karamja_gloves_1", "DIARY:KARAMJA_MEDIUM":"Karamja_gloves_2", "DIARY:KOUREND_EASY":"Rada's_blessing_1",
+  "DIARY:KOUREND_MEDIUM":"Rada's_blessing_2", "DIARY:FALADOR_EASY":"Falador_shield_1", "DIARY:WESTERN_EASY":"Western_banner_1",
+  "DIARY:MORYTANIA_EASY":"Morytania_legs_1", "DIARY:MORYTANIA_MEDIUM":"Morytania_legs_2",
+  "DIARY:KANDARIN_EASY":"Kandarin_headgear_1", "DIARY:FREMENNIK_EASY":"Fremennik_sea_boots_1",
+  "MILESTONE:DRAGON_DEFENDER":"Dragon_defender", "MILESTONE:RUNE_DEFENDER":"Rune_defender",
+  "MILESTONE:FAIRY_RINGS":"Fairy_ring_icon", "MILESTONE:UNLOCK_PIETY":"Piety", "MILESTONE:ROGUES_OUTFIT":"Rogue_mask",
+  "MILESTONE:ROCK_CAKE":"Dwarven_rock_cake_(hot)", "MILESTONE:BLACK_MASK":"Black_mask", "IRON_STARTER_PART1":"Ironman_chat_badge",
+  "MINIGAME:WINTERTODT":"Bruma_torch", "MINIGAME:MLM":"Prospector_helmet", "MINIGAME:GF":"Colossal_blade",
+  "MINIGAME:LIBRARY":"Dark_manuscript", "MINIGAME:RUMOURS":"Guild_hunter_headwear",
+  "MINIGAME:HUNTER_RUMOURS":"Guild_hunter_headwear", "MINIGAME:VALE_TOTEMS":"Fletching_knife", "MINIGAME:MTA":"Master_wand",
+  "MINIGAME:PEST_CONTROL":"Void_melee_helm", "REPEATING:BIRDHOUSES":"Bird_house", "REPEATING:TREE_RUNS":"Magic_sapling",
+  "REPEATING:HERB_RUNS":"Grimy_ranarr_weed", "REPEATING:SEAWEED_RUNS":"Giant_seaweed", "REPEATING:HOP_RUNS":"Hammerstone_hops",
+  "REPEATING:COMPOST_RUNS":"Ultracompost", "REPEATING:HESPORI":"Bottomless_compost_bucket", "REPEATING:TOG":"Stone_bowl",
+  "REPEATING:KINGDOM":"Coins_10000", "HUNTER_FARM":"Red_chinchompa", "SLAYER_FARM":"Enchanted_gem", "SKILL:COOKING:BANK":"Shark",
+  "ACQUIRE":"Inventory"
+};
+/* every ACQUIRE item's sprite file (some are not just the item name: stack sizes, doses, a bronze pickaxe for any pickaxe) */
+const ITEM_SPRITES = {
+  "Hammer":"Hammer", "Chisel":"Chisel", "Knife":"Knife", "Spade":"Spade", "Pickaxe":"Bronze_pickaxe", "Axe":"Bronze_axe",
+  "Saw":"Saw", "Needle":"Needle", "Thread":"Thread", "Pestle and mortar":"Pestle_and_mortar", "Tinderbox":"Tinderbox",
+  "Rake":"Rake", "Seed dibber":"Seed_dibber", "Secateurs":"Secateurs", "Watering can":"Watering_can",
+  "Gardening trowel":"Gardening_trowel", "Shears":"Shears", "Fishing rod":"Fishing_rod", "Small fishing net":"Small_fishing_net",
+  "Lobster pot":"Lobster_pot", "Cake tin":"Cake_tin", "Steel pickaxe":"Steel_pickaxe", "Steel axe":"Steel_axe", "Bucket":"Bucket",
+  "Pot":"Pot", "Bowl":"Bowl", "Vial":"Vial", "Vial of water":"Vial_of_water", "Bucket of water":"Bucket_of_water",
+  "Jug of water":"Jug_of_water", "Rope":"Rope", "Feather":"Feather", "Fishing bait":"Fishing_bait", "Eye of newt":"Eye_of_newt",
+  "Cheese":"Cheese", "Silk":"Silk", "Unlit candle":"Unlit_candle", "Plant cure":"Plant_cure", "Air rune":"Air_rune",
+  "Water rune":"Water_rune", "Earth rune":"Earth_rune", "Fire rune":"Fire_rune", "Mind rune":"Mind_rune",
+  "Chaos rune":"Chaos_rune", "Death rune":"Death_rune", "Law rune":"Law_rune", "Nature rune":"Nature_rune",
+  "Cosmic rune":"Cosmic_rune", "Blood rune":"Blood_rune", "Beer":"Beer", "Asgarnian ale":"Asgarnian_ale",
+  "Wizard's mind bomb":"Wizard's_mind_bomb", "Vodka":"Vodka", "Karamjan rum":"Karamjan_rum", "Shantay pass":"Shantay_pass_(item)",
+  "Desert shirt":"Desert_shirt", "Desert robe":"Desert_robe", "Desert boots":"Desert_boots", "Bronze med helm":"Bronze_med_helm",
+  "Iron chainbody":"Iron_chainbody", "Swamp paste":"Swamp_paste", "Oak longbow":"Oak_longbow", "Willow longbow":"Willow_longbow",
+  "Bread":"Bread", "Cake":"Cake", "Pot of flour":"Pot_of_flour", "Cabbage":"Cabbage", "Onion":"Onion", "Lemon":"Lemon",
+  "Raw chicken":"Raw_chicken", "Stew":"Stew", "Papyrus":"Papyrus", "Bag of salt":"Bag_of_salt", "Empty sack":"Empty_sack",
+  "Seaweed":"Seaweed", "Compost":"Compost", "Raw cod":"Raw_cod", "Raw sardine":"Raw_sardine", "Raw mackerel":"Raw_mackerel",
+  "Raw tuna":"Raw_tuna", "Raw shark":"Raw_shark", "Pink skirt":"Pink_skirt", "Fake beard":"Fake_beard",
+  "Kharidian headpiece":"Kharidian_headpiece", "Bolt of cloth":"Bolt_of_cloth", "Bronze axe":"Bronze_axe",
+  "Steel longsword":"Steel_longsword", "Steel mace":"Steel_mace", "Steel warhammer":"Steel_warhammer",
+  "Steel dagger":"Steel_dagger", "Black dagger":"Black_dagger", "Mithril 2h sword":"Mithril_2h_sword",
+  "Black full helm":"Black_full_helm", "Black platebody":"Black_platebody", "Black platelegs":"Black_platelegs",
+  "Steel platebody":"Steel_platebody", "Steel platelegs":"Steel_platelegs", "Cooked meat":"Cooked_meat", "Cup of tea":"Cup_of_tea",
+  "Spice":"Spice", "Iron spear":"Iron_spear", "Mithril axe":"Mithril_axe", "Steel full helm":"Steel_full_helm",
+  "Potato seed":"Potato_seed_5", "Onion seed":"Onion_seed_5", "Cabbage seed":"Cabbage_seed_5", "Marigold seed":"Marigold_seed_5",
+  "Clay":"Clay", "Copper ore":"Copper_ore", "Tin ore":"Tin_ore", "Iron ore":"Iron_ore", "Coal":"Coal", "Gold ore":"Gold_ore",
+  "Granite":"Granite_(500g)", "Uncut opal":"Uncut_opal", "Bronze bar":"Bronze_bar", "Iron bar":"Iron_bar",
+  "Silver bar":"Silver_bar", "Steel bar":"Steel_bar", "Gold bar":"Gold_bar", "Mithril bar":"Mithril_bar",
+  "Steel nails":"Steel_nails", "Logs":"Logs", "Oak logs":"Oak_logs", "Willow logs":"Willow_logs", "Maple logs":"Maple_logs",
+  "Yew logs":"Yew_logs", "Magic logs":"Magic_logs", "Redwood logs":"Redwood_logs", "Molten glass":"Molten_glass",
+  "Leather":"Leather", "Hard leather":"Hard_leather", "Gold ring":"Gold_ring", "Holy symbol":"Holy_symbol",
+  "Sapphire amulet":"Sapphire_amulet", "Bow string":"Bow_string", "Guam leaf":"Guam_leaf", "Guam potion (unf)":"Guam_potion_(unf)",
+  "Attack potion":"Attack_potion(4)", "Marrentill":"Marrentill", "Marrentill potion (unf)":"Marrentill_potion_(unf)",
+  "Antipoison":"Antipoison(4)", "Harralander":"Harralander", "Harralander potion (unf)":"Harralander_potion_(unf)",
+  "Restore potion":"Restore_potion(4)", "Ranarr potion (unf)":"Ranarr_potion_(unf)", "Defence potion":"Defence_potion(4)",
+  "Agility potion(4)":"Agility_potion(4)", "Arrow shaft":"Arrow_shaft_5", "Longbow (u)":"Longbow_(u)",
+  "Oak shortbow (u)":"Oak_shortbow_(u)", "Oak longbow (u)":"Oak_longbow_(u)", "Willow shortbow (u)":"Willow_shortbow_(u)",
+  "Willow longbow (u)":"Willow_longbow_(u)", "Maple shortbow (u)":"Maple_shortbow_(u)", "Maple longbow (u)":"Maple_longbow_(u)",
+  "Yew shortbow (u)":"Yew_shortbow_(u)", "Yew longbow (u)":"Yew_longbow_(u)", "Magic shortbow (u)":"Magic_shortbow_(u)",
+  "Magic longbow (u)":"Magic_longbow_(u)", "Shrimps":"Shrimps", "Cooked trout":"Trout", "Salmon":"Salmon",
+  "Raw shrimps":"Raw_shrimps", "Raw herring":"Raw_herring", "Tuna":"Tuna", "Bass":"Bass", "Swordfish":"Swordfish"
+};
+
+</script>
+<script>
 /* ==========================================================================
    OSRS Account Builder - interface
    ========================================================================== */
@@ -4661,6 +4795,21 @@ const QP_ICON = 'https://oldschool.runescape.wiki/images/Quest_point_icon.png';
 const CB_ICON = 'https://oldschool.runescape.wiki/images/Combat_icon.png';
 const LAMP_PICK = '(your pick)';
 const LAMP_ICON = 'https://oldschool.runescape.wiki/images/Lamp.png';
+/* ---- Task sprites (TASK_SPRITES and ITEM_SPRITES, in sprites.js) ---- */
+const spriteUrl = n => 'https://oldschool.runescape.wiki/images/' + encodeURI(n) + '.png';
+const ITEM_SPRITE_LC = Object.fromEntries(Object.entries(ITEM_SPRITES).map(([k, v]) => [k.toLowerCase(), v]));
+/* sprite for a task key (raw: for ACQUIRE tasks, whose sprite is the first item gathered); quests
+   without one get the quest icon */
+function spriteSrc(key, raw){
+  if(key === 'ACQUIRE'){
+    if(!raw || raw.length <= 8) return spriteUrl(TASK_SPRITES.ACQUIRE);
+    const name = raw.slice(8).split('&')[0].replace(/,.*$/, '').replace(/_/g, ' ').trim();
+    return spriteUrl(ITEM_SPRITE_LC[name.toLowerCase()] || name.replace(/ /g, '_'));
+  }
+  if(TASK_SPRITES[key]) return spriteUrl(TASK_SPRITES[key]);
+  return /^QUEST:/.test(key || '') ? QP_ICON : null;
+}
+const spriteTag = (src, cls) => src ? `<img src="${src}" class="${cls} task-sprite" alt="" onerror="this.remove()">` : '';
 function skillImg(s, cls){ return `<img src="${iconUrl(s)}" class="${cls || 'sk-xs'}" alt="${SKILL_LABEL(s)}" title="${SKILL_LABEL(s)}" onerror="this.replaceWith(document.createTextNode('${SKILL_LABEL(s)}'))">`; }
 function fmtTime(min){
   if(!isFinite(min)) return '?';
@@ -4675,7 +4824,7 @@ const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
-  genMode:'replace', skillTab:'projected', libTab:'goals', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
+  genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const QUEST_FACTOR = {strict:1, balanced:0.5, questfirst:0.3};
@@ -4685,6 +4834,7 @@ const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','D
 
 let settings = Object.assign({}, DEFAULTS);
 let tasks = [];
+let views = {list:[]};   /* see Views below */
 let undoStack = [];
 let sim = null;
 let highlightIdx = -1;
@@ -4699,6 +4849,8 @@ function load(){
          are separate sorts, and the Combat XP filter can be one skill ('ALL' = every combat skill) */
       if(!(d.settings || {}).libSortV2){ if(settings.libSort === 'optimal' && settings.mode !== 'main') settings.libSort = 'optimal_iron'; settings.libSortV2 = true; }
       if(settings.libCombat === true) settings.libCombat = 'ALL';
+      /* library tabs renamed: Goals went into Quests and Milestones, Activities became Repeating */
+      settings.libTab = {goals:'quests', activities:'repeating'}[settings.libTab] || settings.libTab;
       /* one time: lamp defaults added after the setting was saved (Shadow of the Storm on Ranged) */
       if(settings.lampCfg && settings.lampCfg.quests && !settings.lampV2){
         if(!('SHADOW_OF_THE_STORM' in settings.lampCfg.quests)) settings.lampCfg.quests.SHADOW_OF_THE_STORM = 'RANGED';
@@ -4711,6 +4863,7 @@ function load(){
       }
       tasks = Array.isArray(d.tasks) ? d.tasks.filter(t => t && t.raw) : [];
       tasks.forEach(t => { t.raw = fixAcquireRaw(t.raw); });
+      if(d.views && Array.isArray(d.views.list)) views = d.views;
       return;
     }
   }catch(e){}
@@ -4719,7 +4872,7 @@ function load(){
 let saveTimer = null;
 function save(){
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try{ localStorage.setItem(STORE_KEY, JSON.stringify({settings, tasks})); }catch(e){} }, 150);
+  saveTimer = setTimeout(() => { try{ localStorage.setItem(STORE_KEY, JSON.stringify({settings, tasks, views})); }catch(e){} }, 150);
 }
 function history(){ try{ return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); }catch(e){ return []; } }
 function pushHistory(seq){
@@ -4744,6 +4897,144 @@ function opts(extra){
 }
 function recOn(){ return settings.mode === 'iron' || !!settings.enforceRec; }
 function startState(){ return newState(settings.startMode === 'custom' ? settings.startLevels : null); }
+
+/* Pure accounts: why a task can't go on the list ('' when it can). S: the account at that point. */
+function pureReason(raw, S){
+  const p = parseRaw(raw);
+  if(p.kind === 'STARTER') return '';
+  if(p.kind === 'SKILL' && p.skill === 'DEFENCE') return 'trains Defence';
+  if(p.entry && p.key !== 'ACQUIRE'){ const b = pureBlocked(p.key, S); if(b) return b === p.key ? 'gives Defence XP or needs Defence' : `needs ${DB[b].name}, which gives Defence XP`; }
+  if(p.lampSkill === 'DEFENCE') return 'puts lamp XP on Defence';
+  if(/:(DEFENCE|DEF)\s*$/i.test(raw) && p.kind !== 'SKILL' && p.key !== 'ACQUIRE') return 'uses the Defence combat style';
+  return '';
+}
+const pureToast = (name, why) => toast(`${name} ${why}: not added on a pure`, 'warn');
+
+/* ---------------- Views ----------------
+   Main, Ironman and Hardcore, each with or without Pure, are views of the same list. Switching takes
+   out what the new view can't use (ACQUIRE tasks on a main, Imp Catcher on an ironman, Defence tasks on
+   a pure, the tasks the hardcore opener replaces) and puts in what it needs (ACQUIRE tasks, the opener).
+   The views form a tree with Ironman at the root (Main and Hardcore hang off it, each view's Pure off
+   that view), and a switch walks the tree one step at a time. Each step is recorded: the list before it,
+   and the tasks taken out (with the tasks around them) and put in. Stepping back undoes the record:
+   exactly (the old list) when nothing changed since, otherwise by taking out what it put in and putting
+   back what it took out, in the same places, so edits made in between are kept. Every task carries a
+   uid for this. A new list (import, generate, clear) starts the records over. */
+let uidN = 0;
+function ensureUids(list){
+  const seen = new Set();
+  list.forEach(t => { if(!t.uid || seen.has(t.uid)) t.uid = Date.now().toString(36) + '.' + (uidN++).toString(36); seen.add(t.uid); });
+}
+function resetViews(){ views = {list:[]}; }
+const modeName = () => isHardcore() ? 'hcim' : settings.mode;
+const viewKey = () => modeName() + (settings.defPure ? '+pure' : '');
+function setView(k){ const [m, p] = k.split('+'); settings.mode = m === 'hcim' ? 'iron' : m; settings.hardcore = m === 'hcim'; settings.defPure = p === 'pure'; }
+const viewParent = k => k.endsWith('+pure') ? k.slice(0, -5) : k === 'iron' ? null : 'iron';
+function viewRoute(a, b){
+  const up = k => { const l = [k]; while((k = viewParent(k))) l.push(k); return l; };
+  const A = up(a), B = up(b), top = A.find(k => B.includes(k));
+  return A.slice(0, A.indexOf(top) + 1).concat(B.slice(0, B.indexOf(top)).reverse());
+}
+/* fingerprint of a list (uids, tasks, notes, opener flags): tells whether it changed since a step */
+function listSig(list){
+  let h = 2166136261;
+  const s = list.map(t => (t.uid || '') + '\u0001' + t.raw + (t.hc ? '\u0002' : '') + '\u0001' + (t.why || '')).join('\n');
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + list.length;
+}
+/* the current view's own rules, applied to the whole list */
+function normalizeView(){
+  const iron = settings.mode === 'iron', S0 = startState();
+  tasks = tasks.flatMap(t => {
+    const p = parseRaw(t.raw);
+    if(!iron && p.key === 'ACQUIRE') return [];
+    if(iron && p.entry && p.entry.noIron) return [];
+    if(settings.defPure){
+      /* a lamp on Defence goes back to an open lamp (a new task, so switching back restores the old one) */
+      if(p.lampSkill === 'DEFENCE' && p.entry && !pureBlocked(p.key, S0)){ const parts = t.raw.split(':'); parts.splice(2, 1); return [{raw:parts.join(':'), why:t.why}]; }
+      if(pureReason(t.raw, S0)) return [];
+    }
+    return [t];
+  });
+  const prev = tasks;
+  tasks = addAcquires(tasks, S0, opts(iron && settings.acquire ? {} : {mode:'main'}));
+  /* ACQUIRE tasks are made again each time: one that is the same as before keeps its uid (it is the same task) */
+  const kept = new Set(tasks), pool = new Map(), key = t => t.raw + '|' + (t.why || '');
+  prev.forEach(t => { if(t.uid && !kept.has(t)){ if(!pool.has(key(t))) pool.set(key(t), []); pool.get(key(t)).push(t.uid); } });
+  const prevSet = new Set(prev);
+  tasks.forEach(t => { if(!prevSet.has(t)){ const q = pool.get(key(t)); t.uid = q && q.length ? q.shift() : undefined; } });
+}
+function recordView(from, to, before){
+  ensureUids(tasks);
+  const now = new Map(tasks.map(t => [t.uid, t])), was = new Set(before.map(t => t.uid));
+  const removed = [];
+  before.forEach((t, i) => { if(!now.has(t.uid)) removed.push({t, i,
+    prev:before.slice(Math.max(0, i - 8), i).map(x => x.uid).reverse(), next:before.slice(i + 1, i + 9).map(x => x.uid)}); });
+  const added = tasks.filter(t => !was.has(t.uid)).map(t => t.uid);
+  /* opener tasks that became normal tasks (leaving Hardcore) */
+  const flags = before.filter(t => t.hc && now.has(t.uid) && !now.get(t.uid).hc).map(t => t.uid);
+  /* a sample of the tasks that stayed (not ACQUIRE tasks, which other views take out): if most are gone
+     later, the list was replaced and the records no longer apply */
+  const keep = before.filter(t => now.has(t.uid) && !/^ACQUIRE:/i.test(t.raw)).slice(0, 60).map(t => t.uid);
+  views.list.push({from, to, before, sig:listSig(tasks), removed, added, flags, keep});
+  if(views.list.length > 16) views.list.shift();
+}
+function unwindRecord(rec){
+  const added = new Set(rec.added);
+  tasks = tasks.filter(t => !added.has(t.uid));
+  rec.flags.forEach(u => { const t = tasks.find(x => x.uid === u); if(t) t.hc = true; });
+  rec.removed.forEach(r => {
+    if(tasks.some(t => t.uid === r.t.uid)) return;
+    const at = (() => {
+      for(const u of r.prev){ const i = tasks.findIndex(t => t.uid === u); if(i >= 0) return i + 1; }
+      for(const u of r.next){ const i = tasks.findIndex(t => t.uid === u); if(i >= 0) return i; }
+      return Math.min(r.i, tasks.length);
+    })();
+    tasks.splice(at, 0, JSON.parse(JSON.stringify(r.t)));
+  });
+}
+/* one step along the tree, from view `from` to the next view `to` */
+function viewStep(from, to){
+  const st = views.list, top = st[st.length - 1];
+  const fromList = JSON.parse(JSON.stringify(tasks));
+  if(top && top.from === to && top.to === from){
+    /* stepping back: exactly the old list if nothing changed since, otherwise undo the step's changes */
+    st.pop();
+    if(listSig(tasks) === top.sig){ tasks = JSON.parse(JSON.stringify(top.before)); setView(to); return; }
+    unwindRecord(top);
+    ensureUids(tasks);
+  }
+  setView(to);
+  /* the view's own rules (after undoing a step they also pick up edits made since) */
+  if(modeName() === 'hcim') openerInto();
+  else tasks.forEach(t => delete t.hc);
+  normalizeView();
+  recordView(from, to, fromList);
+}
+/* switch to view `target` (a viewKey). Returns {restored, out, in} for the toast, or null if no change. */
+function goView(target){
+  const from = viewKey();
+  if(from === target){ renderAll(); return null; }
+  ensureUids(tasks);
+  pushUndo();
+  const st = views.list;
+  /* records made in another view or on a different list (replaced since) are dropped */
+  if(st.length && st[st.length - 1].to !== from) st.length = 0;
+  const ids = new Set(tasks.map(t => t.uid));
+  st.forEach(r => r.removed.forEach(x => ids.add(x.t.uid)));   /* set aside by a view */
+  for(let k = st.length - 1; k >= 0; k--){
+    const r = st[k];
+    if(r.keep.length && r.keep.filter(u => ids.has(u)).length < r.keep.length / 2){ st.splice(0, k + 1); break; }
+  }
+  const start = tasks.slice(), was = new Set(start.map(t => t.uid));
+  const sawBefore = st.some(r => r.from === target);
+  const route = viewRoute(from, target);
+  for(let i = 1; i < route.length; i++) viewStep(route[i - 1], route[i]);
+  const now = new Set(tasks.map(t => t.uid));
+  const res = {restored:sawBefore, out:start.filter(t => !now.has(t.uid)).length, in:tasks.filter(t => !was.has(t.uid)).length};
+  renderAll();
+  return res;
+}
 
 /* ---------------- Toasts ---------------- */
 function toast(msg, kind, ms){
@@ -4794,8 +5085,9 @@ function titleText(p){
 }
 function titleHtml(p){
   if(p.kind === 'SKILL' && p.skill) return `<span class="skill-title">${skillImg(p.skill, 'sk-lg')}<span>${SKILL_LABEL(p.skill)}</span><span class="lv">Level ${p.level || '?'}</span></span>`;
-  if(p.kind === 'ACTIVITY' && p.skill && p.level) return `<span class="skill-title">${skillImg(p.skill, 'sk-lg')}<span>${esc(p.entry.name)}</span><span class="lv">Level ${p.level}</span></span>`;
-  return esc(titleText(p));
+  const sprite = spriteTag(spriteSrc(p.key, p.raw), 'sk-lg');
+  if(p.kind === 'ACTIVITY' && p.skill && p.level) return `<span class="skill-title">${sprite || skillImg(p.skill, 'sk-lg')}<span>${esc(p.entry.name)}</span><span class="lv">Level ${p.level}</span></span>`;
+  return sprite ? `<span class="skill-title">${sprite}<span>${esc(titleText(p))}</span></span>` : esc(titleText(p));
 }
 function missText(m){
   switch(m.t){
@@ -5230,7 +5522,21 @@ function totalReqCount(e){
 function libItems(){
   const tab = settings.libTab;
   const mode = settings.mode;
-  if(tab === 'goals') return PRESETS.map((p, i) => ({id:'preset:' + i, name:p.name, sub:p.sub, preset:p}));
+  const preset = i => ({id:'preset:' + i, name:PRESETS[i].name, sub:PRESETS[i].sub, preset:PRESETS[i]});
+  if(tab === 'milestones'){
+    /* milestones, then unlock goals (quests that open something up); goals that are a milestone or
+       set up a repeating task are listed there instead */
+    const unlocks = PRESETS.map((p, i) => i).filter(i => { const p = PRESETS[i];
+      return !p.all && !p.extra && !(p.skills || []).length && !(p.targets || []).some(k => k.startsWith('MILESTONE:')); });
+    return [{header:'Milestones'}].concat(Object.values(DB).filter(e => e.type === 'MILESTONE').map(e => ({id:e.key, name:e.name, entry:e})),
+      [{header:'Unlocks'}], unlocks.map(preset));
+  }
+  if(tab === 'repeating'){
+    const acts = Object.values(DB).filter(e => e.type === 'ACTIVITY'), item = e => ({id:e.key, name:e.name, entry:e});
+    return [{header:'Runs and Kingdom'}].concat(acts.filter(e => e.group === 'Repeating').map(item),
+      [{header:'Minigames'}], acts.filter(e => e.group === 'Minigames').map(item),
+      [{header:'Other'}], acts.filter(e => e.group === 'Starter' || e.group === 'Other').map(item));
+  }
   if(tab === 'quests' && settings.libCombat){
     const S = sim.end, sk = settings.libCombat;
     return sortQuests(Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e, sk).any && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron'))
@@ -5240,11 +5546,11 @@ function libItems(){
   if(tab === 'quests'){
     const list = sortQuests(Object.values(DB).filter(e => e.type === 'QUEST').map(e => ({e}))).map(x => x.e);
     const rfd = {id:'preset:rfd', name:'Recipe for Disaster (full quest)', sub:'All subquests, ends with Barrows gloves', preset:PRESETS[0], feature:true};
-    return [rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
+    const all = Object.assign(preset(PRESETS.findIndex(p => p.all)), {feature:true});
+    return [all, rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
   }
-  if(tab === 'diaries') return Object.values(DB).filter(e => e.type === 'DIARY' || e.type === 'MILESTONE').map(e => ({id:e.key, name:e.name, entry:e}));
-  if(tab === 'skills') return SKILLS.filter(s => s !== 'HITPOINTS' || true).map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
-  return Object.values(DB).filter(e => e.type === 'ACTIVITY').map(e => ({id:e.key, name:e.name, entry:e}));
+  if(tab === 'diaries') return Object.values(DB).filter(e => e.type === 'DIARY').map(e => ({id:e.key, name:e.name, entry:e}));
+  return SKILLS.map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
 }
 /* The library's quest order (the Order dropdown). Items are {e, miss, tot, xp}; the last two sorts only
    apply with the Combat XP filter on (fewest missing requirements, most XP). */
@@ -5290,9 +5596,11 @@ function renderLibrary(){
   const q = $('#libSearch').value.trim().toLowerCase();
   const S = sim.end;
   const o = opts();
-  let html = '';
+  let html = '', head = '';
   let idx = 0;
   for(const it of libItems()){
+    /* a group heading is shown only above items that pass the search */
+    if(it.header){ head = `<div class="lib-head">${esc(it.header)}</div>`; continue; }
     let sub = it.sub || '', status = null, left = '';
     if(it.entry){
       const e = it.entry;
@@ -5312,8 +5620,10 @@ function renderLibrary(){
         status = it.miss ? {cls:'locked', text:`${it.miss} missing`, title:status.title || ''} : {cls:'ready', text:'Ready'};
         if(numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
       } else if(e.type === 'QUEST' && numbered()){ idx++; left = `<span class="lib-idx">${idx}</span>`; }
+      left += spriteTag(spriteSrc(e.key), 'lib-skill-icon');
     } else if(it.preset){
       const p = it.preset;
+      left = spriteTag(p.all ? QP_ICON : spriteSrc((p.targets || []).slice(-1)[0] || (p.extra || '').split('|')[0].split(':').slice(0, 2).join(':')), 'lib-skill-icon');
       const targets = p.all ? allQuestKeys() : (p.targets || []);
       const done = targets.length && targets.every(k => S.done.has(k));
       status = done ? {cls:'done', text:'Done'} : {cls:'goal', text:'Goal'};
@@ -5322,10 +5632,11 @@ function renderLibrary(){
       const m = bestMethod(s, l, S, o);
       left = `<img src="${iconUrl(s)}" class="lib-skill-icon" alt="" onerror="this.style.visibility='hidden'">`;
       sub = s === 'HITPOINTS' ? 'Trained through Attack and Strength' : (m ? `${esc(methLabel(m, o))}, about ${Math.round(methRate(m, o) / 1000)}k XP/h` : 'Needs a quest unlock first');
-      status = {cls:'lvl', text:`Lv ${l}`};
+      status = s === 'DEFENCE' && settings.defPure ? {cls:'pure', text:'Not for pures', title:'Defence stays at 1 on a pure'} : {cls:'lvl', text:`Lv ${l}`};
     }
     const hay = (it.name + ' ' + (it.sub || '') + ' ' + (it.entry ? it.entry.key : '')).toLowerCase();
     if(q && !hay.includes(q)) continue;
+    html += head; head = '';
     html += `<div class="lib-item${it.feature ? ' feature' : ''}" data-id="${esc(it.id)}">
       ${left}
       <div class="lib-main"><div class="lib-name">${esc(it.name)}</div><div class="lib-sub">${sub}</div></div>
@@ -5428,7 +5739,10 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
     mins = P.minutes;
     if(settings.variety && newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
   }
-  if(!newTasks.length){ toast(`${label}: already complete at that point in the plan`); return; }
+  /* Pure: nothing that trains Defence, gives or needs Defence XP, or fights on Defence goes in */
+  let pureOut = 0;
+  if(settings.defPure){ const n = newTasks.length; newTasks = newTasks.filter(t => !pureReason(t.raw, start)); pureOut = n - newTasks.length; }
+  if(!newTasks.length){ toast(pureOut ? `${label}: not for pures (gives or needs Defence XP)` : `${label}: already complete at that point in the plan`, pureOut ? 'warn' : ''); return; }
   pushUndo();
   tasks.splice(pos, 0, ...newTasks);
   highlightIdx = pos;
@@ -5436,7 +5750,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   const earlier = sim.rows.slice(0, pos).filter(r => r.issues.length).length;
   toast((settings.autofill
     ? `${label}: added ${newTasks.length} task${newTasks.length === 1 ? '' : 's'} (about ${fmtTime(mins)})`
-    : `${label}: added`) + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
+ : `${label}: added`) + (pureOut ? `; ${pureOut} Defence task${pureOut === 1 ? '' : 's'} left out (Pure)` : '') + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
     earlier ? 'warn' : '');
 }
 
@@ -5456,11 +5770,17 @@ function onLibClick(id){
         return;
       }
     }
+    if(settings.defPure && !settings.autofill){
+      const ok = t => !pureReason(t.raw || DB[t.key].raw, sim.end);
+      planAndInsert({targets:targets.filter(ok), skills:skills.filter(s => s.skill !== 'DEFENCE'), acts:acts.filter(ok), label:p.name});
+      return;
+    }
     planAndInsert({targets, skills, acts, label:p.name});
     return;
   }
   if(id.startsWith('skill:')){
     const s = id.split(':')[1];
+    if(s === 'DEFENCE' && settings.defPure){ toast('Defence stays at 1 on a pure: not added', 'warn'); return; }
     openParam({title:`Train ${SKILL_LABEL(s)}`, desc: settings.autofill
       ? 'Training is split at gear and method milestones and capped at the max task length. Quest unlocks are added when they save time.'
       : 'Adds a single SKILL task.', kind:'level', value:Math.min(99, lvl(sim.end, s) + 10),
@@ -5484,7 +5804,7 @@ function onLibClick(id){
   }
   if(sim.end.done.has(e.key)){ toast(`${e.name} is already in the plan`); return; }
   if(e.noIron && settings.mode === 'iron'){ toast(`${e.name} is not possible on an ironman: imp beads only drop from imps`, 'warn'); return; }
-  if(settings.defPure && settings.autofill){ const b = pureBlocked(e.key, sim.end); if(b){ toast(b === e.key ? `${e.name} gives Defence XP: not added on a pure` : `${e.name} needs ${DB[b].name}, which gives Defence XP: not added on a pure`, 'warn'); return; } }
+  if(settings.defPure){ const why = pureReason(e.raw || e.key, sim.end); if(why){ pureToast(e.name, why); return; } }
   planAndInsert({targets:[{key:e.key, why:`Goal: ${e.name}`}], label:e.name});
 }
 
@@ -5633,7 +5953,7 @@ function generateFromGoals(){
   const gen = spread(P.out, start, replace ? [] : recentSkills(tasks.length));
   pushHistory(gen.map(t => t.raw));
   pushUndo();
-  if(replace) tasks = gen.slice(); else tasks.push(...gen);
+  if(replace){ tasks = gen.slice(); resetViews(); } else tasks.push(...gen);
   highlightIdx = replace ? 0 : tasks.length - gen.length;
   renderAll();
   toast(`Generated ${P.out.length} tasks, about ${fmtTime(P.minutes)}`);
@@ -5845,8 +6165,10 @@ function openEdit(i){
 function saveEdit(){
   const v = $('#editInput').value.trim();
   if(!v || editIdx < 0) return;
+  const bad = settings.defPure && pureReason(v, sim.states[editIdx] || sim.end);
+  if(bad){ pureToast(titleText(parseRaw(v)), bad); return; }
   pushUndo();
-  tasks[editIdx] = {raw:v, why:$('#editWhy').value.trim()};
+  tasks[editIdx] = {raw:v, why:$('#editWhy').value.trim(), uid:tasks[editIdx].uid};
   highlightIdx = editIdx;
   closeModal('#editModal');
   renderAll();
@@ -5864,8 +6186,10 @@ function openInsert(i, dir){
 function confirmInsert(){
   const raw = $('#insertInput').value.trim();
   if(!raw) return;
-  closeModal('#insertModal');
   const p = parseRaw(raw);
+  const bad = settings.defPure && pureReason(raw, sim.states[insertAt] || sim.end);
+  if(bad){ pureToast(titleText(p), bad); return; }
+  closeModal('#insertModal');
   if(settings.autofill){
     if(p.entry && (p.kind === 'QUEST' || p.kind === 'DIARY' || p.kind === 'MILESTONE')){ planAndInsert({targets:[{key:p.key, raw, why:''}], label:p.entry.name, at:insertAt}); return; }
     if(p.kind === 'SKILL' && p.skill && p.level){ planAndInsert({skills:[{skill:p.skill, level:p.level, why:`Goal: ${p.level} ${SKILL_LABEL(p.skill)}`}], label:titleText(p), at:insertAt}); return; }
@@ -5888,11 +6212,18 @@ function doImport(mode){
   const lines = parseLines($('#importText').value);
   if(!lines.length){ toast('Paste a task list first'); return; }
   pushUndo();
-  const list = lines.map(raw => ({raw, why:''}));
-  if(mode === 'replace') tasks = list; else tasks.push(...list);
+  let list = lines.map(raw => ({raw, why:''}));
+  let left = 0;
+  if(settings.defPure){
+    /* a pure list takes no Defence tasks */
+    const S0 = mode === 'replace' ? startState() : sim.end, n = list.length;
+    list = list.filter(t => !pureReason(t.raw, S0));
+    left = n - list.length;
+  }
+  if(mode === 'replace'){ tasks = list; resetViews(); } else tasks.push(...list);
   closeModal('#importModal');
   renderAll();
-  toast(`Loaded ${list.length} tasks`);
+  toast(`Loaded ${list.length} tasks${left ? `; ${left} left out (they give or need Defence XP, and Pure is on)` : ''}`, left ? 'warn' : '');
 }
 function openExport(){
   $('#exportText').value = tasks.map(t => t.raw).join('\n');
@@ -6033,19 +6364,18 @@ function bind(){
   /* Toolbar */
   $('#autofillToggle').addEventListener('change', e => { settings.autofill = e.target.checked; save(); renderLibrary(); toast(settings.autofill ? 'Autofill on: goals load full optimized task lists' : 'Autofill off: clicks add single tasks'); });
   $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return;
-    const wasHc = isHardcore();
-    settings.mode = b.dataset.mode === 'hcim' ? 'iron' : b.dataset.mode;
-    settings.hardcore = b.dataset.mode === 'hcim';
-    renderAll();
-    if(isHardcore() && !wasHc) applyOpener();
-    if(!isHardcore() && wasHc && tasks.some(t => t.hc)){ tasks.forEach(t => delete t.hc); save(); toast('Hardcore off: the opener tasks are now normal tasks'); }
-    if(settings.acquire){ const d = refreshAcquires(settings.mode === 'iron'); if(d) toast(d > 0 ? `Added ${d} ACQUIRE tasks for quest items` : `Removed ${-d} ACQUIRE tasks (main account)`); } });
+    const res = goView(b.dataset.mode + (settings.defPure ? '+pure' : ''));
+    if(!res) return;
+    const name = {main:'Main', iron:'Ironman', hcim:'Hardcore ironman'}[modeName()];
+    const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
+    if(what) toast(`${name} view: ${what}. ${res.restored ? 'Restored as you left it.' : 'Switching back restores the list.'}`);
+    else if(modeName() === 'hcim' && !tasks.length) toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); });
   $('#varietySel').addEventListener('change', e => { settings.variety = +e.target.value; save(); });
   $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#importBtn').addEventListener('click', () => { $('#importText').value = ''; openModal('#importModal'); setTimeout(() => $('#importText').focus(), 20); });
   $('#exportBtn').addEventListener('click', openExport);
-  $('#clearBtn').addEventListener('click', () => { if(!tasks.length) return; pushUndo(); tasks = []; renderAll(); toast('List cleared. Undo is available.'); });
+  $('#clearBtn').addEventListener('click', () => { if(!tasks.length) return; pushUndo(); tasks = []; resetViews(); renderAll(); toast('List cleared. Undo is available.'); });
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
@@ -6070,8 +6400,11 @@ function bind(){
     tasks = addAcquires(tasks, startState(), opts());
     renderAll();
     toast(settings.gatherFirst ? 'Quest items now gathered up front. Undo is available.' : 'Quest items now gathered right before each quest. Undo is available.'); });
-  $('#pureToggle').addEventListener('change', e => { settings.defPure = e.target.checked; renderAll();
-    toast(settings.defPure ? 'Pure on: no Defence training, no Defence XP from quests or lamps' : 'Pure off'); });
+  $('#pureToggle').addEventListener('change', e => {
+    const res = goView(modeName() + (e.target.checked ? '+pure' : ''));
+    if(!res) return;
+    if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
+    else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
   $('#set_questPref').addEventListener('change', e => { settings.questPref = e.target.value; save(); });
 
   /* Skill window */
@@ -6365,24 +6698,21 @@ function shuffleList(){
 }
 
 
-/* Switching an existing list to Hardcore: put the opener in front and drop what it replaces */
-function applyOpener(){
-  if(!tasks.length){ toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); return; }
-  if(tasks.some(t => t.hc)) return;
+/* Switching an existing list to Hardcore: put the opener in front and drop what it replaces
+   (recorded by viewStep, so switching back puts them back) */
+function openerInto(){
+  if(!tasks.length || tasks.some(t => t.hc)) return false;
   const start = startState();
   const P = createPlanner(start, opts({variety:0}));
   emitOpener(P);
   const keys = new Set(P.out.map(t => parseRaw(t.raw).key).filter(Boolean));
   const rest = tasks.filter(t => { const p = parseRaw(t.raw); return !(p.kind === 'QUEST' && keys.has(p.key)); });
-  let list = P.out.concat(rest);
-  if(settings.acquire) list = addAcquires(list, start, opts());
+  let list = P.out.concat(rest);   /* ACQUIRE tasks: normalizeView, after this */
   const s2 = simulate(list, start, opts());
   list = list.filter((t, i) => !(s2.rows[i].p.kind === 'SKILL' && s2.rows[i].redundant && !t.hc));
-  pushUndo();
   tasks = list;
   highlightIdx = 0;
-  renderAll();
-  toast('Hardcore: 9 Magic and Witch\'s House now come first. Undo is available.');
+  return true;
 }
 
 /* ---- Click sounds: real key recordings (NK Cream, from Mechvibes; KEY_SOUNDS in sounds.js), played
