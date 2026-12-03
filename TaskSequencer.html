@@ -460,7 +460,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-02 23:18</span></p></div></div>
+  <div class="brand"><span id="logo"></span><div><h1>OSRS Account Builder</h1><p>Goal-based task lists using the wiki optimal quest order <span class="build">Build 2026-12-02 23:49</span></p></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -3745,7 +3745,10 @@ function addAcquires(list, start, o){
   const out = [];
   const gotTool = new Set();
   const userAcq = new Set(base.filter(t => t.raw.toUpperCase().startsWith('ACQUIRE:')).map(t => t.raw.toUpperCase()));
-  let wtWithWc = false;   /* Wintertodt already played at 50+ Woodcutting (reward carts can give magic logs) */
+  let wtWithWc = false;
+  /* ironman plan that trains Cooking: 1-35 is done before any raw quest food is bought (see cookEarly) */
+  const cookPlanned = o.mode === 'iron' && base.some(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === 'COOKING' && q.mod !== 'BANK' && q.level > lvl(start, 'COOKING'); });
+  let cookEarlyDone = false;   /* Wintertodt already played at 50+ Woodcutting (reward carts can give magic logs) */
   /* ---- Coins and steel tools ----
      Steel tools are the best value upgrade for an ironman (usable at 6). Coins are tracked through the
      list: a fresh account starts with 25, the iron starter leaves plenty, quests pay their rewards.
@@ -3791,6 +3794,8 @@ function addAcquires(list, start, o){
       }
       const tool = TOOL_ITEMS.has(it.name);
       if(tool && (gotTool.has(it.name) || gotTool.has(GENERIC_TOOL[it.name]))) continue;
+      /* raw food for a quest: Cooking 1-35 (cooking the bank) comes first, so it never cooks this */
+      if(/^Raw /.test(it.name)) cookEarly();
       const q = tool ? 1 : it.qty;
       if(!tool && ((S.items || {})[acquireName(it.name).toLowerCase()] || 0) >= q) continue;   /* stocked by an earlier gather */
       const later = tool ? 0 : laterNeed(it.name, pos + 1);
@@ -3802,7 +3807,9 @@ function addAcquires(list, start, o){
       const price = (SHOP_PRICE[it.name] || 0) * (tool ? 1 : max - stock(it.name));
       if(price > coins) earnCoins(price, `${it.name.toLowerCase()} for ${p.entry.name}`);
       coins -= price;
-      pushGather(raw, `${ACQUIRE_WHY}${p.entry.name}${tool ? '' : `: ${q} needed${later ? `, ${later} more for later quests` : ''}, ${min} kept so it does not trigger again`}`, {name:it.name, tool});
+      /* raw food stays right before its quest (never in the gather-everything-first block, which comes
+         before the Cooking that cooks the bank) */
+      pushGather(raw, `${ACQUIRE_WHY}${p.entry.name}${tool ? '' : `: ${q} needed${later ? `, ${later} more for later quests` : ''}, ${min} kept so it does not trigger again`}`, /^Raw /.test(it.name) ? null : {name:it.name, tool});
       if(tool) gotTool.add(it.name);
     }
   };
@@ -4090,7 +4097,7 @@ function addAcquires(list, start, o){
        Cooking task; from 35 the Mess hall (its own :MESS tasks) */
     if(p.kind === 'SKILL' && p.skill === 'COOKING' && !p.mod && lvl(S, 'COOKING') < p.level){
       const glass = {id:'f' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
-      if(lvl(S, 'COOKING') < COOK_TOP) fishTasks(Math.min(p.level, COOK_TOP), glass);
+      if(lvl(S, 'COOKING') < COOK_TOP){ cookEarlyDone = true; fishTasks(COOK_TOP, glass); }
       if(p.level > COOK_TOP){ const pm = parseRaw(`SKILL:COOKING:${p.level}:MESS`); gatherSupplies(pm); out.push({raw:`SKILL:COOKING:${p.level}:MESS`, why:t.why, glass}); applyTask(S, pm); }
       if(!unlockChunk()) coinChunk();
       continue;
@@ -4171,6 +4178,15 @@ function addAcquires(list, start, o){
     if(!c) return;
     if(c > coins) earnCoins(c, `${SKILL_LABEL(p.skill)} ${p.level} supplies`);
     coins -= c;
+  }
+  /* SKILL:COOKING:<level>:BANK cooks every raw food in the bank, raw quest food included (its ACQUIRE would
+     then buy it again, and the next bank cook cook it again). So on an ironman whose plan trains Cooking,
+     all of 1-35 comes before the first raw food bought for a quest; above 35 is the Mess hall, which does
+     not use the bank. */
+  function cookEarly(){
+    if(cookEarlyDone || o.mode !== 'iron' || !cookPlanned || lvl(S, 'COOKING') >= COOK_TOP) return;
+    cookEarlyDone = true;
+    fishTasks(COOK_TOP, {id:'cook_early', raw:`SKILL:COOKING:${COOK_TOP}`, why:'Ironman Cooking 1-35 on bought fish, before any raw food is bought for quests (cooking the bank would cook it)'});
   }
   /* Cooking `to` (35 at most) on bought fish: one cooked-fish ACQUIRE per band, enough cooked fish for its
      XP; coins for the raw fish bought (burnt ones included, prices rising as the stock goes down) */
