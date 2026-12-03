@@ -69,10 +69,18 @@ something switches on, the spacebar when it switches off). They are always on.
   ironman get their seeds gathered first. Mains do bagged plants to 36 Farming, then herb and tree runs up to
   the level the plan needs (bought saplings: fruit trees and hardwood trees too, so they earn faster); any wait
   left over is filled with useful gathering training, never Wintertodt.
-- **Training in chunks**: skill training is split at tool, gear and method milestones and capped at a maximum task
-  time, and the same skill is never trained twice in a row when something else can go between. Training
-  rotates through at least three skills in a mixed order (never A B A B while a third skill can come
-  forward); only when just two skills have training left do they alternate.
+- **Training in chunks**: skill training is split at tool, gear and method milestones and sized to the Max task
+  time. Max task is a preference, not a hard limit: a chunk ends at the level closest to it (up to half again
+  over) instead of leaving a short piece, and same-skill chunks left back to back become one (up to twice Max
+  task). The same skill is never trained twice in a row when something else can go between. Training rotates
+  through at least three skills in a mixed order (never A B A B while a third skill can come forward).
+- **Quests woven into training**: any quest whose requirements are met can come forward between training
+  tasks, spread through the training rather than bunched up, and a quest goes between whenever the rotation
+  would otherwise fall back to two skills. Quests that give no XP the rest of the plan needs are held back to
+  break up the training later on.
+- **Song of the Elves**: the Fragment of Seren setup is required: Magic 80, Prayer 43, Defence 60 and Desert
+  Treasure I for Ancient Magicks (with the 60 Ranged from Mourning's End Part I). The wiki's combat 95 is left out:
+  no melee stats are needed.
 - **Ironman support**: gp-free methods (Arceuus Library, mess hall, Wintertodt), Motherlode Mine from 30 Mining
   (the coal, gold and mithril ore it banks counts toward later gathering, and Smithing smelts the banked gold
   ore into gold bars at the Blast Furnace as far as it goes), coin quests for steel tools, and

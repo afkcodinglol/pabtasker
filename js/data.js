@@ -53,7 +53,7 @@ function q(id, name, qp, len, req, pre, xp, ex){
     req:parseKV(req), pre:keyList(pre), xp:parseKV(xp), ipre:keyList(ex.ipre),
     rec:parseKV(ex.rec), ireq:parseKV(ex.ireq), irec:parseKV(ex.irec),
     any: ex.any ? [ex.any[0], ex.any[1].map(normKey)] : null,
-    partner:!!ex.partner, mini:!!ex.mini, noIron:!!ex.noIron, series:ex.series || '', note:ex.note || '', lamp:ex.lamp || '',
+    partner:!!ex.partner, mini:!!ex.mini, noIron:!!ex.noIron, recReq:(ex.recReq || '').split(',').filter(Boolean).map(k => SHORT[k] || k), series:ex.series || '', note:ex.note || '', lamp:ex.lamp || '',
     melee:parseKV(ex.melee || ''), wild:ex.wild || '',
     /* XP lamps: [xp, count, allowed skills (null = any), minimum level in that skill] */
     lamps:(ex.lamps || []).map(l => ({xp:l[0], n:l[1], skills:l[2] ? l[2].split(',').map(k => SHORT[k] || k) : null, min:l[3] || 1}))};
@@ -231,7 +231,10 @@ q('CURRENT_AFFAIRS','Current Affairs',1,'i','SAI:22,FIS:10','PANDEMONIUM','FIS:1
 /* wild: 'deep' = deep Wilderness (never on a hardcore ironman), 'low' = low-level Wilderness */
 q('MA1','Mage Arena I',0,'i','MAG:60,PRA:43','','',{mini:1,wild:'deep',note:'Also unlocks all god staves and capes. Level 53-56 Wilderness: player-killers can attack during the fight'});
 q('MA2','Mage Arena II',0,'e','MAG:75,PRA:43','MA1','',{mini:1,wild:'deep',note:'Level 53-56 Wilderness and multi-combat areas: player-killers'});
-q('SONG_OF_THE_ELVES','Song of the Elves',4,'g','AGI:70,CON:70,FAR:70,HER:70,HUN:70,MIN:70,SMI:70,WC:70','MOURNINGS_END_PART_II,MAKING_HISTORY,DRUIDIC_RITUAL','AGI:40000,CON:40000,FAR:40000,HER:40000,HUN:40000,MIN:40000,SMI:40000',{rec:'MAG:80,PRA:43'});
+/* The Fragment of Seren setup is required (recReq): the bot fights the boss with Magic (80, Ancient Magicks
+   from Desert Treasure I) and Ranged, behind Protect from Missiles, with 60 Defence. The OSRS Wiki's combat 95
+   is left out: melee stats aren't needed for it. */
+q('SONG_OF_THE_ELVES','Song of the Elves',4,'g','AGI:70,CON:70,FAR:70,HER:70,HUN:70,MIN:70,SMI:70,WC:70','MOURNINGS_END_PART_II,MAKING_HISTORY,DRUIDIC_RITUAL,DESERT_TREASURE_I','AGI:40000,CON:40000,FAR:40000,HER:40000,HUN:40000,MIN:40000,SMI:40000',{rec:'MAG:80,PRA:43,DEF:60',recReq:'MAG,PRA,DEF',note:'Fragment of Seren setup: Magic 80, Prayer 43, Defence 60 and Desert Treasure I (Ancient Magicks); no melee stats needed'});
 q('DARKNESS_OF_HALLOWVALE','Darkness of Hallowvale',2,'e','CON:5,MIN:20,THI:22,AGI:26,CRA:32,MAG:33,STR:40','IN_AID_OF_THE_MYREQUE','AGI:7000,CON:2000,THI:6000',{lamp:'3 x 2,000 XP lamps (skill of 30+)',lamps:[[2000,3,null,30]]});
 q('DEVIOUS_MINDS','Devious Minds',1,'e','SMI:65,FLE:50,RC:50','WANTED,TROLL_STRONGHOLD,DORICS_QUEST,ENTER_THE_ABYSS','FLE:5000,RC:5000,SMI:6500',{wild:'low'});
 q('COLD_WAR','Cold War',1,'e','HUN:10,THI:15,AGI:30,CRA:30,CON:34','','AGI:5000,CON:1500,CRA:2000',{note:'Needs a player-owned house'});

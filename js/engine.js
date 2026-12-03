@@ -253,6 +253,8 @@ function mergedReqs(e, o){
   /* a recommended Prayer level (43 for Protect from Melee) is always required: the quest waits for it */
   const pr = Math.max((e.rec || {}).PRAYER || 0, o.mode === 'iron' ? (e.irec || {}).PRAYER || 0 : 0);
   if(pr) add({PRAYER:pr}, false);
+  /* recommended levels a quest's boss needs (Song of the Elves: Magic 80, Prayer 43) are required on every account */
+  (e.recReq || []).forEach(k => { if((e.rec || {})[k]) add({[k]:e.rec[k]}, false); });
   if(o.enforceRec || o.showRec){ add(e.rec, true); if(o.mode === 'iron') add(e.irec, true); }
   return out;
 }
@@ -1054,7 +1056,14 @@ function createPlanner(start, o){
     const rate = meth ? methRate(meth, o) : 0;
     const cap = o.capMin * (J ? (0.78 + 0.22 * rng()) : 1);
     const mins = l => rate > 0 ? (xpFor(l) - S.xp[s]) / rate * 60 : 0;
-    if(rate > 0 && mins(b) > cap){ let l = cur + 1; while(l < b && mins(l + 1) <= cap) l++; b = l; }
+    /* Max task is a preference, not a hard limit: the chunk ends at the level closest to it (up to half
+       again over), and runs on to the end of the range rather than leave a short piece behind */
+    if(rate > 0 && mins(b) > cap){
+      let l = cur + 1; while(l < b && mins(l + 1) <= cap) l++;
+      if(mins(b) <= cap * 1.5) l = b;
+      else if(l < b && mins(l + 1) <= cap * 1.5 && mins(l + 1) - cap < cap - mins(l)) l++;
+      b = l;
+    }
     /* A very short chunk is merged into the next range. A minigame or suffixed method can only
        merge within its own range; a plain SKILL task may run on into the next plain method
        (the backend switches methods by level), timed level by level. */
@@ -1592,14 +1601,53 @@ function spreadTraining(list, start, o, recent){
   const out = [];
   const lastAt = {};
   (recent || []).forEach((s, k, arr) => { if(s) lastAt[s] = k - arr.length; });
-  let placed = 0, prevSkill = recent && recent.length ? recent[recent.length - 1] : null;
+  let placed = 0, prevSkill = recent && recent.length ? recent[recent.length - 1] : null, sinceMain = 0;
   /* the last two training skills (quests in between don't count): the rotation takes at least 3 skills */
   const last2 = (recent || []).filter(Boolean).slice(-2);
   const place = it => {
     const m = taskMinutes(S, it.p, o);
     applyTask(S, it.p); tickBg(S, isFinite(m) ? m : 0); out.push(it.t);
-    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); } else prevSkill = null;
+    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); sinceMain++; }
+    else { prevSkill = null; sinceMain = 0; }
   };
+  /* non-training tasks can be placed out of order (quests woven into training): `placed` is the first one
+     not placed yet */
+  const advance = () => { while(main[placed] && (main[placed].used || main[placed].deferred)) placed++; };
+  const placeMain = it => { it.used = true; place(it); advance(); };
+  /* A ready quest that gives no XP in any skill still to be trained, and that nothing after it needs, can be
+     held back and woven into the training later (quests then sit between training all the way through,
+     not all up front with a long training stretch at the end) */
+  const pendingSkills = () => new Set(Object.values(streams).filter(q => q.length).map(q => q[0].p.skill));
+  const canDefer = it => {
+    const e = it.p.entry;
+    if(!e || it.t.hc || it.p.lampSkill || !(it.p.kind === 'QUEST' || it.p.kind === 'DIARY')) return false;
+    if(Object.values(streams).reduce((a, q) => a + q.length, 0) < 3) return false;
+    const pend = pendingSkills();
+    if(Object.keys(e.xp || {}).some(s => pend.has(s))) return false;
+    /* nothing after it may need it, or the XP it gives (Roving Elves' Strength for Holy Grail) */
+    const gives = Object.keys(e.xp || {});
+    for(const m of main){
+      if(m === it || m.used || !m.p.entry) continue;
+      if((m.p.entry.pre || []).includes(it.p.key)) return false;
+      const r = mergedReqs(m.p.entry, o);
+      if(gives.some(s => r[s]) || (r.CB && gives.length)) return false;
+    }
+    return true;
+  };
+  /* Quests woven into training: a later quest or diary whose requirements are all met now can come
+     forward between training tasks. Quest XP comes first that way, and long training stretches (or two
+     skills alternating) get broken up. */
+  const spacers = () => {
+    const c = [];
+    for(let k = 0; k < main.length; k++){
+      const it = main[k];
+      if(k === placed || it.used || it.t.hc || !it.p.entry || !(it.p.kind === 'QUEST' || it.p.kind === 'DIARY')) continue;
+      if(reqCount(it.p.entry, S) > Math.min(0, it.base || 0)) continue;
+      c.push(it);
+    }
+    return c;
+  };
+  const weave = () => { const c = spacers(); if(!c.length) return false; placeMain(c[Math.floor(Math.random() * Math.min(3, c.length))]); return true; };
   /* a gather waits until the account can do it (when it could at its place in the list) */
   const gatherBlocked = it => it.p.key === 'ACQUIRE' && typeof acquireBlocked === 'function'
     && acquireBlocked(it.p.raw, S).length > acquireBlocked(it.p.raw, base.states[it.i]).length;
@@ -1623,8 +1671,9 @@ function spreadTraining(list, start, o, recent){
     let fed = 0;
     for(let k = placed; k < it.barrier; k++){
       const e = main[k].p.entry;
-      if(!e) continue;
+      if(!e || main[k].used) continue;
       if(main[k].p.kind === 'STARTER' || main[k].p.lampSkill === it.p.skill) return false;
+      if(main[k].used) continue;
       if(e.xp && e.xp[it.p.skill] && (fed += e.xp[it.p.skill]) > room) return false;
       /* farm runs earn by list time from when they start: training (Wintertodt while the runs catch up)
          stays after them */
@@ -1639,7 +1688,11 @@ function spreadTraining(list, start, o, recent){
   while(guard++ < 20000){
     const heads = Object.values(streams).filter(q => q.length).map(q => q[0]);
     const head = main[placed];
-    if(!head && !heads.length) break;
+    if(!head && !heads.length){
+      /* held-back quests still not placed go last, in their order */
+      main.forEach(m => { if(!m.used){ m.used = true; place(m); } });
+      break;
+    }
     /* drop chunks the account has already passed */
     const done = heads.find(h => lvl(S, h.p.skill) >= h.p.level);
     if(done){ streams[done.p.skill].shift(); continue; }
@@ -1649,11 +1702,20 @@ function spreadTraining(list, start, o, recent){
       const e = head.p.entry;
       const feeds = h => head.p.kind === 'STARTER' || (e && ((e.xp && e.xp[h.p.skill]) || head.p.lampSkill === h.p.skill));
       const must = heads.filter(h => h.barrier <= placed && feeds(h));
-      if(!must.length){ place(head); placed++; continue; }
+      if(!must.length){
+        if(canDefer(head)){ head.deferred = true; advance(); continue; }
+        placeMain(head); continue;
+      }
       must.sort((a, b) => ((a.p.skill === prevSkill) - (b.p.skill === prevSkill)) || (gap(b.p.skill) - gap(a.p.skill)) || (a.i - b.i));
       streams[must[0].p.skill].shift();
       place(must[0]);
       continue;
+    }
+    /* the next task waits on quest points or a quest that was held back: weave a held-back one in now */
+    if(head && head.p.entry && main.some(m => m.deferred && !m.used)
+      && missingReqs(head.p.entry, S, o).some(m => m.t === 'qp' || m.t === 'pre' || m.t === 'any')){
+      const d = main.find(m => m.deferred && !m.used && reqCount(m.p.entry, S) === 0);
+      if(d){ placeMain(d); continue; }
     }
     const eligible = heads.filter(h => h.barrier <= placed && chunkOk(h));
     const ahead = heads.filter(h => h.barrier > placed && jumpOk(h) && chunkOk(h));
@@ -1663,13 +1725,22 @@ function spreadTraining(list, start, o, recent){
     const fresh = h => !last2.includes(h.p.skill), notPrev = h => h.p.skill !== prevSkill;
     let pool = eligible.filter(fresh);
     if(!pool.length) pool = ahead.filter(fresh);
+    /* a quest goes between rather than two skills alternating; and quests are spread through the training,
+       about evenly over what is left of it (never more than 4 training tasks in a row while one can) */
+    if(prevSkill && !pool.length && weave()) continue;
+    if(prevSkill && sinceMain >= 2){
+      const left = Object.values(streams).reduce((a, q) => a + q.length, 0), n = spacers().length;
+      if(n && (sinceMain >= 4 || sinceMain >= left / (n + 1)) && weave()) continue;
+    }
     if(!pool.length) pool = aheadLoose();
     if(!pool.length) pool = eligible.filter(notPrev);
     if(!pool.length) pool = ahead.filter(notPrev);
     if(!pool.length) pool = eligible;
+    /* rather than training that isn't ready yet: a quest woven in */
+    if(!pool.length && weave()) continue;
     if(!pool.length) pool = heads.filter(h => h.barrier <= placed);
     if(!pool.length){
-      if(head){ place(head); placed++; continue; }
+      if(head){ placeMain(head); continue; }
       pool = heads;
     }
     /* Mixed: a random pick, weighted toward skills with the most training left (so every skill finishes
@@ -1682,8 +1753,27 @@ function spreadTraining(list, start, o, recent){
     streams[pick.p.skill].shift();
     place(pick);
   }
-  /* never trade a valid order for a spread-out one that leaves a task short */
-  return simulate(out, start, o).issues > base.issues ? list.slice() : out;
+  /* never trade a valid order for a spread-out one that leaves a task short or is much slower */
+  const res = simulate(out, start, o);
+  if(res.issues > base.issues || res.total > base.total * 1.03 + 10) return list.slice();
+  return mergeRepeats(out, start, o);
+}
+/* Max task is a preference: training tasks of the same skill and method left back to back (nothing
+   else could go between) become one task, up to twice the Max task */
+function mergeRepeats(list, start, o){
+  const s = simulate(list, start, o), cap = (o.capMin || 120) * 2;
+  const out = [], mins = [];
+  list.forEach((t, i) => {
+    const p = s.rows[i].p, k = out.length - 1;
+    const prev = k >= 0 ? parseRaw(out[k].raw) : null;
+    const same = prev && p.skill && p.level && prev.skill === p.skill && prev.kind === p.kind && (p.kind === 'SKILL' || p.kind === 'ACTIVITY')
+      && prev.key === p.key && (prev.methodId || '') === (p.methodId || '') && prev.raw.replace(/:\d+(:|$)/, '$1') === p.raw.replace(/:\d+(:|$)/, '$1');
+    if(same && mins[k] + (s.rows[i].minutes || 0) <= cap){
+      if(p.level >= prev.level) out[k] = Object.assign({}, t, {why: t.why || out[k].why});
+      mins[k] += s.rows[i].minutes || 0;
+    } else { out.push(t); mins.push(s.rows[i].minutes || 0); }
+  });
+  return simulate(out, start, o).issues > s.issues ? list : out;
 }
 
 /* Minutes of training that `gain` XP replaces, starting from the account's current XP */
