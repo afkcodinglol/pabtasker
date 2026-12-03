@@ -297,7 +297,14 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .lpq-sel.on{border-color:#ffd877;box-shadow:0 0 0 1px rgba(255,216,119,.85),0 0 10px 1px rgba(255,200,80,.6)}
 .lpq-cur .lamp-ic{width:20px;height:20px;object-fit:contain;image-rendering:pixelated;display:block;filter:drop-shadow(0 0 4px rgba(255,216,119,.8))}
 /* lamp picker: a stone tablet */
-#lampModal.lamp-fade{opacity:0;transition:opacity 1.2s ease-out}
+#lampModal.lamp-fade,#xpfModal.lamp-fade{opacity:0;transition:opacity 1.2s ease-out}
+.xpf-opts{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.xpf-opt{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:7px;cursor:pointer;font:700 .78rem 'Trebuchet MS',system-ui,sans-serif;color:#e9e6df;
+  background:linear-gradient(#5a5650,#45423d);border:1px solid #2e2c29;box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 2px 3px rgba(0,0,0,.35);transition:transform .12s,filter .18s,box-shadow .18s}
+.xpf-opt:hover:not(.off){transform:translateY(-1px);filter:brightness(1.18)}
+.xpf-opt img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
+.xpf-opt.sel{background:linear-gradient(#7a6531,#4f421f);border-color:#ffd877;box-shadow:0 0 0 2px rgba(255,216,119,.85),0 0 14px 2px rgba(255,200,80,.6)}
+.xpf-opt.off{cursor:not-allowed;filter:grayscale(1) brightness(.6);opacity:.55}
 .lamp-tablet{position:relative;width:500px;max-width:94vw;padding:26px 30px 22px;color:#2b2a27;
   background:radial-gradient(ellipse at 30% 20%,#d8d5cf 0%,#bdb9b1 45%,#a7a299 100%);
   border-radius:38px 22px 44px 18px / 22px 40px 20px 46px;
@@ -565,8 +572,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
           <option value="qp_asc">Quest points (low to high)</option><option value="qp_desc">Quest points (high to low)</option>
           <option value="missing" data-combat="1">Fewest missing requirements</option><option value="cxp" data-combat="1">Most XP</option>
         </select>
-        <div class="cx-wrap"><button class="filter-btn cx-btn" id="libCombat" title="Only quests that give combat XP: all combat skills or one of them"></button>
-          <div class="cx-menu" id="libCombatMenu" hidden></div></div></div>
+        <div class="cx-wrap"><button class="filter-btn cx-btn" id="libCombat" title="Only quests that give XP in a skill (or any combat skill)"></button></div></div>
     </div>
     <div class="scroll"><div class="lib-list" id="libList"></div></div>
   </aside>
@@ -631,6 +637,14 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   <div class="lamp-grid" id="lampGrid"></div>
   <div class="lamp-preview" id="lampPreview"></div>
   <button class="lamp-confirm" id="lampConfirm" disabled><span>Confirm</span></button>
+</div></div>
+<div class="modal-backdrop modal-hidden" id="xpfModal"><div class="lamp-tablet">
+  <button class="lamp-x" data-close="xpfModal" title="Close"><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  <div class="lamp-head"><div class="lamp-heading">Show quests that give XP in...</div><div class="lamp-sub"><span>Quest XP and lamps for that skill</span><span class="dot"></span><span>number: quests left</span></div></div>
+  <div class="lamp-grid" id="xpfGrid"></div>
+  <div class="xpf-opts" id="xpfOpts"></div>
+  <div class="lamp-preview" id="xpfPreview"></div>
+  <button class="lamp-confirm" id="xpfConfirm" disabled><span>Confirm</span></button>
 </div></div>
 <div class="modal-backdrop modal-hidden" id="lampPrioModal"><div class="lamp-tablet lp-tablet">
   <button class="lamp-x" data-close="lampPrioModal" title="Close"><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>

@@ -147,10 +147,10 @@ something switches on, the spacebar when it switches off). Turn it off in Planne
   diary's reward, the milestone or activity's item (Pest Control: a void helm, Wintertodt: a bruma torch),
   and for ACQUIRE tasks the item being gathered. Skill tasks keep the skill icon.
 - **Library sorting and filters**: the quest list sorts A to Z, Z to A, by the wiki's Optimal or Optimal
-  Ironman order, by release date (shown on each quest) or by quest points. The Combat XP menu shows only
-  quests that give combat XP: all combat skills, or one skill (Attack, Strength, Defence, Hitpoints, Ranged,
-  Magic, Prayer), with that skill's sprite on the button. While it's on, two more sorts are offered:
-  fewest missing requirements (the default) and most XP.
+  Ironman order, by release date (shown on each quest) or by quest points. The XP filter opens a skill picker (the lamp window's stone tablet,
+  with the number of quests left for each skill) and shows only quests that give XP in that skill (quest
+  rewards, and lamps that can go on it), or in any combat skill. The Order dropdown sorts the filtered list
+  too, with two more orders while it's on: fewest missing requirements and most XP.
 
 ## Building from source
 

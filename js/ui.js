@@ -726,15 +726,15 @@ function reqSummary(e){
 }
 /* ---- Combat XP quest filter ---- */
 const COMBAT_XP_SKILLS = ['ATTACK','STRENGTH','DEFENCE','HITPOINTS','RANGED','MAGIC','PRAYER'];
-/* Combat XP a quest gives: fixed rewards, plus lamps that can only go on combat skills. With one skill
-   (sk), only that skill's XP and lamps limited to a few skills that include it. */
+/* XP a quest gives for the library's XP filter. sk 'ALL': combat XP (fixed rewards, plus lamps that can
+   only go on combat skills). One skill: that skill's XP, plus lamps limited to a few skills that include it. */
 function combatXpOf(e, sk){
   const one = sk && sk !== 'ALL' ? sk : null, skills = one ? [one] : COMBAT_XP_SKILLS;
   const fixed = {};
   skills.forEach(s => { if(e.xp[s]) fixed[s] = e.xp[s]; });
   let lamp = 0;
   (e.lamps || []).forEach(l => { if(l.skills && (one ? l.skills.includes(one) : l.skills.every(s => COMBAT_XP_SKILLS.includes(s)))) lamp += l.xp * l.n; });
-  const lampText = !lamp && (one ? new RegExp(SKILL_LABEL(one) + '|combat', 'i') : /combat/i).test(e.lamp || '');
+  const lampText = !lamp && (one ? new RegExp(SKILL_LABEL(one) + (COMBAT_XP_SKILLS.includes(one) ? '|combat' : ''), 'i') : /combat/i).test(e.lamp || '');
   const total = Object.values(fixed).reduce((a, b) => a + b, 0) + lamp;
   return {fixed, lamp, lampText, total, any: total > 0 || lampText};
 }
@@ -808,16 +808,43 @@ function sortQuests(items){
   return cmp ? items.sort(cmp) : items.sort(name);
 }
 /* the Combat XP button and its menu: all combat skills or one, each with its sprite */
+const STATS_ICON = 'https://oldschool.runescape.wiki/images/Stats_icon.png';
 function combatLabel(sk){
-  if(!sk) return `<img src="${CB_ICON}" alt="">Combat XP<span class="cx-caret">&#9660;</span>`;
-  if(sk === 'ALL') return `<img src="${CB_ICON}" alt="">All combat<span class="cx-caret">&#9660;</span>`;
-  return `<img src="${iconUrl(sk)}" alt="">${SKILL_LABEL(sk)} XP<span class="cx-caret">&#9660;</span>`;
+  if(!sk) return `<img src="${STATS_ICON}" alt="">XP filter`;
+  if(sk === 'ALL') return `<img src="${CB_ICON}" alt="">Combat XP`;
+  return `<img src="${iconUrl(sk)}" alt="">${SKILL_LABEL(sk)} XP`;
 }
-function renderCombatMenu(){
-  const cur = settings.libCombat;
-  $('#libCombatMenu').innerHTML = `<button data-cx="ALL" class="${cur === 'ALL' ? 'active' : ''}"><img src="${CB_ICON}" alt="">All combat skills</button><div class="cx-sep"></div>`
-    + COMBAT_XP_SKILLS.map(s => `<button data-cx="${s}" class="${cur === s ? 'active' : ''}"><img src="${iconUrl(s)}" alt="">${SKILL_LABEL(s)}</button>`).join('')
-    + (cur ? `<div class="cx-sep"></div><button data-cx="">Show every quest</button>` : '');
+/* ---- XP filter picker: the lamp window's stone tablet, one tile per skill with the number of quests
+   left that give XP in it; pick one (or all combat skills, or no filter) and Confirm ---- */
+let xpfSel = null, xpfBusy = false;
+function xpfCount(sk){
+  const S = sim.end;
+  return Object.values(DB).filter(e => e.type === 'QUEST' && !S.done.has(e.key) && combatXpOf(e, sk).any
+    && !(settings.defPure && pureBlocked(e.key, S)) && !(e.noIron && settings.mode === 'iron')).length;
+}
+function openXpFilter(){
+  xpfSel = settings.libCombat || '';
+  xpfBusy = false;
+  $('#xpfGrid').innerHTML = LAMP_GRID.map(s => {
+    const n = xpfCount(s);
+    return `<button class="lamp-tile${n ? '' : ' off'}${s === xpfSel ? ' sel' : ''}" data-s="${s}" data-n="${n}"${n ? '' : ' disabled'}
+      title="${SKILL_LABEL(s)}: ${n} quest${n === 1 ? '' : 's'}">${skillImg(s, 'lamp-ic')}<span class="lamp-lv">${n}</span></button>`;
+  }).join('');
+  const nAll = xpfCount('ALL');
+  $('#xpfOpts').innerHTML = `<button class="xpf-opt${xpfSel === 'ALL' ? ' sel' : ''}" data-s="ALL" data-n="${nAll}"><img src="${CB_ICON}" alt="">All combat skills</button>`
+    + `<button class="xpf-opt${xpfSel === '' ? ' sel' : ''}" data-s="">No filter</button>`;
+  xpfPreview();
+  const m = $('#xpfModal');
+  m.classList.remove('lamp-fade', 'lamp-done');
+  openModal('#xpfModal');
+}
+function xpfPreview(){
+  const t = $(`#xpfModal [data-s="${xpfSel}"]`);
+  $('#xpfConfirm').disabled = !t;
+  const n = t && +t.dataset.n;
+  $('#xpfPreview').innerHTML = xpfSel === '' ? '<span class="lamp-hint">Every quest, in the order you picked</span>'
+    : xpfSel === 'ALL' ? `<img src="${CB_ICON}" class="sk-xs" alt=""><b>All combat skills</b><span class="xp-amt">${n} quests</span>`
+    : `${skillImg(xpfSel, 'sk-xs')}<b>${SKILL_LABEL(xpfSel)}</b><span class="xp-amt">${n} quest${n === 1 ? '' : 's'}</span>`;
 }
 /* the library numbers quests when the order means something to follow (the guides, fewest missing, most XP) */
 const numbered = () => ['optimal', 'optimal_iron', 'missing', 'cxp'].includes(settings.libSort);
@@ -825,7 +852,7 @@ const fmtRelease = d => { const [y, m, day] = d.split('-').map(Number); return `
 function renderLibrary(){
   $$('#libTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === settings.libTab));
   $('#libSortWrap').style.display = settings.libTab === 'quests' ? 'flex' : 'none';
-  /* the two combat-only sorts are offered only while the Combat XP filter is on */
+  /* the two filter-only sorts (fewest missing requirements, most XP) are offered only while the XP filter is on */
   [...$('#libSort').options].forEach(op => { op.hidden = !!op.dataset.combat && !settings.libCombat; });
   if(!settings.libCombat && QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSort = settings.libSortPrev || 'optimal_iron';
   $('#libSort').value = settings.libSort;
@@ -850,7 +877,7 @@ function renderLibrary(){
       if(e.approx) bits.push('approx. reqs');
       sub = `<span class="lib-bits">${bits.join(' | ')}</span>${reqSummary(e)}`;
       if(it.combat){
-        const c = combatXpOf(e);
+        const c = combatXpOf(e, settings.libCombat);
         const parts = Object.entries(c.fixed).map(([s, x]) => `<span class="ls cxp">${skillImg(s)}${Math.round(x).toLocaleString()}</span>`);
         if(c.lamp) parts.push(`<span class="ls cxp">${Math.round(c.lamp).toLocaleString()} lamp</span>`);
         if(c.lampText) parts.push(`<span class="ls cxp">${esc(e.lamp)}</span>`);
@@ -1529,17 +1556,27 @@ function bind(){
   $('#libTabs').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; settings.libTab = b.dataset.tab; renderLibrary(); save(); });
   $('#libSort').addEventListener('change', e => { settings.libSort = e.target.value; if(!QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSortPrev = settings.libSort; renderLibrary(); save(); });
   /* Combat XP: opens a menu of all combat skills or one skill; picking one filters the list */
-  $('#libCombat').addEventListener('click', e => { e.stopPropagation(); const m = $('#libCombatMenu'); if(m.hidden) renderCombatMenu(); m.hidden = !m.hidden; });
-  $('#libCombatMenu').addEventListener('click', e => {
-    const b = e.target.closest('button[data-cx]'); if(!b) return;
-    const was = settings.libCombat, sk = b.dataset.cx || false;
-    settings.libCombat = sk;
-    /* turning the filter on starts with fewest missing requirements first (as before); off goes back */
-    if(sk && !was){ if(!QUEST_SORTS_COMBAT.includes(settings.libSort)) settings.libSortPrev = settings.libSort; settings.libSort = 'missing'; }
-    $('#libCombatMenu').hidden = true; renderLibrary(); save();
-    if(sk) toast(`Showing quests with ${sk === 'ALL' ? 'combat' : SKILL_LABEL(sk)} XP`);
+  $('#libCombat').addEventListener('click', openXpFilter);
+  $('#xpfModal').addEventListener('click', e => {
+    if(e.target.id === 'xpfModal'){ if(!xpfBusy) closeModal('#xpfModal'); return; }
+    const t = e.target.closest('[data-s]'); if(!t || t.disabled || xpfBusy || t.closest('#xpfConfirm')) return;
+    xpfSel = t.dataset.s;
+    $$('#xpfModal [data-s]').forEach(x => x.classList.toggle('sel', x === t));
+    xpfPreview();
   });
-  document.addEventListener('click', e => { if(!e.target.closest('.cx-wrap')) $('#libCombatMenu').hidden = true; });
+  /* Confirm: the filter applies with the lamp window's green glow and fade; the Order dropdown keeps
+     its choice (the filtered list is sorted by it too) */
+  $('#xpfConfirm').addEventListener('click', () => {
+    if(xpfBusy || xpfSel === null) return;
+    xpfBusy = true;
+    settings.libCombat = xpfSel || false;
+    renderLibrary(); save();
+    const m = $('#xpfModal');
+    m.classList.add('lamp-done');
+    void m.offsetWidth;
+    m.classList.add('lamp-fade');
+    setTimeout(() => { closeModal('#xpfModal'); m.classList.remove('lamp-fade', 'lamp-done'); xpfBusy = false; }, 1300);
+  });
   $('#libSearch').addEventListener('input', renderLibrary);
   $('#libList').addEventListener('click', e => { const it = e.target.closest('.lib-item'); if(it) onLibClick(it.dataset.id); });
   $('#libList').addEventListener('mousemove', e => {
