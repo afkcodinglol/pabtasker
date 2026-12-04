@@ -988,6 +988,16 @@ function refreshAcquires(on){
   renderAll();
   return next.length - before;
 }
+/* The ironman starter as ordinary tasks: its quests and the levels it ends on, planned like any other
+   goal (requirements first, training woven between quests), so every piece can be moved, shuffled and
+   optimized. The single IRON_STARTER_PART1 task still works in imported lists. Hitpoints comes from the
+   combat training. */
+function starterGoals(){
+  return {
+    targets: STARTER.quests.filter(id => DB['QUEST:' + id]).map(id => ({key:'QUEST:' + id, why:'Ironman starter quest'})),
+    skills: Object.entries(STARTER.levels).filter(([s]) => s !== 'HITPOINTS').map(([s, l]) => ({skill:s, level:l, why:`Ironman starter: ${l} ${SKILL_LABEL(s)}`}))
+  };
+}
 /* targets: [{key, raw?, why}] for quests/diaries/milestones;
    skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities */
 function planAndInsert({targets = [], skills = [], acts = [], label, at = null, starter = true}){
@@ -1005,7 +1015,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
     const build = rng => withCombatRoute(route => {
       const P = createPlanner(start, opts({rng}));
       if(useOpener) emitOpener(P);
-      if(useStarter) P.emit('IRON_STARTER_PART1', 'Ironman starter route: early quests, Wintertodt and blackjacking requirements');
+      if(useStarter){ const g = starterGoals(); P.achieve(g.targets); g.skills.forEach(s => P.addSkill(s.skill, s.level, s.why)); }
       if(route) P.combatRoute();
       if(targets.length) P.achieve(targets);
       skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
@@ -1075,7 +1085,7 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name}); return; }
+    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert(Object.assign(starterGoals(), {label:e.name, starter:false})); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {

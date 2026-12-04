@@ -544,7 +544,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 16:41">v1.45</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 23:17">v1.46</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -730,7 +730,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Ironman farm runs</div><div class="d">As soon as an ironman has Bone Voyage and 22 Farming, the list gets Wintertodt (seeds from supply crates) and then compost, herb and tree runs that repeat between tasks for the rest of the list. Farming XP from the runs builds up in the background; if a quest needs more Farming than the runs have earned, the list does more Wintertodt while they catch up. Bagged plants are never used on ironmen while this and the farming route are on; switched off, Farming above 36 can't be planned on an ironman (the backend's Farming task is bagged plants only).</div></div><label class="switch"><input type="checkbox" id="set_farmRuns"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Gather quest items (ironman)</div><div class="d">Puts ACQUIRE:Item,qty-qty tasks right before each quest for the items the backend can gather. If the account is missing the levels to gather them (for example 15 Mining for iron ore), that training is planned before the quest, unless it would take more than about 5 hours. Tools are gathered once.</div></div><label class="switch"><input type="checkbox" id="set_acquire"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest need websocket matchmaking.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
-    <div class="set-row"><div><div class="t">Start fresh ironmen with IRON_STARTER_PART1</div><div class="d">When the list is empty and the start is a fresh ironman, the first autofill begins with the starter route.</div></div><label class="switch"><input type="checkbox" id="set_autoStarter"><span class="track"></span></label></div>
+    <div class="set-row"><div><div class="t">Start fresh ironmen with the starter</div><div class="d">When the list is empty and the start is a fresh ironman, the first autofill also plans the ironman starter: its 34 early quests and the levels it ends on (50 Firemaking, 54 Thieving and more), as normal tasks you can move and shuffle.</div></div><label class="switch"><input type="checkbox" id="set_autoStarter"><span class="track"></span></label></div>
   </div>
   <div class="modal-actions"><button class="btn" data-close="settingsModal">Done</button></div>
 </div></div>
@@ -5901,6 +5901,16 @@ function refreshAcquires(on){
   renderAll();
   return next.length - before;
 }
+/* The ironman starter as ordinary tasks: its quests and the levels it ends on, planned like any other
+   goal (requirements first, training woven between quests), so every piece can be moved, shuffled and
+   optimized. The single IRON_STARTER_PART1 task still works in imported lists. Hitpoints comes from the
+   combat training. */
+function starterGoals(){
+  return {
+    targets: STARTER.quests.filter(id => DB['QUEST:' + id]).map(id => ({key:'QUEST:' + id, why:'Ironman starter quest'})),
+    skills: Object.entries(STARTER.levels).filter(([s]) => s !== 'HITPOINTS').map(([s, l]) => ({skill:s, level:l, why:`Ironman starter: ${l} ${SKILL_LABEL(s)}`}))
+  };
+}
 /* targets: [{key, raw?, why}] for quests/diaries/milestones;
    skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities */
 function planAndInsert({targets = [], skills = [], acts = [], label, at = null, starter = true}){
@@ -5918,7 +5928,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
     const build = rng => withCombatRoute(route => {
       const P = createPlanner(start, opts({rng}));
       if(useOpener) emitOpener(P);
-      if(useStarter) P.emit('IRON_STARTER_PART1', 'Ironman starter route: early quests, Wintertodt and blackjacking requirements');
+      if(useStarter){ const g = starterGoals(); P.achieve(g.targets); g.skills.forEach(s => P.addSkill(s.skill, s.level, s.why)); }
       if(route) P.combatRoute();
       if(targets.length) P.achieve(targets);
       skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
@@ -5988,7 +5998,7 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name}); return; }
+    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert(Object.assign(starterGoals(), {label:e.name, starter:false})); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {

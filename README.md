@@ -158,9 +158,13 @@ Buttons sink slightly when pressed. The page makes no sounds.
   training there every quest that gives Agility XP and can be done right away (The Grand Tree, Death on the
   Isle, The Depths of Despair, Recruitment Drive and others) is done first. Shuffle never moves one of them
   after Canifis training.
-- **Ironman starter ban risk**: IRON_STARTER_PART1 is flagged BAN RISK on the list and in the library. Its
-  Firemaking to 50 is a well-known bot pattern: chop the logs for 50 Firemaking yourself and burn them slowly,
-  by hand, before running it.
+- **Ironman starter as normal tasks**: the starter (the library's Ironman starter, or the first autofill on a
+  fresh ironman) is planned as ordinary tasks: its 34 early quests (Children of the Sun, X Marks the Spot, Client
+  of Kourend, Plague City, Waterfall Quest, The Feud and the rest) and the levels it ends on (40 Attack, 30
+  Strength, 48 Woodcutting, 50 Firemaking, 40 Cooking, 42 Fishing, 54 Thieving and others). Every piece can be
+  moved, shuffled and optimized, and the time is the real time of those quests and that training (about 29
+  hours on its own). The single IRON_STARTER_PART1 task still works in imported lists; it is flagged BAN RISK,
+  because its Firemaking to 50 is a well-known bot pattern.
 - **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.
 - **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top), Skills,
   Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows
