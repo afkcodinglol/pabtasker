@@ -183,8 +183,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
   Client of Kourend (Kharedst's memoirs; its lamps take Magic to 9), Sheep Herder and the Natural History
   Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, so every other lamp follows your lamp
   settings), Witch's House, Waterfall Quest (with the combat route on: 30 Attack and Strength before any
-  combat training), Hitpoints to 27 and
-  The Forsaken Tower (a memoirs page worth 20 teleport charges; 27 Hitpoints so its poison can't kill).
+  combat training) and The Forsaken Tower (a memoirs page worth 20 teleport charges), with no combat
+  training (24 Hitpoints from Witch's House).
   The other page quests (The Queen of Thieves, The Depths of Despair, Tale of the Righteous, The Ascent
   of Arceuus) are woven in later: each at the first task where it needs no training, at least an hour
   after the last page, so the book is topped up as it runs down; one still out of reach 4 hours after the

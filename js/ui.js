@@ -1198,13 +1198,13 @@ function recentSkills(pos){
   return out;
 }
 /* ---- Ironman opener ----
-   Ironman and Hardcore plans start with Kharedst's memoirs and enough Hitpoints to quest safely, before
-   anything else (Waterfall Quest after Witch's House when the combat route is on, so the Hitpoints
-   training starts at 30 Attack and Strength): X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
+   Ironman and Hardcore plans start with Kharedst's memoirs and Witch's House's Hitpoints (24) before
+   anything else (Waterfall Quest after Witch's House when the combat route is on: 30 Attack and
+   Strength from quest XP), with no combat training: X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
    Herder and the Natural History Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, a
    memoirs page, with no Hunter training or lamps; every other lamp follows the lamp settings), Witch's
-   House (6,325 Hitpoints XP), Hitpoints to 27, then The Forsaken Tower (a memoirs page, 20 teleport
-   charges; 27 Hitpoints so its poison can't kill). The other pages are woven in later (weaveMemoir).
+   House (6,325 Hitpoints XP: 24 Hitpoints), then The Forsaken Tower (a memoirs page, 20 teleport
+   charges). The other pages are woven in later (weaveMemoir).
    With the ironman starter in the list (it does these quests) only Hardcore keeps 9 Magic and Witch's
    House in front of it. Opener tasks are flagged (hc) and always stay at the front of the list. */
 const isHardcore = () => settings.mode === 'iron' && !!settings.hardcore;
@@ -1222,11 +1222,10 @@ function emitOpener(P, starter = false, route = false){
     P.addSkill('MAGIC', 9, W + "9 Magic for Witch's House");
     P.achieve([{key:'QUEST:WITCHS_HOUSE', why:W + "Witch's House (6,325 Hitpoints XP)"}]);
   }
-  /* Ironman combat route on: Waterfall Quest (30 Attack and Strength from quest XP) comes before the
-     Hitpoints training, so the early melee levels are never ground out */
+  /* Ironman combat route on: Waterfall Quest (30 Attack and Strength from quest XP) right after Witch's
+     House, so the early melee levels are never ground out */
   if(!starter && route) P.achieve([{key:'QUEST:WATERFALL_QUEST', why:W + 'Waterfall Quest: 30 Attack and Strength before any combat training (combat route)'}]);
   if(!starter){
-    P.addSkill('HITPOINTS', 27, W + "27 Hitpoints, so The Forsaken Tower's poison can't kill");
     P.achieve([{key:'QUEST:THE_FORSAKEN_TOWER', why:W + "Kharedst's memoirs page: 20 teleport charges"}]);
   }
   for(let i = from; i < P.out.length; i++) P.out[i].hc = true;

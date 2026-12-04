@@ -671,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 07:39">v1.70</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 07:44">v1.71</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -683,7 +683,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   </div>
   <div class="tb-sep"></div>
   <div class="tb-group"><span class="tb-label">Account</span>
-    <div class="seg" id="modeSeg"><button data-mode="iron" title="Ironman: every plan starts with X Marks the Spot, Client of Kourend (Kharedst's memoirs), Sheep Herder, Natural History Quiz, Witch's House, Waterfall Quest (combat route), 27 Hitpoints and The Forsaken Tower"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: the ironman opener (Kharedst's memoirs and 27 Hitpoints) first, recommended levels always trained, no deep Wilderness quests"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main"><img src="https://oldschool.runescape.wiki/images/Infernal_cape.png" alt="" class="mode-ic">Main</button><span class="seg-sep"></span><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). A main account with no Defence."><img src="https://oldschool.runescape.wiki/images/Robin_Hood_hat.png" alt="" class="mode-ic">Pure</button></div>
+    <div class="seg" id="modeSeg"><button data-mode="iron" title="Ironman: every plan starts with X Marks the Spot, Client of Kourend (Kharedst's memoirs), Sheep Herder, Natural History Quiz, Witch's House, Waterfall Quest (combat route) and The Forsaken Tower"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: the ironman opener (Kharedst's memoirs, Witch's House) first, recommended levels always trained, no deep Wilderness quests"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main"><img src="https://oldschool.runescape.wiki/images/Infernal_cape.png" alt="" class="mode-ic">Main</button><span class="seg-sep"></span><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). A main account with no Defence."><img src="https://oldschool.runescape.wiki/images/Robin_Hood_hat.png" alt="" class="mode-ic">Pure</button></div>
   </div>
   <div class="tb-group"><span class="tb-label">Max task</span>
     <select class="sel" id="capSel" title="How long a training task should run (a preference: a task can run a little over rather than leave a short piece, and same-skill tasks back to back merge)">
@@ -6568,13 +6568,13 @@ function recentSkills(pos){
   return out;
 }
 /* ---- Ironman opener ----
-   Ironman and Hardcore plans start with Kharedst's memoirs and enough Hitpoints to quest safely, before
-   anything else (Waterfall Quest after Witch's House when the combat route is on, so the Hitpoints
-   training starts at 30 Attack and Strength): X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
+   Ironman and Hardcore plans start with Kharedst's memoirs and Witch's House's Hitpoints (24) before
+   anything else (Waterfall Quest after Witch's House when the combat route is on: 30 Attack and
+   Strength from quest XP), with no combat training: X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
    Herder and the Natural History Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, a
    memoirs page, with no Hunter training or lamps; every other lamp follows the lamp settings), Witch's
-   House (6,325 Hitpoints XP), Hitpoints to 27, then The Forsaken Tower (a memoirs page, 20 teleport
-   charges; 27 Hitpoints so its poison can't kill). The other pages are woven in later (weaveMemoir).
+   House (6,325 Hitpoints XP: 24 Hitpoints), then The Forsaken Tower (a memoirs page, 20 teleport
+   charges). The other pages are woven in later (weaveMemoir).
    With the ironman starter in the list (it does these quests) only Hardcore keeps 9 Magic and Witch's
    House in front of it. Opener tasks are flagged (hc) and always stay at the front of the list. */
 const isHardcore = () => settings.mode === 'iron' && !!settings.hardcore;
@@ -6592,11 +6592,10 @@ function emitOpener(P, starter = false, route = false){
     P.addSkill('MAGIC', 9, W + "9 Magic for Witch's House");
     P.achieve([{key:'QUEST:WITCHS_HOUSE', why:W + "Witch's House (6,325 Hitpoints XP)"}]);
   }
-  /* Ironman combat route on: Waterfall Quest (30 Attack and Strength from quest XP) comes before the
-     Hitpoints training, so the early melee levels are never ground out */
+  /* Ironman combat route on: Waterfall Quest (30 Attack and Strength from quest XP) right after Witch's
+     House, so the early melee levels are never ground out */
   if(!starter && route) P.achieve([{key:'QUEST:WATERFALL_QUEST', why:W + 'Waterfall Quest: 30 Attack and Strength before any combat training (combat route)'}]);
   if(!starter){
-    P.addSkill('HITPOINTS', 27, W + "27 Hitpoints, so The Forsaken Tower's poison can't kill");
     P.achieve([{key:'QUEST:THE_FORSAKEN_TOWER', why:W + "Kharedst's memoirs page: 20 teleport charges"}]);
   }
   for(let i = from; i < P.out.length; i++) P.out[i].hc = true;
