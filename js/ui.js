@@ -966,7 +966,8 @@ function renderToolbar(){
   $('#autofillToggle').checked = settings.autofill;
   $('#pureBtn').classList.toggle('active', !!settings.defPure);
   $('#pureBtn').setAttribute('aria-pressed', String(!!settings.defPure));
-  $$('#modeSeg button[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
+  /* Pure is an account type of its own (a main with no Defence): the other three are only lit without it */
+  $$('#modeSeg button[data-mode]').forEach(b => b.classList.toggle('active', !settings.defPure && b.dataset.mode === (isHardcore() ? 'hcim' : settings.mode)));
   $('#capSel').value = String(settings.capMin);
 }
 
@@ -1676,7 +1677,7 @@ function bind(){
   /* Toolbar */
   $('#autofillToggle').addEventListener('change', e => { settings.autofill = e.target.checked; save(); renderLibrary(); toast(settings.autofill ? 'Autofill on: goals load full optimized task lists' : 'Autofill off: clicks add single tasks'); });
   $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if(!b) return;
-    const key = b.dataset.mode + (settings.defPure ? '+pure' : '');
+    const key = b.dataset.mode;
     ironDefaults(key);
     const res = goView(key);
     if(!res) return;
@@ -1701,13 +1702,13 @@ function bind(){
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
+  /* Pure: an account type like Main (a main account with no Defence), picked like the others, not toggled */
   $('#pureBtn').addEventListener('click', () => {
-    const key = modeName() + (settings.defPure ? '' : '+pure');
+    const key = 'main+pure';
     ironDefaults(key);
     const res = goView(key);
     if(!res){ renderToolbar(); return; }
-    if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
-    else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });
+    toast(`Pure: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; switching back puts them back` : ''}`); });
 
   /* Skill window */
   /* typing your levels: Enter or Tab sets the level and moves to the next skill (the grid re-renders, so

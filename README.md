@@ -11,7 +11,7 @@ It is a single HTML file: no install, no server, nothing leaves your browser.
 Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it offline:
 
 1. Download `index.html` (from the latest release or this repository) and open it in any modern browser.
-2. Pick an account type (Ironman, Hardcore ironman or Main, with an optional Pure button).
+2. Pick an account type: Ironman, Hardcore ironman, Main or Pure (a main account with no Defence).
 3. To plan for an account you already have, type its levels into the top box of each skill in Stats (Enter or
    Tab moves to the next skill). That adds no tasks: the list is planned from those levels. The bottom number
    is the level at the end of the list; Reset goes back to a fresh account.
@@ -100,7 +100,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
   in whole inventories so the bank never drops below the trigger amount, and the skills needed to gather an item
   are trained first.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
-  food for every quest with a fight, coin rewards). Coin quests go first; if the plan still needs more,
+  food for every quest with a fight, coin rewards). Sailing counts too: the backend's cargo tasks (Sailing
+  17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting
+  and Barracuda Trials pay none. Coin quests go first, then Sailing cargo tasks for a small shortfall while
+  stealing valuables isn't unlocked yet (an account already between 17 and 34 Sailing); if the plan still needs more,
   money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
   (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins and food for
   the quests ahead. When the plan needs a lot of coins (or reaches 50 Agility anyway), Agility goes to 50
@@ -148,7 +151,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
 - **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.
-- **Pure mode**: never trains Defence, never puts a lamp on it, and skips quests that give Defence XP.
+- **Pure**: an account type of its own (a main with no Defence), picked like the others: never trains Defence,
+  never puts a lamp on it, and skips quests that give Defence XP.
   With Pure on, nothing that isn't for pures can go on the list: library clicks, inserts, edits and
   imports that train Defence, give or need Defence XP, or fight on the Defence style are refused (an
   import leaves those lines out and says how many).

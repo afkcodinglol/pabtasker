@@ -231,6 +231,14 @@ const SHOP_PRICE = {'Air rune':5, 'Water rune':5, 'Earth rune':5, 'Fire rune':5,
    method: 45 Thieving XP and 55 coins per valuable (OSRS Wiki), so about 1.2 coins per XP. The backend
    uses it for plain SKILL:THIEVING tasks on ironmen from 50. */
 const GP_PER_THIEVING_XP = 1.2;
+/* Sailing coins: the backend's cargo tasks (Sailing 17-34) pay a port coin bag on 4 tasks in 5, sized by the
+   task's XP (tiny 800-1,200 coins under 400 XP up to medium 2,400-3,600 for 1,000-2,499 XP; OSRS Wiki), about
+   1.6 coins per Sailing XP. Sea charting and Barracuda Trials pay none. */
+const GP_PER_SAILING_XP = 1.6, SAIL_GP_FROM = 17, SAIL_GP_TO = 34;
+function sailingCoins(S, L){
+  const from = Math.max(S.xp.SAILING, xpFor(SAIL_GP_FROM)), to = Math.min(xpFor(L), xpFor(SAIL_GP_TO));
+  return to > from ? Math.round((to - from) * GP_PER_SAILING_XP) : 0;
+}
 /* Stealing valuables also drops blessed bone statuettes: 12/6,250 from the wardrobe, chest and jewellery
    case loot rolls, one roll per valuable (45 Thieving XP each), and a statuette breaks into 125 blessed
    bone shards (OSRS Wiki): 12/6,250 x 125 / 45 = about 0.0053 shards per Thieving XP, 3 to 4 statuettes
@@ -917,6 +925,8 @@ function addAcquires(list, start, o){
       const raw = lampFor(key);
       doQuest({raw, why:`${COIN_WHY}: ${COIN_REWARDS[id].toLocaleString()} coin reward for ${reason || 'steel tools'}`}, parseRaw(raw));
     }
+    /* before stealing valuables is unlocked: Sailing cargo tasks (17-34), if the account is in that range */
+    if(coins < need && reason && !valuablesOn()) sailCoinTask(need, reason);
     /* then stealing valuables: just enough Thieving XP to cover the shortfall (+10%) */
     if(coins < need && reason) finishUnlock();
     if(coins >= need || !reason || !valuablesOn() || lvl(S, 'THIEVING') >= 99) return;
@@ -939,6 +949,20 @@ function addAcquires(list, start, o){
     const mins = l => trainMinutes(S, 'THIEVING', l, o);
     while(L < 99 && mins(L + 1) <= COIN_CHUNK_MAX && (mins(L) < COIN_CHUNK_MIN || gpAt(L) < want * 1.1)) L++;
     return L;
+  };
+  /* Sailing cargo tasks for coins: from the current level, just enough XP for the shortfall (+10%), up to 34 */
+  const sailCoinTask = (need, reason) => {
+    const cur = lvl(S, 'SAILING');
+    if(cur < SAIL_GP_FROM || cur >= SAIL_GP_TO || !S.done.has('QUEST:PANDEMONIUM')) return;
+    let L = cur + 1;
+    while(L < SAIL_GP_TO && sailingCoins(S, L) < (need - coins) * 1.1) L++;
+    const got = sailingCoins(S, L);
+    if(!got) return;
+    const raw = `SKILL:SAILING:${L}`;
+    out.push({raw, why:`${GP_WHY}Sailing cargo tasks for ${reason} (port coin bags, about ${got.toLocaleString()} coins)`});
+    applyTask(S, parseRaw(raw));
+    coins += got;
+    sinceCoin = 0;
   };
   let sinceCoin = 0;   /* minutes of other tasks since the last coin chunk */
   const coinTask = (L, reason) => {
@@ -1010,6 +1034,7 @@ function addAcquires(list, start, o){
     const p = parseRaw(t.raw);
     if(p.kind === 'SKILL' && p.skill && p.level) spend += supplyCoins(sim0.states[bi], p);
     if(p.kind === 'STARTER' && !start.done.has('IRON_STARTER_PART1')) income += 50000;
+    if(p.kind === 'SKILL' && p.skill === 'SAILING' && p.level) income += sailingCoins(sim0.states[bi], p.level);
     if(p.kind === 'QUEST' && p.entry && !start.done.has(p.key)){ income += COIN_REWARDS[p.entry.id] || 0; spend += questCost(p.entry.id) + foodCost(p.entry); }
     if(p.skill && STEEL_TOOL[p.skill] && (p.kind === 'SKILL' || p.kind === 'ACTIVITY')) steelFor.add(p.skill);
   });
@@ -1140,6 +1165,7 @@ function addAcquires(list, start, o){
     /* a coin quest pulled earlier: skip its later copy */
     if((p.kind === 'QUEST' || p.kind === 'MILESTONE') && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
     if(p.kind === 'STARTER' && !S.done.has('IRON_STARTER_PART1')) coins += 50000;
+    if(p.kind === 'SKILL' && p.skill === 'SAILING' && p.level) coins += sailingCoins(S, p.level);
     if(p.kind === 'SKILL' && p.skill === 'THIEVING' && p.level && valuablesOn() && lvl(S, 'THIEVING') < p.level)
       coins += Math.round((xpFor(p.level) - Math.max(S.xp.THIEVING, XP[50])) * GP_PER_THIEVING_XP);
     if(p.skill && p.level && STEEL_TOOL[p.skill] && (p.kind === 'SKILL' || p.kind === 'ACTIVITY') && lvl(S, p.skill) < p.level) ensureSteel(p.skill);
