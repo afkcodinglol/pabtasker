@@ -399,6 +399,26 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .es-title{color:var(--text);font-weight:700;font-size:1rem;margin-bottom:6px}
 .es-sub{font-size:.8rem;margin-top:8px;color:var(--dim)}
 
+/* Hiscores lookup (above the Stats): name, account type, and a line for the result */
+.hs{display:flex;flex-direction:column;gap:6px}
+.hs-search{display:flex;gap:6px}
+.hs-search input{flex:1;min-width:0;background:#0d0e11;border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.84rem;outline:none}
+.hs-search input:focus{border-color:var(--gold)}
+.hs-search .btn{flex-shrink:0}
+.hs-types{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.hs-types button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;background:#0d0e11;border:1px solid var(--border);border-radius:6px;
+  color:var(--muted);font-size:.62rem;font-weight:600;line-height:1.1;cursor:pointer;white-space:nowrap}
+.hs-types button img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+.hs-types button:hover{color:var(--text);border-color:var(--gold)}
+.hs-types button.active{color:var(--gold-hi);background:var(--gold-soft);border-color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+.hs-msg{font-size:.72rem;line-height:1.35;color:var(--muted);min-height:0}
+.hs-msg:empty{display:none}
+.hs-msg b{color:var(--text);font-weight:600}
+.hs-msg.err{color:#fca5a5}
+.hs-msg.busy::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px;border:2px solid var(--gold);border-right-color:transparent;border-radius:50%;animation:hsSpin .7s linear infinite}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+.hs-search .btn:disabled{opacity:.6;cursor:wait}
+
 /* Skill window (styled after the in-game stats tab) */
 .acct{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .skillwin{background:#3a3125;border:2px solid #1b160e;border-radius:6px;padding:5px;box-shadow:inset 0 0 0 1px #5b4c38,0 4px 14px rgba(0,0,0,.4)}
@@ -686,6 +706,11 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
       <div class="panel-title"><span>Stats</span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Reset to a fresh account (all levels 1, Hitpoints 10)">Reset</button></div>
     </div>
     <div class="scroll"><div class="acct">
+      <div class="hs">
+        <form class="hs-search" id="hsForm" autocomplete="off"><input id="hsName" maxlength="12" placeholder="Look up an account" spellcheck="false" aria-label="Account name to look up"><button class="btn btn-sm" id="hsGo" type="submit">Look up</button></form>
+        <div class="hs-types" id="hsTypes" role="group" aria-label="Account type"></div>
+        <div class="hs-msg" id="hsMsg"></div>
+      </div>
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
       <div class="sk-legend">
         <div class="skl-tile" aria-hidden="true"><img src="https://oldschool.runescape.wiki/images/Agility_icon.png" alt=""><span class="skl-nums"><span class="skl-box">42</span><span class="sk-slash"></span><span class="skl-bot">70</span></span></div>

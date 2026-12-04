@@ -14,7 +14,16 @@ Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it off
 2. Pick an account type: Ironman, Hardcore ironman, Main or Pure (a main account with no Defence).
 3. To plan for an account you already have, type its levels into the top box of each skill in Stats (Enter or
    Tab moves to the next skill). That adds no tasks: the list is planned from those levels. The bottom number
-   is the level at the end of the list; Reset goes back to a fresh account.
+   is the level at the end of the list; Reset goes back to a fresh account. Or look the account up: above Stats,
+   pick its type (Normal, Ironman, Hardcore, Ultimate, 1 Def pure), type the name and press Enter (clicking a
+   type with a name typed searches too), like RuneLite's hiscores panel. Its hiscores levels fill in Stats and
+   the account type switches to match (Normal is Main, Ultimate is planned as an Ironman, 1 Def pure is Pure).
+   The type is checked: an account that isn't an ironman isn't found as one, and a pure needs 1 Defence. The
+   official hiscores can't be read by a web page on another site, so the lookup goes through
+   [Wise Old Man](https://wiseoldman.net), which reads the same hiscores (and starts tracking the account
+   there). It updates from the hiscores each time; an account updated in the last minute uses that copy, and
+   if the update fails, Wise Old Man's last copy is used and its age shown. Skills that aren't ranked on the
+   hiscores are listed so you can set them by hand.
 4. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating); the Skills tab adds training
    (planned with your settings: Autofill, questing and the rest).
 5. Run **Optimize**, then **Export** and paste the list into your account builder.

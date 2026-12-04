@@ -399,6 +399,26 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .es-title{color:var(--text);font-weight:700;font-size:1rem;margin-bottom:6px}
 .es-sub{font-size:.8rem;margin-top:8px;color:var(--dim)}
 
+/* Hiscores lookup (above the Stats): name, account type, and a line for the result */
+.hs{display:flex;flex-direction:column;gap:6px}
+.hs-search{display:flex;gap:6px}
+.hs-search input{flex:1;min-width:0;background:#0d0e11;border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.84rem;outline:none}
+.hs-search input:focus{border-color:var(--gold)}
+.hs-search .btn{flex-shrink:0}
+.hs-types{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.hs-types button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px 4px;min-width:0;overflow:hidden;text-overflow:ellipsis;background:#0d0e11;border:1px solid var(--border);border-radius:6px;
+  color:var(--muted);font-size:.62rem;font-weight:600;line-height:1.1;cursor:pointer;white-space:nowrap}
+.hs-types button img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+.hs-types button:hover{color:var(--text);border-color:var(--gold)}
+.hs-types button.active{color:var(--gold-hi);background:var(--gold-soft);border-color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+.hs-msg{font-size:.72rem;line-height:1.35;color:var(--muted);min-height:0}
+.hs-msg:empty{display:none}
+.hs-msg b{color:var(--text);font-weight:600}
+.hs-msg.err{color:#fca5a5}
+.hs-msg.busy::before{content:'';display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:-1px;border:2px solid var(--gold);border-right-color:transparent;border-radius:50%;animation:hsSpin .7s linear infinite}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+.hs-search .btn:disabled{opacity:.6;cursor:wait}
+
 /* Skill window (styled after the in-game stats tab) */
 .acct{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .skillwin{background:#3a3125;border:2px solid #1b160e;border-radius:6px;padding:5px;box-shadow:inset 0 0 0 1px #5b4c38,0 4px 14px rgba(0,0,0,.4)}
@@ -619,7 +639,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 01:22">v1.59</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 02:36">v1.60</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -686,6 +706,11 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
       <div class="panel-title"><span>Stats</span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Reset to a fresh account (all levels 1, Hitpoints 10)">Reset</button></div>
     </div>
     <div class="scroll"><div class="acct">
+      <div class="hs">
+        <form class="hs-search" id="hsForm" autocomplete="off"><input id="hsName" maxlength="12" placeholder="Look up an account" spellcheck="false" aria-label="Account name to look up"><button class="btn btn-sm" id="hsGo" type="submit">Look up</button></form>
+        <div class="hs-types" id="hsTypes" role="group" aria-label="Account type"></div>
+        <div class="hs-msg" id="hsMsg"></div>
+      </div>
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
       <div class="sk-legend">
         <div class="skl-tile" aria-hidden="true"><img src="https://oldschool.runescape.wiki/images/Agility_icon.png" alt=""><span class="skl-nums"><span class="skl-box">42</span><span class="sk-slash"></span><span class="skl-bot">70</span></span></div>
@@ -5961,6 +5986,87 @@ function setStartLevel(s, v){
   return true;
 }
 
+/* ---------------- Hiscores lookup ---------------- */
+/* Looking up an account sets the Stats from its hiscores levels, like RuneLite's hiscores panel: pick the
+   account type, type the name, Enter (or click a type with a name typed). The official hiscores can't be
+   read from another site, so this goes through Wise Old Man, whose API reads the same hiscores and allows
+   it: a POST updates the account from the hiscores now (and has Wise Old Man track it), and when that
+   fails (rate limited, hiscores down, name changed) a GET gives Wise Old Man's last copy, with its age.
+   The type also sets the planner's account type (Normal is Main, Ultimate is planned as an Ironman, 1 Def
+   pure is Pure), and is checked against the type Wise Old Man has for the account. */
+const HS_TYPES = [
+  {key:'main', name:'Normal', view:'main', icon:'Infernal_cape'},
+  {key:'iron', name:'Ironman', view:'iron', icon:'Ironman_chat_badge', ok:t => ['ironman', 'hardcore', 'ultimate'].includes(t)},
+  {key:'hcim', name:'Hardcore', view:'hcim', icon:'Hardcore_ironman_chat_badge', ok:t => t === 'hardcore'},
+  {key:'uim', name:'Ultimate', view:'iron', icon:'Ultimate_ironman_chat_badge', ok:t => t === 'ultimate'},
+  {key:'pure', name:'1 Def', full:'1 Defence pure', view:'main+pure', icon:'Robin_Hood_hat', def1:true}];
+const WOM_TYPE = {regular:'a normal account', ironman:'an Ironman', hardcore:'a Hardcore ironman', ultimate:'an Ultimate ironman'};
+const hsType = () => HS_TYPES.find(t => t.key === settings.hsType)
+  || HS_TYPES.find(t => t.key === (settings.defPure ? 'pure' : isHardcore() ? 'hcim' : settings.mode)) || HS_TYPES[0];
+const ago = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 36 * 60 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`; };
+function hsMsg(html, cls){ const el = $('#hsMsg'); el.className = 'hs-msg' + (cls ? ' ' + cls : ''); el.innerHTML = html; }
+function renderHs(){
+  const cur = hsType().key;
+  $('#hsTypes').innerHTML = HS_TYPES.map(t => `<button type="button" data-hs="${t.key}" class="${t.key === cur ? 'active' : ''}" aria-pressed="${t.key === cur}"
+    title="${t.full || t.name} hiscores"><img src="${spriteUrl(t.icon)}" alt="" onerror="this.style.visibility='hidden'">${t.name}</button>`).join('');
+}
+let hsBusy = false;
+async function hsLookup(){
+  if(hsBusy) return;
+  const name = $('#hsName').value.trim().replace(/\s+/g, ' ');
+  if(!name){ $('#hsName').focus(); return; }
+  if(!/^[A-Za-z0-9 _-]{1,12}$/.test(name)){ hsMsg('An account name is 1 to 12 letters, numbers, spaces, - or _', 'err'); return; }
+  const T = hsType(), url = 'https://api.wiseoldman.net/v2/players/' + encodeURIComponent(name);
+  hsBusy = true; $('#hsGo').disabled = true;
+  hsMsg(`Looking up <b>${esc(name)}</b> on the ${T.full || T.name} hiscores`, 'busy');
+  /* an account updated in the last minute can't be updated again (PLAYER_IS_RATE_LIMITED): its copy is
+     that recent, so it's used as is; one not on the hiscores isn't read from an old copy */
+  let d = null, fail = '', fresh = true, recent = false;
+  try{
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
+    const r = await fetch(url, {method:'POST', signal:ac.signal});
+    clearTimeout(tm);
+    if(r.ok) d = await r.json();
+    else{
+      const j = await r.json().catch(() => ({}));
+      if(j.code === 'PLAYER_IS_RATE_LIMITED') recent = true;
+      else if(j.code === 'HISCORES_USERNAME_NOT_FOUND'){ hsBusy = false; $('#hsGo').disabled = false;
+        hsMsg(`<b>${esc(name)}</b> isn't on the hiscores. Check the name (an account shows up once it has a ranked skill).`, 'err'); return; }
+      else fail = r.status === 429 ? 'too many lookups right now' : (j.message || `error ${r.status}`);
+    }
+  }catch(e){ fail = e.name === 'AbortError' ? 'the hiscores took too long' : 'Wise Old Man could not be reached'; }
+  if(!d){
+    try{ const r = await fetch(url); if(r.ok){ d = await r.json(); fresh = recent; } }catch(e){}
+  }
+  hsBusy = false; $('#hsGo').disabled = false;
+  const snap = d && d.latestSnapshot && d.latestSnapshot.data && d.latestSnapshot.data.skills;
+  if(!snap){ hsMsg(`Couldn't look up <b>${esc(name)}</b>: ${esc(fail || 'not on the hiscores')}`, 'err'); return; }
+  const who = esc(d.displayName || name);
+  if(T.ok && !T.ok(d.type)){
+    hsMsg(`<b>${who}</b> isn't on the ${T.name} hiscores (Wise Old Man has ${WOM_TYPE[d.type] || 'its type as unknown'}). Pick another type.`, 'err'); return; }
+  const lv = {}, unranked = [];
+  SKILLS.forEach(s => {
+    const x = snap[s === 'RUNECRAFT' ? 'runecrafting' : s.toLowerCase()];
+    if(!x || x.experience < 0){ unranked.push(SKILL_LABEL(s)); return; }
+    const l = Math.max(startLvl(s), Math.min(99, x.level || 1));
+    if(l > startLvl(s)) lv[s] = l;
+  });
+  if(T.def1 && (lv.DEFENCE || 1) > 1){
+    hsMsg(`<b>${who}</b> isn't a 1 Defence pure (Defence ${lv.DEFENCE}). Pick another type.`, 'err'); return; }
+  settings.hsName = d.displayName || name;
+  settings.startLevels = lv;
+  settings.startMode = Object.keys(lv).length ? 'custom' : 'fresh';
+  const view = T.view;
+  if(view !== viewKey()){ pushUndo(); ironDefaults(view); goView(view, true); } else renderAll();
+  const total = SKILLS.reduce((a, s) => a + (lv[s] || startLvl(s)), 0);
+  hsMsg(`<b>${who}</b>, ${T.full || T.name}: total level ${total.toLocaleString()}. `
+    + (fresh ? `Hiscores checked ${recent ? ago(d.latestSnapshot.createdAt || d.updatedAt) : 'just now'}.`
+      : `Wise Old Man's copy from ${ago(d.latestSnapshot.createdAt || d.updatedAt)} (update failed: ${esc(fail)}).`)
+    + (unranked.length ? ` Not ranked, so check these by hand: ${unranked.join(', ')}.` : ''), '');
+  toast(`Stats set from ${d.displayName || name}'s hiscores`, 'ok');
+}
+
 /* ---------------- Library ---------------- */
 function entryStatus(e, S){
   if(S.done.has(e.key) && e.type !== 'ACTIVITY') return {cls:'done', text:'Done'};
@@ -7074,6 +7180,13 @@ function bind(){
       <div class="tip-foot">At the end of the list. Type your level now in the box (adds no tasks)</div>`, e.clientX, e.clientY);
   });
   $('#skillGrid').addEventListener('mouseleave', hideTip);
+  /* Hiscores lookup: Enter or Look up searches; a type click picks the type, and searches when a name is typed */
+  $('#hsName').value = settings.hsName || '';
+  renderHs();
+  $('#hsForm').addEventListener('submit', e => { e.preventDefault(); hsLookup(); });
+  $('#hsTypes').addEventListener('click', e => { const b = e.target.closest('button[data-hs]'); if(!b) return;
+    settings.hsType = b.dataset.hs; renderHs(); save();
+    if($('#hsName').value.trim()) hsLookup(); else $('#hsName').focus(); });
   $('#startResetBtn').addEventListener('click', () => { settings.startMode = 'fresh'; settings.startLevels = {}; renderAll(); toast('Stats reset to a fresh account'); });
 
   /* Modals */

@@ -839,6 +839,87 @@ function setStartLevel(s, v){
   return true;
 }
 
+/* ---------------- Hiscores lookup ---------------- */
+/* Looking up an account sets the Stats from its hiscores levels, like RuneLite's hiscores panel: pick the
+   account type, type the name, Enter (or click a type with a name typed). The official hiscores can't be
+   read from another site, so this goes through Wise Old Man, whose API reads the same hiscores and allows
+   it: a POST updates the account from the hiscores now (and has Wise Old Man track it), and when that
+   fails (rate limited, hiscores down, name changed) a GET gives Wise Old Man's last copy, with its age.
+   The type also sets the planner's account type (Normal is Main, Ultimate is planned as an Ironman, 1 Def
+   pure is Pure), and is checked against the type Wise Old Man has for the account. */
+const HS_TYPES = [
+  {key:'main', name:'Normal', view:'main', icon:'Infernal_cape'},
+  {key:'iron', name:'Ironman', view:'iron', icon:'Ironman_chat_badge', ok:t => ['ironman', 'hardcore', 'ultimate'].includes(t)},
+  {key:'hcim', name:'Hardcore', view:'hcim', icon:'Hardcore_ironman_chat_badge', ok:t => t === 'hardcore'},
+  {key:'uim', name:'Ultimate', view:'iron', icon:'Ultimate_ironman_chat_badge', ok:t => t === 'ultimate'},
+  {key:'pure', name:'1 Def', full:'1 Defence pure', view:'main+pure', icon:'Robin_Hood_hat', def1:true}];
+const WOM_TYPE = {regular:'a normal account', ironman:'an Ironman', hardcore:'a Hardcore ironman', ultimate:'an Ultimate ironman'};
+const hsType = () => HS_TYPES.find(t => t.key === settings.hsType)
+  || HS_TYPES.find(t => t.key === (settings.defPure ? 'pure' : isHardcore() ? 'hcim' : settings.mode)) || HS_TYPES[0];
+const ago = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 36 * 60 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`; };
+function hsMsg(html, cls){ const el = $('#hsMsg'); el.className = 'hs-msg' + (cls ? ' ' + cls : ''); el.innerHTML = html; }
+function renderHs(){
+  const cur = hsType().key;
+  $('#hsTypes').innerHTML = HS_TYPES.map(t => `<button type="button" data-hs="${t.key}" class="${t.key === cur ? 'active' : ''}" aria-pressed="${t.key === cur}"
+    title="${t.full || t.name} hiscores"><img src="${spriteUrl(t.icon)}" alt="" onerror="this.style.visibility='hidden'">${t.name}</button>`).join('');
+}
+let hsBusy = false;
+async function hsLookup(){
+  if(hsBusy) return;
+  const name = $('#hsName').value.trim().replace(/\s+/g, ' ');
+  if(!name){ $('#hsName').focus(); return; }
+  if(!/^[A-Za-z0-9 _-]{1,12}$/.test(name)){ hsMsg('An account name is 1 to 12 letters, numbers, spaces, - or _', 'err'); return; }
+  const T = hsType(), url = 'https://api.wiseoldman.net/v2/players/' + encodeURIComponent(name);
+  hsBusy = true; $('#hsGo').disabled = true;
+  hsMsg(`Looking up <b>${esc(name)}</b> on the ${T.full || T.name} hiscores`, 'busy');
+  /* an account updated in the last minute can't be updated again (PLAYER_IS_RATE_LIMITED): its copy is
+     that recent, so it's used as is; one not on the hiscores isn't read from an old copy */
+  let d = null, fail = '', fresh = true, recent = false;
+  try{
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000);
+    const r = await fetch(url, {method:'POST', signal:ac.signal});
+    clearTimeout(tm);
+    if(r.ok) d = await r.json();
+    else{
+      const j = await r.json().catch(() => ({}));
+      if(j.code === 'PLAYER_IS_RATE_LIMITED') recent = true;
+      else if(j.code === 'HISCORES_USERNAME_NOT_FOUND'){ hsBusy = false; $('#hsGo').disabled = false;
+        hsMsg(`<b>${esc(name)}</b> isn't on the hiscores. Check the name (an account shows up once it has a ranked skill).`, 'err'); return; }
+      else fail = r.status === 429 ? 'too many lookups right now' : (j.message || `error ${r.status}`);
+    }
+  }catch(e){ fail = e.name === 'AbortError' ? 'the hiscores took too long' : 'Wise Old Man could not be reached'; }
+  if(!d){
+    try{ const r = await fetch(url); if(r.ok){ d = await r.json(); fresh = recent; } }catch(e){}
+  }
+  hsBusy = false; $('#hsGo').disabled = false;
+  const snap = d && d.latestSnapshot && d.latestSnapshot.data && d.latestSnapshot.data.skills;
+  if(!snap){ hsMsg(`Couldn't look up <b>${esc(name)}</b>: ${esc(fail || 'not on the hiscores')}`, 'err'); return; }
+  const who = esc(d.displayName || name);
+  if(T.ok && !T.ok(d.type)){
+    hsMsg(`<b>${who}</b> isn't on the ${T.name} hiscores (Wise Old Man has ${WOM_TYPE[d.type] || 'its type as unknown'}). Pick another type.`, 'err'); return; }
+  const lv = {}, unranked = [];
+  SKILLS.forEach(s => {
+    const x = snap[s === 'RUNECRAFT' ? 'runecrafting' : s.toLowerCase()];
+    if(!x || x.experience < 0){ unranked.push(SKILL_LABEL(s)); return; }
+    const l = Math.max(startLvl(s), Math.min(99, x.level || 1));
+    if(l > startLvl(s)) lv[s] = l;
+  });
+  if(T.def1 && (lv.DEFENCE || 1) > 1){
+    hsMsg(`<b>${who}</b> isn't a 1 Defence pure (Defence ${lv.DEFENCE}). Pick another type.`, 'err'); return; }
+  settings.hsName = d.displayName || name;
+  settings.startLevels = lv;
+  settings.startMode = Object.keys(lv).length ? 'custom' : 'fresh';
+  const view = T.view;
+  if(view !== viewKey()){ pushUndo(); ironDefaults(view); goView(view, true); } else renderAll();
+  const total = SKILLS.reduce((a, s) => a + (lv[s] || startLvl(s)), 0);
+  hsMsg(`<b>${who}</b>, ${T.full || T.name}: total level ${total.toLocaleString()}. `
+    + (fresh ? `Hiscores checked ${recent ? ago(d.latestSnapshot.createdAt || d.updatedAt) : 'just now'}.`
+      : `Wise Old Man's copy from ${ago(d.latestSnapshot.createdAt || d.updatedAt)} (update failed: ${esc(fail)}).`)
+    + (unranked.length ? ` Not ranked, so check these by hand: ${unranked.join(', ')}.` : ''), '');
+  toast(`Stats set from ${d.displayName || name}'s hiscores`, 'ok');
+}
+
 /* ---------------- Library ---------------- */
 function entryStatus(e, S){
   if(S.done.has(e.key) && e.type !== 'ACTIVITY') return {cls:'done', text:'Done'};
@@ -1952,6 +2033,13 @@ function bind(){
       <div class="tip-foot">At the end of the list. Type your level now in the box (adds no tasks)</div>`, e.clientX, e.clientY);
   });
   $('#skillGrid').addEventListener('mouseleave', hideTip);
+  /* Hiscores lookup: Enter or Look up searches; a type click picks the type, and searches when a name is typed */
+  $('#hsName').value = settings.hsName || '';
+  renderHs();
+  $('#hsForm').addEventListener('submit', e => { e.preventDefault(); hsLookup(); });
+  $('#hsTypes').addEventListener('click', e => { const b = e.target.closest('button[data-hs]'); if(!b) return;
+    settings.hsType = b.dataset.hs; renderHs(); save();
+    if($('#hsName').value.trim()) hsLookup(); else $('#hsName').focus(); });
   $('#startResetBtn').addEventListener('click', () => { settings.startMode = 'fresh'; settings.startLevels = {}; renderAll(); toast('Stats reset to a fresh account'); });
 
   /* Modals */
