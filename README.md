@@ -92,8 +92,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
   instead of missing counts. Each quest card shows what it gives: quest points (Quest point sprite, with the
   running total down the list) and XP per skill (skill sprite, with the level it takes the account from and
   to). Levels are tallied from the levels set in Stats (a fresh account if none are set), so Stats shows the
-  ending levels; the top bar shows the total quest XP instead of unmet. With Autofill on, quest cards show
-  their quest points the same way.
+  ending levels; the top bar shows the total quest XP instead of unmet. All supported quests still works:
+  every quest not already done goes in as single tasks, in the guide's order, with each quest's
+  prerequisites ahead of it, and every repeating task right after what it needs (no training is added). With Autofill on, quest cards show their quest points
+  the same way.
 - **Pop ups don't stack**: a warning flashes its border red once. The same message again (clicking the same
   thing over and over) doesn't add a second card: the one showing flashes red again and stays up longer.
 - **Undo and Redo**: every change to the list is a step (adding, deleting, moving, shuffling, optimizing,
@@ -215,7 +217,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
   button): they're gathered once and kept, so copying them (their own ACQUIRE task) is optional. Tools are
   grouped by where they're bought (farming tools, then skilling tools, desert clothing, quest equipment), and
   the tools' ACQUIRE task lists them in that order, so one trip to a shop gets everything it sells.
-- **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top), Skills,
+- **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top; all supported quests
+  also sets up every repeating task: farm runs, birdhouses, Hespori, Tears of Guthix and the Kingdom), Skills,
   Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows
   gloves, Ancient Magicks and Prifddinas) and Repeating (farming and birdhouse runs, Kingdom of Miscellania,
   minigames, and other repeatable tasks).

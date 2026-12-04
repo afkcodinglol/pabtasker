@@ -619,7 +619,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:48">v1.56</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 01:01">v1.57</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -6250,6 +6250,21 @@ function starterGoals(){
     skills: Object.entries(STARTER.levels).filter(([s]) => s !== 'HITPOINTS').map(([s, l]) => ({skill:s, level:l, why:`Ironman starter: ${l} ${SKILL_LABEL(s)}`}))
   };
 }
+/* Repeating tasks set up along with a big goal start as soon as the account can do them, not after it:
+   a run the plan already started isn't set up twice, and each one moves up to the first task where its
+   quests, levels and (ironmen) its supplies are in place. Moving a run earlier only adds background XP
+   sooner, so nothing later loses a requirement. */
+function startRepeatsEarly(list, acts, start){
+  const keys = new Set(acts.filter(a => a.early).map(a => a.key)), seen = new Set(), o = opts();
+  list = list.filter(t => { const k = parseRaw(t.raw).key; if(!keys.has(k)) return true; if(seen.has(k)) return false; seen.add(k); return true; });
+  const move = list.filter(t => t.why === REP_WHY), rest = list.filter(t => t.why !== REP_WHY);
+  const {states, end} = simulate(rest, start, o);
+  states.push(end);
+  const ok = (e, S) => !missingReqs(e, S, o).length && !(o.mode === 'iron' && (e.ipre || []).some(k => !S.done.has(k)));
+  move.map((t, n) => { const e = DB[parseRaw(t.raw).key], i = states.findIndex(S => ok(e, S)); return [i < 0 ? rest.length : i, n, t]; })
+    .sort((a, b) => b[0] - a[0] || b[1] - a[1]).forEach(([i, , t]) => rest.splice(i, 0, t));
+  return rest;
+}
 /* targets: [{key, raw?, why}] for quests/diaries/milestones;
    skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities */
 function planAndInsert({targets = [], skills = [], acts = [], label, at = null}){
@@ -6274,6 +6289,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null})
     }, opts());
     const P = bestPlan(build, VARIETY, history());
     newTasks = spread(P.out, start, recentSkills(pos));
+    if(acts.some(a => a.early)) newTasks = startRepeatsEarly(newTasks, acts, start);
     if(P.skipped && P.skipped.size){ const names = [...P.skipped.keys()].map(k => DB[k].name); setTimeout(() => toast(`Pure: skipped ${names.length} quest${names.length === 1 ? '' : 's'} that give or need Defence XP: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ' and more' : ''}`, 'warn'), 50); }
     mins = P.minutes;
     if(newTasks.length > 3) pushHistory(newTasks.map(t => t.raw));
@@ -6296,14 +6312,48 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null})
     earlier ? 'warn' : '');
 }
 
+/* "All supported quests" also sets up every repeating task (farm runs, birdhouses, Hespori, Tears of Guthix,
+   the Kingdom) that isn't already in the list, with its default setting. Compost runs first: herb and tree
+   runs use the super compost */
+const REP_WHY = 'Goal: every repeating task';
+function repeatingActs(){
+  const inList = new Set(tasks.map(t => parseRaw(t.raw).key));
+  return Object.values(DB).filter(e => e.type === 'ACTIVITY' && e.group === 'Repeating' && !inList.has(e.key))
+    .sort((a, b) => (b.key === 'REPEATING:COMPOST_RUNS') - (a.key === 'REPEATING:COMPOST_RUNS'))
+    .map(e => ({key:e.key, raw:e.defaultParam ? `${e.key}:${e.defaultParam}` : e.key, why:REP_WHY, early:true}))
+    .filter(a => !(settings.defPure && pureReason(a.raw, sim.end)));
+}
 function onLibClick(id){
   if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)'})); return; }
   if(id.startsWith('preset:')){
     const p = id === 'preset:rfd' ? PRESETS[0] : PRESETS[+id.split(':')[1]];
     const targets = (p.all ? allQuestKeys() : (p.targets || [])).map(k => ({key:k, why:`Goal: ${p.name}`}));
     const skills = (p.skills || []).map(([s, l]) => ({skill:s, level:l, why:`Goal: ${p.name}`}));
-    const acts = (p.extra ? p.extra.split('|') : []).map(raw => ({key:parseRaw(raw).key, raw, why:`Goal: ${p.name}`}));
-    if(!settings.autofill && p.all){ toast('Turn Autofill on to add every quest at once'); return; }
+    const acts = (p.all ? repeatingActs() : p.extra ? p.extra.split('|').map(raw => ({key:parseRaw(raw).key, raw, why:`Goal: ${p.name}`})) : []);
+    /* Autofill off: every quest not already done goes in as single tasks, in the guide's order with each
+       quest's prerequisites always ahead of it (requirements are still up to the user) */
+    if(!settings.autofill && p.all){
+      const mode = settings.mode === 'main' ? 'main' : 'iron';
+      const todo = targets.filter(t => !sim.end.done.has(t.key))
+        .filter(t => !(settings.defPure && pureReason(DB[t.key].raw, sim.end)))
+        .sort((x, y) => guideIdx(x.key, mode) - guideIdx(y.key, mode) || DB[x.key].name.localeCompare(DB[y.key].name));
+      const want = new Set(todo.map(t => t.key)), placed = new Set(), out = [];
+      const put = t => { if(placed.has(t.key)) return; placed.add(t.key);
+        DB[t.key].pre.forEach(k => { if(want.has(k)) put(todo.find(x => x.key === k)); }); out.push(t); };
+      todo.forEach(put);
+      /* each repeating task goes right after the last of its prerequisites in the new list (its quests, and
+         compost runs for herb and tree runs), or at the top when it needs nothing from the list */
+      const rows = out.map(t => ({key:t.key, raw:DB[t.key].raw}));
+      acts.forEach(a => {
+        const e = DB[a.key], need = new Set(e.pre.concat(e.ipre || []));
+        let at = 0;
+        rows.forEach((r, i) => { if(need.has(r.key)) at = i + 1; });
+        rows.splice(at, 0, {key:a.key, raw:a.raw});
+      });
+      if(!rows.length){ toast(`${p.name}: every quest and repeating task is already in the list`); return; }
+      planAndInsert({targets:rows, label:`${p.name} (${out.length} quests, ${acts.length} repeating)`});
+      return;
+    }
     if(settings.defPure && targets.length && !p.all){
       const blocked = targets.map(t => [t.key, pureBlocked(t.key, sim.end)]).filter(([, b]) => b);
       if(blocked.length === targets.length){
