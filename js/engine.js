@@ -2053,6 +2053,36 @@ function spreadTraining(list, start, o, recent, noBal, sail = 2){
   }
   return mergeRepeats(out, start, o);
 }
+/* Max task changed: every training task (skill task or training minigame) longer than the Max task is
+   split into consecutive tasks of the same skill and method, each as long as fits in the Max task (a
+   single level longer than it is one task). Returns the list itself when nothing is split. */
+function withLevel(raw, p, l){
+  if(p.kind === 'SKILL'){ const parts = raw.split(':'); parts[2] = String(l); return parts.join(':'); }
+  return p.key + raw.slice(p.key.length).replace(/:\d+/, ':' + l);
+}
+function splitLong(list, start, o){
+  const cap = o.capMin || 120, s = simulate(list, start, o);
+  let n = 0;
+  const out = [];
+  list.forEach((t, i) => {
+    const r = s.rows[i], p = r.p;
+    if(!levelTask(p) || r.redundant || !p.skill || !p.level || !(r.minutes > cap * 1.05 + 1)){ out.push(t); return; }
+    const S = cloneState(s.states[i]), pieces = [];
+    const mins = (St, l) => simulate([{raw:withLevel(t.raw, p, l)}], St, o).total;
+    let from = lvl(S, p.skill);
+    for(let g = 0; from < p.level && g < 99; g++){
+      let b = from + 1;
+      while(b < p.level && mins(S, b + 1) <= cap) b++;
+      const raw = withLevel(t.raw, p, b);
+      pieces.push(Object.assign({}, t, {raw, uid:undefined}));
+      applyTask(S, parseRaw(raw));
+      from = Math.max(from + 1, lvl(S, p.skill));
+    }
+    if(pieces.length > 1){ n++; pieces[pieces.length - 1].uid = t.uid; out.push(...pieces); } else out.push(t);
+  });
+  return n ? Object.assign(out, {splitCount:n}) : list;
+}
+
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
    else could go between) become one task, up to a fifth over the Max task */
 function mergeRepeats(list, start, o){

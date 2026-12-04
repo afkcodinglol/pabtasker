@@ -1254,6 +1254,41 @@ function spread(list, start, recent){
   }
   return list;
 }
+/* Max task changed: the list follows it at once. Training tasks longer than the new Max task are split
+   (splitLong), the other skills are woven between the pieces (Alternate training skills on; the opener
+   stays in front), pieces of one skill left back to back are joined again up to the Max task, and the
+   ironman gathers are made again. Undo puts the old list back. */
+function applyCap(){
+  if(!tasks.length) return;
+  const start = startState(), o = opts();
+  let list = splitLong(tasks, start, o);
+  const n = list.splitCount || 0;
+  if(!n){ renderAll(); return; }
+  list = list.slice();
+  /* finished like a new plan (gathers and coin tasks made again, training made unneeded removed); the
+     weave is kept only when it leaves nothing more unmet than the plain split */
+  const fin = l => finishPlan(l, start, o, settings.mode === 'iron' && settings.acquire);
+  const plain = fin(list), issues = l => simulate(l, start, o).issues;
+  list = plain;
+  if(settings.spread){
+    const h = openerEnd(list), head = list.slice(0, h + 1);
+    const woven = fin(head.concat(spreadTraining(list.slice(h + 1), simulate(head, start, o).end, o, [])));
+    if(issues(woven) <= issues(plain)) list = woven;
+  }
+  /* finishing can join or leave a task past the Max task again: split what is left (no new weave) */
+  for(let g = 0; g < 3; g++){
+    const again = splitLong(list, start, o);
+    if(!again.splitCount) break;
+    const f = fin(again.slice());
+    if(issues(f) > issues(list)) break;
+    list = f;
+  }
+  pushUndo();
+  tasks = list;
+  highlightIdx = -1;
+  renderAll();
+  toast(`Max task ${fmtTime(settings.capMin)}: ${n} long training task${n === 1 ? '' : 's'} split${settings.spread ? ' and woven between other skills' : ''}. Undo (Ctrl+Z) puts the old list back.`, '', 5000);
+}
 /* Add or remove the ironman ACQUIRE tasks on the current list */
 function refreshAcquires(on){
   const before = tasks.length;
@@ -2112,7 +2147,7 @@ function bind(){
     const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
     if(what) toast(`${name} view: ${what}. ${res.restored ? 'Restored as you left it.' : 'Switching back restores the list.'}`);
     else if(modeName() === 'hcim' && !tasks.length) toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); });
-  $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
+  $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); applyCap(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#redoBtn').addEventListener('click', redo);
   /* an empty list just imports (no Append, and the button says Import); with tasks it is Append or Replace list */

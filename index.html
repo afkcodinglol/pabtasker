@@ -671,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 07:51">v1.72</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 07:59">v1.73</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -686,7 +686,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="seg" id="modeSeg"><button data-mode="iron" title="Ironman: every plan starts with X Marks the Spot, Client of Kourend (Kharedst's memoirs), Sheep Herder, Natural History Quiz, Witch's House, Waterfall Quest (combat route) and The Forsaken Tower"><img src="https://oldschool.runescape.wiki/images/Ironman_chat_badge.png" alt="" class="mode-ic">Ironman</button><button data-mode="hcim" title="Hardcore ironman: the ironman opener (Kharedst's memoirs, Witch's House) first, recommended levels always trained, no deep Wilderness quests"><img src="https://oldschool.runescape.wiki/images/Hardcore_ironman_chat_badge.png" alt="" class="mode-ic">Hardcore</button><button data-mode="main"><img src="https://oldschool.runescape.wiki/images/Infernal_cape.png" alt="" class="mode-ic">Main</button><span class="seg-sep"></span><button id="pureBtn" aria-pressed="false" title="Pure: zero Defence XP. Never trains Defence, never puts lamps on Defence, never adds quests that give or need Defence (or anything that depends on them). A main account with no Defence."><img src="https://oldschool.runescape.wiki/images/Robin_Hood_hat.png" alt="" class="mode-ic">Pure</button></div>
   </div>
   <div class="tb-group"><span class="tb-label">Max task</span>
-    <select class="sel" id="capSel" title="How long a training task should run (a preference: a task can run a little over rather than leave a short piece, and same-skill tasks back to back merge)">
+    <select class="sel" id="capSel" title="How long a training task should run (a preference: a task can run a little over rather than leave a short piece, and same-skill tasks back to back merge). Changing it updates the list: longer training tasks are split and other skills woven between them.">
       <option value="45">45m</option><option value="60">1h</option><option value="90">1h 30m</option><option value="120">2h</option><option value="180">3h</option>
     </select>
   </div>
@@ -3597,6 +3597,36 @@ function spreadTraining(list, start, o, recent, noBal, sail = 2){
   }
   return mergeRepeats(out, start, o);
 }
+/* Max task changed: every training task (skill task or training minigame) longer than the Max task is
+   split into consecutive tasks of the same skill and method, each as long as fits in the Max task (a
+   single level longer than it is one task). Returns the list itself when nothing is split. */
+function withLevel(raw, p, l){
+  if(p.kind === 'SKILL'){ const parts = raw.split(':'); parts[2] = String(l); return parts.join(':'); }
+  return p.key + raw.slice(p.key.length).replace(/:\d+/, ':' + l);
+}
+function splitLong(list, start, o){
+  const cap = o.capMin || 120, s = simulate(list, start, o);
+  let n = 0;
+  const out = [];
+  list.forEach((t, i) => {
+    const r = s.rows[i], p = r.p;
+    if(!levelTask(p) || r.redundant || !p.skill || !p.level || !(r.minutes > cap * 1.05 + 1)){ out.push(t); return; }
+    const S = cloneState(s.states[i]), pieces = [];
+    const mins = (St, l) => simulate([{raw:withLevel(t.raw, p, l)}], St, o).total;
+    let from = lvl(S, p.skill);
+    for(let g = 0; from < p.level && g < 99; g++){
+      let b = from + 1;
+      while(b < p.level && mins(S, b + 1) <= cap) b++;
+      const raw = withLevel(t.raw, p, b);
+      pieces.push(Object.assign({}, t, {raw, uid:undefined}));
+      applyTask(S, parseRaw(raw));
+      from = Math.max(from + 1, lvl(S, p.skill));
+    }
+    if(pieces.length > 1){ n++; pieces[pieces.length - 1].uid = t.uid; out.push(...pieces); } else out.push(t);
+  });
+  return n ? Object.assign(out, {splitCount:n}) : list;
+}
+
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
    else could go between) become one task, up to a fifth over the Max task */
 function mergeRepeats(list, start, o){
@@ -6634,6 +6664,41 @@ function spread(list, start, recent){
   }
   return list;
 }
+/* Max task changed: the list follows it at once. Training tasks longer than the new Max task are split
+   (splitLong), the other skills are woven between the pieces (Alternate training skills on; the opener
+   stays in front), pieces of one skill left back to back are joined again up to the Max task, and the
+   ironman gathers are made again. Undo puts the old list back. */
+function applyCap(){
+  if(!tasks.length) return;
+  const start = startState(), o = opts();
+  let list = splitLong(tasks, start, o);
+  const n = list.splitCount || 0;
+  if(!n){ renderAll(); return; }
+  list = list.slice();
+  /* finished like a new plan (gathers and coin tasks made again, training made unneeded removed); the
+     weave is kept only when it leaves nothing more unmet than the plain split */
+  const fin = l => finishPlan(l, start, o, settings.mode === 'iron' && settings.acquire);
+  const plain = fin(list), issues = l => simulate(l, start, o).issues;
+  list = plain;
+  if(settings.spread){
+    const h = openerEnd(list), head = list.slice(0, h + 1);
+    const woven = fin(head.concat(spreadTraining(list.slice(h + 1), simulate(head, start, o).end, o, [])));
+    if(issues(woven) <= issues(plain)) list = woven;
+  }
+  /* finishing can join or leave a task past the Max task again: split what is left (no new weave) */
+  for(let g = 0; g < 3; g++){
+    const again = splitLong(list, start, o);
+    if(!again.splitCount) break;
+    const f = fin(again.slice());
+    if(issues(f) > issues(list)) break;
+    list = f;
+  }
+  pushUndo();
+  tasks = list;
+  highlightIdx = -1;
+  renderAll();
+  toast(`Max task ${fmtTime(settings.capMin)}: ${n} long training task${n === 1 ? '' : 's'} split${settings.spread ? ' and woven between other skills' : ''}. Undo (Ctrl+Z) puts the old list back.`, '', 5000);
+}
 /* Add or remove the ironman ACQUIRE tasks on the current list */
 function refreshAcquires(on){
   const before = tasks.length;
@@ -7492,7 +7557,7 @@ function bind(){
     const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
     if(what) toast(`${name} view: ${what}. ${res.restored ? 'Restored as you left it.' : 'Switching back restores the list.'}`);
     else if(modeName() === 'hcim' && !tasks.length) toast('Hardcore: new plans start with 9 Magic and Witch\'s House'); });
-  $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
+  $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); applyCap(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#redoBtn').addEventListener('click', redo);
   /* an empty list just imports (no Append, and the button says Import); with tasks it is Append or Replace list */

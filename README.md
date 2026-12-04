@@ -106,7 +106,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
 - **Training in chunks**: skill training is split at tool, gear and method milestones and sized to the Max task
   time. Max task is a preference, not a hard limit: a chunk ends at the level closest to it (at most a fifth
   over) instead of leaving a short piece, and same-skill chunks left back to back become one (also at most a
-  fifth over). A single level that takes longer than Max task (high Thieving, Wintertodt) stays one task. The same skill is never trained twice in a row when something else can go between. Training rotates
+  fifth over). A single level that takes longer than Max task (high Thieving, Wintertodt) stays one task. Changing Max task updates
+  the list at once: every training task longer than the new Max task is split into pieces that fit, the
+  other skills are woven between them (with Alternate training skills on), and gathers are made again;
+  Undo puts the old list back. The same skill is never trained twice in a row when something else can go between. Training rotates
   through at least three skills in a mixed order (never A B A B while a third skill can come forward).
 - **Balanced lists**: quests are spread over the whole list instead of all done as soon as they can be. The
   share of quests placed is kept level with the share of training time placed, so long grinds start early and
