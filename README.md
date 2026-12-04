@@ -24,6 +24,15 @@ Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it off
    there). It updates from the hiscores each time; an account updated in the last minute uses that copy, and
    if the update fails, Wise Old Man's last copy is used and its age shown. Skills that aren't ranked on the
    hiscores are listed so you can set them by hand.
+   Under Stats, **Every skill to** has Base 70s, Base 80s, Base 90s and Max cape (99 in every skill, Sailing
+   included). Each plans every skill to that level from the end of the list, and shows how many skills the
+   list already gets there. The skills train side by side rather than one after another, after the quests
+   whose XP saves the most training toward all of them. Ironman Farming is left to the farm runs while
+   everything else trains, and Herblore goes last so the runs bank herbs first. The repeating tasks
+   (birdhouses, Kingdom, Hespori, Tears of Guthix and so on) are started first only when that makes the
+   whole plan faster: their unlocks cost time that only a long plan earns back (in testing, Max cape yes,
+   Base 70s no). Pures leave Defence at 1 and can't plan a Max cape. With Autofill off, each button adds one
+   training task per skill.
 4. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating); the Skills tab adds training
    (planned with your settings: Autofill, questing and the rest).
 5. Run **Optimize**, then **Export** and paste the list into your account builder.

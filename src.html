@@ -419,6 +419,22 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 @keyframes hsSpin{to{transform:rotate(360deg)}}
 .hs-search .btn:disabled{opacity:.6;cursor:wait}
 
+/* Base levels and Max cape (under the Stats) */
+.bg-box{display:flex;flex-direction:column;gap:6px}
+.bg-head{font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.bg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bg-btn{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 9px;background:var(--card);border:1px solid var(--border);border-radius:8px;cursor:pointer;text-align:left;color:var(--text);font:inherit}
+.bg-btn:hover{border-color:var(--gold);background:var(--card-hover)}
+.bg-btn img{width:24px;height:24px;flex-shrink:0;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(1px 1px 0 rgba(0,0,0,.6))}
+.bg-btn span{min-width:0}
+.bg-btn b{display:block;font-size:.8rem;font-weight:600;white-space:nowrap}
+.bg-btn small{display:block;font-size:.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg-btn.done small{color:var(--ok)}
+.bg-btn.nope{opacity:.55}
+.bg-btn.nope small{color:#fca5a5}
+.bg-btn.max{border-color:rgba(214,170,80,.45);background:linear-gradient(135deg,var(--gold-soft),var(--card) 70%)}
+.bg-btn.max b{color:var(--gold-hi)}
+
 /* Skill window (styled after the in-game stats tab) */
 .acct{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .skillwin{background:#3a3125;border:2px solid #1b160e;border-radius:6px;padding:5px;box-shadow:inset 0 0 0 1px #5b4c38,0 4px 14px rgba(0,0,0,.4)}
@@ -712,6 +728,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
         <div class="hs-msg" id="hsMsg"></div>
       </div>
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
+      <div class="bg-box"><div class="bg-head">Every skill to</div><div class="bg-grid" id="baseGoals"></div></div>
       <div class="sk-legend">
         <div class="skl-tile" aria-hidden="true"><img src="https://oldschool.runescape.wiki/images/Agility_icon.png" alt=""><span class="skl-nums"><span class="skl-box">42</span><span class="sk-slash"></span><span class="skl-bot">70</span></span></div>
         <div class="skl-rows">

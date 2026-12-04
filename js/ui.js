@@ -824,6 +824,7 @@ function renderSkills(){
   });
   $('#skillGrid').innerHTML = html;
   $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
+  renderBaseGoals();
 }
 /* a level typed into a skill's top box: the list starts from it (no tasks added) */
 function setStartLevel(s, v){
@@ -1242,8 +1243,31 @@ function startRepeatsEarly(list, acts, start){
   return rest;
 }
 /* targets: [{key, raw?, why}] for quests/diaries/milestones;
-   skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities */
-function planAndInsert({targets = [], skills = [], acts = [], label, at = null}){
+   skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities.
+   together: the skills are trained side by side by one job runner (not one skill after another), after
+   the quests whose XP saves the most training toward all of them, with the acts set up first (Base levels,
+   Max cape) */
+function planBuild({start, targets = [], skills = [], acts = [], together = false, useOpener = false}){
+  return rng => withCombatRoute(route => {
+    const o = opts({rng}), P = createPlanner(start, o);
+    if(useOpener) emitOpener(P);
+    if(route) P.combatRoute();
+    if(targets.length) P.achieve(targets);
+    if(together){
+      acts.forEach(a => { P.S.done.delete(a.key); P.addActivity(a.key, a.raw, a.why); });
+      const goalMap = {};
+      skills.forEach(s => goalMap[s.skill] = s.level);
+      if(settings.questXp) P.achieve(pickXpQuests(P, goalMap, o));
+      P.trainMany(skills.map(s => s.skill === 'HITPOINTS' ? {special:'hp', target:s.level, why:s.why}
+        : {skill:s.skill, target:s.level, why:s.why, bgOk:true}));
+      return P;
+    }
+    skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
+    acts.forEach(a => { P.S.done.delete(a.key); P.addActivity(a.key, a.raw, a.why); });
+    return P;
+  }, opts());
+}
+function planAndInsert({targets = [], skills = [], acts = [], label, at = null, together = false}){
   const atEnd = at === null || at >= tasks.length;
   const pos = atEnd ? tasks.length : at;
   const start = atEnd ? sim.end : sim.states[pos];
@@ -1254,15 +1278,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null})
       .concat(acts.map(a => ({raw:a.raw, why:''})));
   } else {
     const useOpener = atEnd && !tasks.length && isHardcore();
-    const build = rng => withCombatRoute(route => {
-      const P = createPlanner(start, opts({rng}));
-      if(useOpener) emitOpener(P);
-      if(route) P.combatRoute();
-      if(targets.length) P.achieve(targets);
-      skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
-      acts.forEach(a => { P.S.done.delete(a.key); P.addActivity(a.key, a.raw, a.why); });
-      return P;
-    }, opts());
+    const build = planBuild({start, targets, skills, acts, together, useOpener});
     const P = bestPlan(build, VARIETY, history());
     newTasks = spread(P.out, start, recentSkills(pos));
     if(acts.some(a => a.early)) newTasks = startRepeatsEarly(newTasks, acts, start);
@@ -1286,6 +1302,51 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null})
     ? `${label}: added ${newTasks.length} task${newTasks.length === 1 ? '' : 's'} (about ${fmtTime(mins)})`
  : `${label}: added`) + (pureOut ? `; ${pureOut} Defence task${pureOut === 1 ? '' : 's'} left out (Pure)` : '') + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
     earlier ? 'warn' : '');
+}
+
+/* ---------------- Base levels and Max cape ----------------
+   Under the Stats: every skill to 70, 80 or 90, or 99 (Max cape), from the end of the list. The skills train
+   side by side (planBuild's together), after the quests whose XP saves the most training toward all of
+   them; ironman Farming is left to the farm runs while everything else trains, and Herblore goes last so
+   the runs bank herbs first. The repeating tasks (birdhouses, Kingdom, Hespori, Tears of Guthix...) are
+   started first only when that makes the whole plan faster: their unlocks cost time that only a long plan
+   earns back. Pures leave Defence at 1 (no Max cape). */
+const BASE_GOALS = [{n:70, name:'Base 70s', icon:'Stats_icon'}, {n:80, name:'Base 80s', icon:'Stats_icon'},
+  {n:90, name:'Base 90s', icon:'Stats_icon'}, {n:99, name:'Max cape', icon:'Max_cape', max:true}];
+const baseSkillList = () => SKILLS.filter(s => !(settings.defPure && s === 'DEFENCE'));
+function renderBaseGoals(){
+  const end = sim.end, list = baseSkillList();
+  $('#baseGoals').innerHTML = BASE_GOALS.map((g, i) => {
+    const have = list.filter(s => lvl(end, s) >= g.n).length, done = have === list.length;
+    const nope = g.max && settings.defPure;
+    const sub = nope ? 'Not for pures' : done ? 'Done' : `${have}/${list.length} skills`;
+    const tip = nope ? 'A Max cape needs 99 Defence' : `Every skill to ${g.n}${settings.defPure ? ' (Defence stays 1)' : ''}, from the end of the list. `
+      + 'The skills train side by side, with the quests that save the most training first; repeating tasks start early when that is faster.';
+    return `<button type="button" class="bg-btn${g.max ? ' max' : ''}${done ? ' done' : ''}${nope ? ' nope' : ''}" data-base="${i}" title="${esc(tip)}">
+      <img src="${spriteUrl(g.icon)}" alt="" onerror="this.style.visibility='hidden'"><span><b>${g.name}</b><small>${sub}</small></span></button>`;
+  }).join('');
+}
+function planBase(g){
+  if(g.max && settings.defPure){ toast('A Max cape needs 99 Defence: not for pures', 'warn'); return; }
+  const start = sim.end, need = baseSkillList().filter(s => lvl(start, s) < g.n);
+  if(!need.length){ toast(`${g.name}: every skill is already ${g.n} at the end of the list`); return; }
+  const why = `Goal: ${g.name}${g.max ? ' (every skill to 99)' : ''}`;
+  const skills = need.map(s => ({skill:s, level:g.n, why}));
+  if(!settings.autofill){ planAndInsert({skills, label:g.name}); return; }
+  /* repeating tasks first, or not: one plan each way (same seed), the one that reaches every level
+     with nothing unmet in less time wins */
+  const acts = repeatingActs();
+  let use = [];
+  if(acts.length){
+    const score = a => {
+      const P = planBuild({start, skills, acts:a, together:true})(mulberry32(1));
+      const S = simulate(P.out.map(t => ({raw:t.raw, why:t.why})), start, opts());
+      const ok = need.every(s => lvl(S.end, s) >= g.n) && !S.rows.some(r => r.issues.length);
+      return ok ? S.total : Infinity;
+    };
+    if(score(acts) < score([])) use = acts;
+  }
+  planAndInsert({skills, acts:use, label:g.name, together:true});
 }
 
 /* "All supported quests" also sets up every repeating task (farm runs, birdhouses, Hespori, Tears of Guthix,
@@ -2033,6 +2094,11 @@ function bind(){
       <div class="tip-foot">At the end of the list. Type your level now in the box (adds no tasks)</div>`, e.clientX, e.clientY);
   });
   $('#skillGrid').addEventListener('mouseleave', hideTip);
+  /* Base levels and Max cape: planning a long list takes a moment, so the button shows it first */
+  $('#baseGoals').addEventListener('click', e => { const b = e.target.closest('button[data-base]'); if(!b || b.classList.contains('busy')) return;
+    const g = BASE_GOALS[+b.dataset.base];
+    b.classList.add('busy'); b.querySelector('small').textContent = 'Planning...';
+    setTimeout(() => { try{ planBase(g); } finally { renderBaseGoals(); } }, 30); });
   /* Hiscores lookup: Enter or Look up searches; a type click picks the type, and searches when a name is typed */
   $('#hsName').value = settings.hsName || '';
   renderHs();
