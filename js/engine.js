@@ -1035,23 +1035,50 @@ function createPlanner(start, o){
     }
     return null;
   }
-  /* Canifis rooftop (40-50 Agility) is a closely watched course: before any training there, every quest
-     that gives Agility XP and can be done right now (it and every quest it needs, with no training) is
-     done first, biggest Agility XP first */
+  /* Canifis rooftop (40-50 Agility) is a closely watched course and the plugin's Agility task picks the
+     course itself, so before any training there the Agility comes from quests: every quest that gives
+     Agility XP (or a lamp that goes on Agility, The Tourist Trap's) and needs no more Agility than the
+     account has, even when its other levels or the quests before it still have to be done. With "Quest
+     past Canifis rooftop" on (o.skipCanifis) any such quest whose training and earlier quests take up to
+     CANIFIS_MAX minutes is done (the levels count toward the rest of the account; Canifis is avoided, not
+     timed); off, only when that costs no more than CANIFIS_FACTOR times the Canifis training it saves.
+     Cheapest per Agility XP first. */
+  const CANIFIS_FACTOR = 4, CANIFIS_MAX = 720;
   function canifisQuestStep(s, meth){
     if(s !== 'AGILITY' || !meth || meth.label !== 'Canifis rooftop') return null;
-    const ready = q => {
-      for(const x of closure(q, '', new Map()).keys())
-        if(!S.done.has(x) && (excluded(x, true) || missingReqs(DB[x], S, o).some(m => m.t !== 'pre' && (o.enforceRec || !m.rec)))) return false;
-      return true;
+    const cur = lvl(S, 'AGILITY');
+    const gainOf = e => (e.xp.AGILITY || 0) + (fixedLampSkill(e, o, S) === 'AGILITY' ? lampGain(e, 'AGILITY', S) : 0);
+    const cost = q => {
+      let mins = 0;
+      const need = {};
+      for(const x of closure(q, '', new Map()).keys()){
+        if(S.done.has(x)) continue;
+        if(excluded(x, true)) return Infinity;
+        mins += entryMinutes(DB[x], o);
+        for(const m of missingReqs(DB[x], S, o)){
+          if(m.rec && !o.enforceRec) continue;
+          if(m.t === 'pre') continue;
+          if(m.t !== 'skill' || m.skill === 'AGILITY') return Infinity;
+          need[m.skill] = Math.max(need[m.skill] || 0, m.need);
+        }
+      }
+      for(const [sk, l] of Object.entries(need)) mins += trainMinutes(S, sk, l, o);
+      return mins;
     };
-    const cands = Object.values(DB).filter(e => e.type === 'QUEST' && (e.xp.AGILITY || 0) > 0 && !S.done.has(e.key)
-      && !unlockTried.has(e.key) && !excluded(e.key, true) && ready(e.key));
+    const cands = [];
+    for(const e of Object.values(DB)){
+      if(e.type !== 'QUEST' || S.done.has(e.key) || unlockTried.has(e.key) || excluded(e.key, true)) continue;
+      const g = gainOf(e);
+      if(g <= 0 || (mergedReqs(e, o).AGILITY || {v:0}).v > cur) continue;
+      const c = cost(e.key);
+      if(!isFinite(c) || c > (o.skipCanifis ? CANIFIS_MAX : CANIFIS_FACTOR * xpMinutes(S, 'AGILITY', g, o))) continue;
+      cands.push({k:e.key, g, c});
+    }
     if(!cands.length) return null;
-    cands.sort((a, b) => (b.xp.AGILITY - a.xp.AGILITY) || (pri(a.key) - pri(b.key)));
-    const k = cands[0].key;
+    cands.sort((a, b) => a.c / a.g - b.c / b.g || pri(a.k) - pri(b.k));
+    const {k, g} = cands[0];
     unlockTried.add(k);
-    return {unlock:[k], why:`Agility XP before training at Canifis rooftop: +${Math.round(DB[k].xp.AGILITY).toLocaleString()} Agility`};
+    return {unlock:[k], why:`Agility XP instead of training at Canifis rooftop: +${Math.round(g).toLocaleString()} Agility`};
   }
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);

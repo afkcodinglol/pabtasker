@@ -982,9 +982,13 @@ function addAcquires(list, start, o){
   const rogueChunk = () => {
     if(!rogueWanted() || !valuablesOn() || earning) return false;
     const cur = lvl(S, 'AGILITY');
+    /* "Quest past Canifis rooftop": Agility is trained only to 40 here; 40 to 50 (Canifis rooftop, a closely
+       watched course) comes from quests, and the outfit waits until then */
+    const top = o.skipCanifis ? 40 : 50;
+    if(cur < 50 && cur >= top) return false;
     if(cur < 50){
       let b = cur + 1;
-      while(b < 50 && trainMinutes(S, 'AGILITY', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
+      while(b < top && trainMinutes(S, 'AGILITY', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
       const raw = `SKILL:AGILITY:${b}`;
       out.push({raw, why:`${GP_WHY}Agility ${b} toward 50 for the rogue outfit (double house keys: stealing valuables earns more)`});
       applyTask(S, parseRaw(raw));

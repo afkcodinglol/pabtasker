@@ -213,7 +213,7 @@ function opts(extra){
   setSlayerCfg({on:!!settings.slayerCombat, style:settings.slayerStyle || 'MELEE', lim:Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim), defPure:!!settings.defPure});
   return Object.assign({mode:settings.mode, variety:VARIETY, capMin:settings.capMin, minChunk:12,
     /* hardcore ironmen always train recommended stats (the bot goes into fights prepared) */
-    questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
+    questXp:settings.questXp, skipCanifis:settings.skipCanifis !== false, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
     questUnlock:true, questFactor:0.3,
     gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
@@ -2167,9 +2167,10 @@ function bind(){
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
     ['questXp','partner','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    $('#set_skipCanifis').checked = settings.skipCanifis !== false;
     openModal('#settingsModal');
   });
-  ['questXp','partner','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  ['questXp','partner','spread','combatRoute','farmRoute','farmRuns','skipCanifis'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   /* Slayer combat XP: on/off, main style, and the plugin's skill limits */
   const slayUi = () => {
     const lim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim);

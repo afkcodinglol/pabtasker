@@ -164,6 +164,13 @@ Buttons sink slightly when pressed. The page makes no sounds.
   `ACQUIRE` tasks that gather quest items and training supplies right before they are needed. Gathers are sized
   in whole inventories so the bank never drops below the trigger amount, and the skills needed to gather an item
   are trained first.
+- **Quest past Canifis rooftop** (Planner settings, on by default): Canifis rooftop (40 to 50 Agility) is a
+  closely watched course and the plugin's Agility task picks the course itself, so 40 to 50 comes from
+  quests instead: before any training there, every quest that gives Agility XP (or The Tourist Trap's lamp
+  on Agility) and needs no more Agility than the account has is done, with the levels and earlier quests it
+  needs (up to 12 hours each, cheapest per Agility XP first): Cold War, Troll Romance, The Fremennik Trials,
+  Icthlarin's Little Helper, Darkness of Hallowvale and the like. Only what quests can't reach (usually the
+  last level) is trained there. Off, a quest is done only when it costs at most 4 times the training it saves.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
   food for every quest with a fight, coin rewards). Sailing counts too: the backend's cargo tasks (Sailing
   17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting
@@ -173,7 +180,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
   (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins and food for
   the quests ahead. When the plan needs a lot of coins (or reaches 50 Agility anyway), Agility goes to 50
   in short chunks right after the unlock and the rogue outfit comes next: its double house keys make
-  stealing valuables about 15% faster, so the coin chunks wait for it (coins needed right away first). Stealing valuables also drops blessed bone statuettes (12/6,250 per valuable, 125
+  stealing valuables about 15% faster, so the coin chunks wait for it (coins needed right away first).
+  With "Quest past Canifis rooftop" on, those chunks stop at 40 and the outfit waits for quests to reach 50. Stealing valuables also drops blessed bone statuettes (12/6,250 per valuable, 125
   shards each: Thieving 50 to 60 banks about 920 shards, 4,600 Prayer XP). Ironman Prayer from 30 runs
   on those banked shards: Prayer quests come first (ones already in the plan, then ones worth their
   training), and any Prayer still short gets stealing valuables for the shards it needs. Bought supplies

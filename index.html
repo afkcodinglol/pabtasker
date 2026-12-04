@@ -671,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 08:05">v1.74</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 08:19">v1.75</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -859,6 +859,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   <div class="modal-body">
     <div class="set-row"><div><div class="t">Alternate training skills</div><div class="d">Never put two training tasks of the same skill back to back when another task can go between them, rotate through at least three skills in a mixed order, and space repeat visits to a skill as far apart as possible. Requirements and total time are unaffected.</div></div><label class="switch"><input type="checkbox" id="set_spread"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Quest XP before training</div><div class="d">When a quest needs a level, first do available quests that reward XP in that skill if they save more time than they cost.</div></div><label class="switch"><input type="checkbox" id="set_questXp"><span class="track"></span></label></div>
+    <div class="set-row"><div><div class="t">Quest past Canifis rooftop</div><div class="d">The Agility task picks its course itself, and Canifis rooftop (40-50) is a closely watched course. Before any Agility training at 40-50, quests that give Agility XP (Cold War, Troll Romance, The Fremennik Trials, Icthlarin's Little Helper, Darkness of Hallowvale...) are done first, training their other levels and earlier quests when needed (up to 12 hours each), even when that is slower. Off: only when it saves time.</div></div><label class="switch"><input type="checkbox" id="set_skipCanifis"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman combat quest route</div><div class="d">Fresh ironmen skip early combat training: X Marks the Spot and Client of Kourend (9 Magic), Witch's House (Hitpoints), Waterfall Quest (30 Attack and Strength), Tree Gnome Village and Fight Arena (40 Attack, Thieving XP), in that order. Used whenever the plan needs combat stats, and otherwise when it is no slower.</div></div><label class="switch"><input type="checkbox" id="set_combatRoute"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman farming quest route</div><div class="d">Bagged plants cost a fortune on an ironman, so Farming below 34 comes from quests instead: Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death, then Garden of Tranquillity (with their prerequisite quests). Farm runs take over after that. Switched off, ironmen use bagged plants below 36 instead.</div></div><label class="switch"><input type="checkbox" id="set_farmRoute"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman farm runs</div><div class="d">As soon as an ironman has Bone Voyage and 22 Farming, the list gets Wintertodt (seeds from supply crates) and then compost, herb and tree runs that repeat between tasks for the rest of the list. Farming XP from the runs builds up in the background; if a quest needs more Farming than the runs have earned, the list does more Wintertodt while they catch up. Bagged plants are never used on ironmen while this and the farming route are on; switched off, Farming above 36 can't be planned on an ironman (the backend's Farming task is bagged plants only).</div></div><label class="switch"><input type="checkbox" id="set_farmRuns"><span class="track"></span></label></div>
@@ -2579,23 +2580,50 @@ function createPlanner(start, o){
     }
     return null;
   }
-  /* Canifis rooftop (40-50 Agility) is a closely watched course: before any training there, every quest
-     that gives Agility XP and can be done right now (it and every quest it needs, with no training) is
-     done first, biggest Agility XP first */
+  /* Canifis rooftop (40-50 Agility) is a closely watched course and the plugin's Agility task picks the
+     course itself, so before any training there the Agility comes from quests: every quest that gives
+     Agility XP (or a lamp that goes on Agility, The Tourist Trap's) and needs no more Agility than the
+     account has, even when its other levels or the quests before it still have to be done. With "Quest
+     past Canifis rooftop" on (o.skipCanifis) any such quest whose training and earlier quests take up to
+     CANIFIS_MAX minutes is done (the levels count toward the rest of the account; Canifis is avoided, not
+     timed); off, only when that costs no more than CANIFIS_FACTOR times the Canifis training it saves.
+     Cheapest per Agility XP first. */
+  const CANIFIS_FACTOR = 4, CANIFIS_MAX = 720;
   function canifisQuestStep(s, meth){
     if(s !== 'AGILITY' || !meth || meth.label !== 'Canifis rooftop') return null;
-    const ready = q => {
-      for(const x of closure(q, '', new Map()).keys())
-        if(!S.done.has(x) && (excluded(x, true) || missingReqs(DB[x], S, o).some(m => m.t !== 'pre' && (o.enforceRec || !m.rec)))) return false;
-      return true;
+    const cur = lvl(S, 'AGILITY');
+    const gainOf = e => (e.xp.AGILITY || 0) + (fixedLampSkill(e, o, S) === 'AGILITY' ? lampGain(e, 'AGILITY', S) : 0);
+    const cost = q => {
+      let mins = 0;
+      const need = {};
+      for(const x of closure(q, '', new Map()).keys()){
+        if(S.done.has(x)) continue;
+        if(excluded(x, true)) return Infinity;
+        mins += entryMinutes(DB[x], o);
+        for(const m of missingReqs(DB[x], S, o)){
+          if(m.rec && !o.enforceRec) continue;
+          if(m.t === 'pre') continue;
+          if(m.t !== 'skill' || m.skill === 'AGILITY') return Infinity;
+          need[m.skill] = Math.max(need[m.skill] || 0, m.need);
+        }
+      }
+      for(const [sk, l] of Object.entries(need)) mins += trainMinutes(S, sk, l, o);
+      return mins;
     };
-    const cands = Object.values(DB).filter(e => e.type === 'QUEST' && (e.xp.AGILITY || 0) > 0 && !S.done.has(e.key)
-      && !unlockTried.has(e.key) && !excluded(e.key, true) && ready(e.key));
+    const cands = [];
+    for(const e of Object.values(DB)){
+      if(e.type !== 'QUEST' || S.done.has(e.key) || unlockTried.has(e.key) || excluded(e.key, true)) continue;
+      const g = gainOf(e);
+      if(g <= 0 || (mergedReqs(e, o).AGILITY || {v:0}).v > cur) continue;
+      const c = cost(e.key);
+      if(!isFinite(c) || c > (o.skipCanifis ? CANIFIS_MAX : CANIFIS_FACTOR * xpMinutes(S, 'AGILITY', g, o))) continue;
+      cands.push({k:e.key, g, c});
+    }
     if(!cands.length) return null;
-    cands.sort((a, b) => (b.xp.AGILITY - a.xp.AGILITY) || (pri(a.key) - pri(b.key)));
-    const k = cands[0].key;
+    cands.sort((a, b) => a.c / a.g - b.c / b.g || pri(a.k) - pri(b.k));
+    const {k, g} = cands[0];
     unlockTried.add(k);
-    return {unlock:[k], why:`Agility XP before training at Canifis rooftop: +${Math.round(DB[k].xp.AGILITY).toLocaleString()} Agility`};
+    return {unlock:[k], why:`Agility XP instead of training at Canifis rooftop: +${Math.round(g).toLocaleString()} Agility`};
   }
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
@@ -4896,9 +4924,13 @@ function addAcquires(list, start, o){
   const rogueChunk = () => {
     if(!rogueWanted() || !valuablesOn() || earning) return false;
     const cur = lvl(S, 'AGILITY');
+    /* "Quest past Canifis rooftop": Agility is trained only to 40 here; 40 to 50 (Canifis rooftop, a closely
+       watched course) comes from quests, and the outfit waits until then */
+    const top = o.skipCanifis ? 40 : 50;
+    if(cur < 50 && cur >= top) return false;
     if(cur < 50){
       let b = cur + 1;
-      while(b < 50 && trainMinutes(S, 'AGILITY', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
+      while(b < top && trainMinutes(S, 'AGILITY', b + 1, o) <= UNLOCK_CHUNK_MIN) b++;
       const raw = `SKILL:AGILITY:${b}`;
       out.push({raw, why:`${GP_WHY}Agility ${b} toward 50 for the rogue outfit (double house keys: stealing valuables earns more)`});
       applyTask(S, parseRaw(raw));
@@ -5679,7 +5711,7 @@ function opts(extra){
   setSlayerCfg({on:!!settings.slayerCombat, style:settings.slayerStyle || 'MELEE', lim:Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim), defPure:!!settings.defPure});
   return Object.assign({mode:settings.mode, variety:VARIETY, capMin:settings.capMin, minChunk:12,
     /* hardcore ironmen always train recommended stats (the bot goes into fights prepared) */
-    questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
+    questXp:settings.questXp, skipCanifis:settings.skipCanifis !== false, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
     questUnlock:true, questFactor:0.3,
     gatherReqs:settings.mode === 'iron' && settings.acquire, gatherMaxMin:300, combatRoute:!!settings.combatRoute, farmRoute:!!settings.farmRoute, farmRuns:!!settings.farmRuns, lampCfg:settings.lampCfg,
     startCoins:settings.startMode === 'custom' ? 1e6 : 25}, extra || {});
@@ -7633,9 +7665,10 @@ function bind(){
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
     ['questXp','partner','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    $('#set_skipCanifis').checked = settings.skipCanifis !== false;
     openModal('#settingsModal');
   });
-  ['questXp','partner','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  ['questXp','partner','spread','combatRoute','farmRoute','farmRuns','skipCanifis'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   /* Slayer combat XP: on/off, main style, and the plugin's skill limits */
   const slayUi = () => {
     const lim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim);
