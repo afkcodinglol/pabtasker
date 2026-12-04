@@ -671,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 04:53">v1.66</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 04:56">v1.67</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -6511,9 +6511,24 @@ function planBuild({start, targets = [], skills = [], acts = [], together = fals
     return P;
   }, opts());
 }
+/* Duplicates: the same task twice (case and spaces aside), or the same quest, diary or milestone twice (a
+   quest is done once, whatever skill its lamps go on). ACQUIRE tasks are never duplicates: the same gather
+   can come before several quests. A list keeps the earliest of each (adding never puts a second copy in;
+   an import drops the later copies) */
+function taskSig(raw){
+  const p = parseRaw(raw);
+  if(p.key === 'ACQUIRE' || /^ACQUIRE:/i.test(raw.trim())) return null;
+  if(p.kind === 'STARTER') return 'STARTER';
+  if(p.entry && (p.kind === 'QUEST' || p.kind === 'DIARY' || p.kind === 'MILESTONE')) return p.key;
+  return raw.trim().replace(/\s+/g, '').toUpperCase();
+}
+function dedupeList(list){
+  const seen = new Set();
+  return list.filter(t => { const k = taskSig(t.raw); if(k === null) return true; if(seen.has(k)) return false; seen.add(k); return true; });
+}
 function planAndInsert({targets = [], skills = [], acts = [], label, at = null, together = false}){
   const atEnd = at === null || at >= tasks.length;
-  const pos = atEnd ? tasks.length : at;
+  let pos = atEnd ? tasks.length : at;
   const start = atEnd ? sim.end : sim.states[pos];
   let newTasks, mins = 0;
   if(!settings.autofill){
@@ -6534,8 +6549,17 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   let pureOut = 0;
   if(settings.defPure){ const n = newTasks.length; newTasks = newTasks.filter(t => !pureReason(t.raw, start)); pureOut = n - newTasks.length; }
   if(!newTasks.length){ toast(pureOut ? `${label}: not for pures (gives or needs Defence XP)` : `${label}: already complete at that point in the plan`, pureOut ? 'warn' : ''); return; }
+  /* no second copies: a new task already in the list earlier is left out (one inserted above an existing
+     copy replaces it, the earliest copy is kept) */
+  const merged = tasks.slice();
+  merged.splice(pos, 0, ...newTasks);
+  const kept = dedupeList(merged), keptSet = new Set(kept);
+  const dupOut = newTasks.filter(t => !keptSet.has(t)).length;
+  newTasks = newTasks.filter(t => keptSet.has(t));
+  if(!newTasks.length){ toast(`${label}: already in the list`); return; }
   pushUndo();
-  tasks.splice(pos, 0, ...newTasks);
+  tasks = kept;
+  pos = tasks.indexOf(newTasks[0]);
   /* every generated list is also shuffled a little (safe moves only), so the same build never comes out
      the same twice */
   if(settings.autofill && newTasks.length > 5) tasks = reorderRandomly(tasks, {from:pos, to:pos + newTasks.length, frac:0.3, ms:1500}).list;
@@ -6544,7 +6568,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
   const earlier = settings.autofill ? sim.rows.slice(0, pos).filter(r => r.issues.length).length : 0;
   toast((settings.autofill
     ? `${label}: added ${newTasks.length} task${newTasks.length === 1 ? '' : 's'} (about ${fmtTime(mins)})`
- : `${label}: added`) + (pureOut ? `; ${pureOut} Defence task${pureOut === 1 ? '' : 's'} left out (Pure)` : '') + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
+ : `${label}: added`) + (dupOut ? `; ${dupOut} already in the list` : '') + (pureOut ? `; ${pureOut} Defence task${pureOut === 1 ? '' : 's'} left out (Pure)` : '') + (earlier ? `. ${earlier} earlier task${earlier === 1 ? ' is' : 's are'} still blocked: use Fix here on ${earlier === 1 ? 'it' : 'them'} or Optimize` : ''),
     earlier ? 'warn' : '');
 }
 
@@ -6741,6 +6765,7 @@ function fixRow(i){
     if(!r.redundant) return true;
     return !(r.p.kind === 'QUEST' || r.p.kind === 'DIARY' || r.p.kind === 'MILESTONE' || r.p.kind === 'SKILL');
   });
+  tasks = dedupeList(tasks);
   highlightIdx = i;
   renderAll();
   const left = sim.rows[i + P.out.length - (replace ? 1 : 0)];
@@ -7064,8 +7089,12 @@ function confirmInsert(){
     if(p.kind === 'SKILL' && p.skill && p.level){ planAndInsert({skills:[{skill:p.skill, level:p.level, why:`Goal: ${p.level} ${SKILL_LABEL(p.skill)}`}], label:titleText(p), at:insertAt}); return; }
     if(p.kind === 'ACTIVITY'){ planAndInsert({acts:[{key:p.key, raw, why:''}], label:p.entry.name, at:insertAt}); return; }
   }
+  /* no second copy: one already earlier in the list stays; one later is replaced by this earlier one */
+  const k = taskSig(raw), at = k === null ? -1 : tasks.findIndex(t => taskSig(t.raw) === k);
+  if(at >= 0 && at < insertAt){ toast(`${titleText(p)} is already in the list (task ${at + 1})`); return; }
   pushUndo();
   tasks.splice(insertAt, 0, {raw, why:''});
+  tasks = dedupeList(tasks);
   highlightIdx = insertAt;
   renderAll();
 }
@@ -7089,10 +7118,14 @@ function doImport(mode){
     list = list.filter(t => !pureReason(t.raw, S0));
     left = n - list.length;
   }
-  if(mode === 'replace'){ tasks = list; resetViews(); } else tasks.push(...list);
+  /* duplicates are removed, the earliest copy kept (appended tasks already in the list are left out) */
+  const all = mode === 'replace' ? list : tasks.concat(list), deduped = dedupeList(all), dups = all.length - deduped.length;
+  const loaded = list.filter(t => deduped.includes(t)).length;
+  tasks = deduped;
+  if(mode === 'replace') resetViews();
   closeModal('#importModal');
   renderAll();
-  toast(`Loaded ${list.length} tasks${left ? `; ${left} left out (they give or need Defence XP, and Pure is on)` : ''}`, left ? 'warn' : '');
+  toast(`Loaded ${loaded} task${loaded === 1 ? '' : 's'}${dups ? `; ${dups} duplicate${dups === 1 ? '' : 's'} removed (the earliest copy kept)` : ''}${left ? `; ${left} left out (they give or need Defence XP, and Pure is on)` : ''}`, left ? 'warn' : '');
 }
 function openExport(){
   $('#exportText').value = tasks.map(t => t.raw).join('\n');

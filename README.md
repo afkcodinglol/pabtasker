@@ -130,6 +130,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
   the same way.
 - **Pop ups don't stack**: a warning flashes its border red once. The same message again (clicking the same
   thing over and over) doesn't add a second card: the one showing flashes red again and stays up longer.
+- **No duplicate tasks**: a task already in the list isn't added again (adding it says so), and the same quest,
+  diary or milestone counts once whatever skill its lamps go on. Importing a list removes duplicates and keeps
+  the earliest copy of each (appending leaves out tasks the list already has). ACQUIRE tasks are exempt: the
+  same gather can come before several quests.
 - **Undo and Redo**: every change to the list is a step (adding, deleting, moving, shuffling, optimizing,
   clearing, importing, switching account type, saving the lamp priority). Undo (Ctrl+Z) and Redo (Ctrl+Y or
   Ctrl+Shift+Z) walk the steps both ways; undoing an account switch also brings back the old account type
