@@ -1032,9 +1032,9 @@ function renderLibrary(){
       left += spriteTag(spriteSrc(e.key), 'lib-skill-icon');
     } else if(it.preset){
       const p = it.preset;
-      left = spriteTag(p.all ? QP_ICON : spriteSrc((p.targets || []).slice(-1)[0] || (p.extra || '').split('|')[0].split(':').slice(0, 2).join(':')), 'lib-skill-icon');
+      left = spriteTag(p.icon ? spriteUrl(p.icon) : p.all ? QP_ICON : spriteSrc((p.targets || []).slice(-1)[0] || (p.extra || '').split('|')[0].split(':').slice(0, 2).join(':')), 'lib-skill-icon');
       const targets = p.all ? allQuestKeys() : (p.targets || []);
-      const done = targets.length && targets.every(k => S.done.has(k));
+      const done = p.rfdPick ? RFD_SUBS.filter(k => S.done.has(k)).length >= p.rfdPick : targets.length && targets.every(k => S.done.has(k));
       status = done ? {cls:'done', text:'Done'} : {cls:'goal', text:'Goal'};
     } else if(it.skill){
       const s = it.skill, l = lvl(S, s);
@@ -1215,10 +1215,37 @@ function repeatingActs(){
     .map(e => ({key:e.key, raw:e.defaultParam ? `${e.key}:${e.defaultParam}` : e.key, why:REP_WHY, early:true}))
     .filter(a => !(settings.defPure && pureReason(a.raw, sim.end)));
 }
+/* RFD glove tiers: the chest's gloves unlock by how many subquests are done (Another Cook's Quest is the
+   first). rfdSubquests(n) picks the quickest freeing subquests that bring the count to n at the end of the
+   list: every combination is planned from there and the fewest minutes wins. Pures skip any that give or
+   need Defence XP. */
+const RFD_SUBS = ['RFD_COOK', 'RFD_DWARF', 'RFD_GOBLINS', 'RFD_PIRATE', 'RFD_EVIL_DAVE', 'RFD_OGRE', 'RFD_GUIDE', 'RFD_MONKEY', 'RFD_AMIK_VARZE'].map(k => 'QUEST:' + k);
+function rfdSubquests(n){
+  const S = sim.end, have = RFD_SUBS.filter(k => S.done.has(k)).length;
+  const cook = S.done.has(RFD_SUBS[0]) ? [] : [RFD_SUBS[0]];
+  const need = n - have - cook.length;
+  if(need + cook.length <= 0) return {done:true};
+  const pool = RFD_SUBS.slice(1).filter(k => !S.done.has(k) && !(settings.defPure && pureBlocked(k, S)));
+  if(pool.length < need) return {short:true};
+  const combos = [], pick = (i, cur) => { if(cur.length === need){ combos.push(cur.slice()); return; }
+    for(let j = i; j < pool.length; j++){ cur.push(pool[j]); pick(j + 1, cur); cur.pop(); } };
+  pick(0, []);
+  const cost = c => { const P = createPlanner(S, opts({rng:() => 0.5})); P.achieve(cook.concat(c).map(k => ({key:k, why:''}))); return P.minutes; };
+  const best = combos.map(c => [cost(c), c]).sort((a, b) => a[0] - b[0])[0][1];
+  const mode = settings.mode === 'main' ? 'main' : 'iron';
+  return {keys:cook.concat(best.sort((a, b) => guideIdx(a, mode) - guideIdx(b, mode)))};
+}
 function onLibClick(id){
   if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)'})); return; }
   if(id.startsWith('preset:')){
     const p = id === 'preset:rfd' ? PRESETS[0] : PRESETS[+id.split(':')[1]];
+    if(p.rfdPick){
+      const r = rfdSubquests(p.rfdPick);
+      if(r.done){ toast(`${p.name}: already unlocked (${p.rfdPick} RFD subquests done at the end of the list)`); return; }
+      if(r.short){ toast(`${p.name}: not enough RFD subquests left that a pure can do`, 'warn'); return; }
+      planAndInsert({targets:r.keys.map(k => ({key:k, why:`Goal: ${p.name} (${p.rfdPick} RFD subquests)`})), label:`${p.name} (${r.keys.map(k => DB[k].name.replace(/^RFD: (Freeing )?/, '')).join(', ')})`});
+      return;
+    }
     const targets = (p.all ? allQuestKeys() : (p.targets || [])).map(k => ({key:k, why:`Goal: ${p.name}`}));
     const skills = (p.skills || []).map(([s, l]) => ({skill:s, level:l, why:`Goal: ${p.name}`}));
     const acts = (p.all ? repeatingActs() : p.extra ? p.extra.split('|').map(raw => ({key:parseRaw(raw).key, raw, why:`Goal: ${p.name}`})) : []);

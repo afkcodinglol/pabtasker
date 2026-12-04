@@ -220,8 +220,11 @@ Buttons sink slightly when pressed. The page makes no sounds.
 - **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top; all supported quests
   also sets up every repeating task: farm runs, birdhouses, Hespori, Tears of Guthix and the Kingdom), Skills,
   Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows
-  gloves, Ancient Magicks and Prifddinas) and Repeating (farming and birdhouse runs, Kingdom of Miscellania,
-  minigames, and other repeatable tasks).
+  gloves, Mithril gloves, Ancient Magicks and Prifddinas) and Repeating (farming and birdhouse runs, Kingdom
+  of Miscellania, minigames, and other repeatable tasks). Mithril gloves (worn at 1 Defence, the pure's gloves)
+  need 5 RFD subquests, Another Cook's Quest counting as the first: the planner tries every set of freeing
+  subquests that gets there from the end of the list and adds the quickest (pures never get one that gives or
+  needs Defence XP, so not the Lumbridge Guide or Sir Amik Varze). Buy the gloves from the chest (1,950 coins).
 - **Sprites**: every task and library entry shows an OSRS Wiki sprite: an item from each quest, each
   diary's reward, the milestone or activity's item (Pest Control: a void helm, Wintertodt: a bruma torch),
   and for ACQUIRE tasks the item being gathered. Skill tasks keep the skill icon.

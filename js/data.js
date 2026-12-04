@@ -544,6 +544,10 @@ const MILESTONES = {
 /* Goal presets for the library */
 const PRESETS = [
   {name:'Barrows gloves', sub:'Recipe for Disaster, full quest', targets:['QUEST:RFD_CULINAROMANCER']},
+  /* the Culinaromancer's chest sells mithril gloves after 5 RFD subquests (Another Cook's Quest counts as the
+     first) and they're worn at 1 Defence (adamant needs 13): the planner picks the 4 quickest freeing
+     subquests that fit the account (pures: none that need Defence XP) */
+  {name:'Mithril gloves', sub:'Quickest 5 RFD subquests, 1 Defence', rfdPick:5, icon:'Mithril_gloves'},
   {name:'All supported quests', sub:'Every quest the backend can run', all:true},
   {name:'Fairy rings', sub:'Fairytale I, then Fairytale II to the unlock', targets:['MILESTONE:FAIRY_RINGS']},
   {name:'Ancient Magicks', sub:'Desert Treasure I', targets:['QUEST:DESERT_TREASURE_I']},
