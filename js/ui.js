@@ -1465,7 +1465,12 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name}); return; }
+    /* the fixed (High Ban Risk) starter is one backend task: it goes in as is, never autofilled, at the top
+       of the list (it runs on a fresh account, before anything else) */
+    if(e.key === 'IRON_STARTER_PART1'){
+      if(tasks.some(t => parseRaw(t.raw).kind === 'STARTER')){ toast('The ironman starter is already in the list'); return; }
+      pushUndo(); tasks.unshift({raw:'IRON_STARTER_PART1', why:''}); highlightIdx = 0; renderAll();
+      toast(`${e.name}: added as one task at the top of the list`); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {
