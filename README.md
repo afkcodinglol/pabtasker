@@ -179,8 +179,16 @@ Buttons sink slightly when pressed. The page makes no sounds.
   past what quests give sets the herb runs up early; quests that need more Herblore than the banked
   herbs reach wait while other goals are done, and any wait left is filled with useful gp-free
   training (Wintertodt, Agility, Woodcutting, Fishing, Mining, Hunter).
-- **Hardcore ironman**: every plan opens with 9 Magic and Witch's House, and deep Wilderness quests
-  (Mage Arena I and II, level 53-56 Wilderness with player-killers) are never planned.
+- **Ironman opener and Kharedst's memoirs**: an ironman or hardcore plan opens with X Marks the Spot,
+  Client of Kourend (Kharedst's memoirs; its lamps take Magic to 9), Witch's House, Hitpoints to 27 and
+  The Forsaken Tower (a memoirs page worth 20 teleport charges; 27 Hitpoints so its poison can't kill).
+  The other page quests (The Queen of Thieves, The Depths of Despair, Tale of the Righteous, The Ascent
+  of Arceuus) are woven in later: each at the first task where it needs no training, at least an hour
+  after the last page, so the book is topped up as it runs down; one still out of reach 4 hours after the
+  last page gets its few levels trained and is done then. With the ironman starter in the list (it does
+  these quests) the opener is left out.
+- **Hardcore ironman**: deep Wilderness quests (Mage Arena I and II, level 53-56 Wilderness with
+  player-killers) are never planned.
 - **Recommended stats**: hardcore ironmen always train quests' recommended levels (65 Fishing for Tai Bwo
   Wannai Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared. Other accounts
   show them as warnings.
@@ -217,7 +225,7 @@ Buttons sink slightly when pressed. The page makes no sounds.
   import leaves those lines out and says how many).
 - **Account views**: Main, Ironman and Hardcore, each with or without Pure, are views of the same list.
   Switching sets aside what the new view can't use (ACQUIRE tasks on a main, Imp Catcher on an ironman,
-  Defence tasks on a pure, the tasks the hardcore opener replaces) and adds what it needs, and remembers
+  Defence tasks on a pure, the tasks the ironman opener replaces) and adds what it needs, and remembers
   both. Switching back restores the list exactly as it was; tasks you added or removed in between are
   kept. The views form a tree with Ironman in the middle, so Hardcore to Main goes through Ironman.
 - **Optimize, Shuffle and variety**: optimize rebuilds the list from the tasks you added (everything the planner

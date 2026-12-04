@@ -340,7 +340,7 @@ function viewStep(from, to){
   }
   setView(to);
   /* the view's own rules (after undoing a step they also pick up edits made since) */
-  if(modeName() === 'hcim') openerInto();
+  if(openerOn()) openerInto();
   else tasks.forEach(t => delete t.hc);
   normalizeView();
   recordView(from, to, fromList);
@@ -1197,14 +1197,30 @@ function recentSkills(pos){
   for(let k = Math.max(0, pos - 12); k < pos && k < tasks.length; k++){ const p = sim.rows[k].p; out.push(p.skill && p.level ? p.skill : null); }
   return out;
 }
-/* ---- Hardcore ironman opener ----
-   Hardcore accounts start every plan with 9 Magic and Witch's House (6,325 Hitpoints XP) before
-   anything else. Opener tasks are flagged (hc) and always stay at the front of the list. */
+/* ---- Ironman opener ----
+   Ironman and Hardcore plans start with Kharedst's memoirs and enough Hitpoints to quest safely, before
+   anything else: X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Witch's
+   House (6,325 Hitpoints XP), Hitpoints to 27, then The Forsaken Tower (a memoirs page, 20 teleport
+   charges; 27 Hitpoints so its poison can't kill). The other pages are woven in later (weaveMemoir).
+   With the ironman starter in the list (it does these quests) only Hardcore keeps 9 Magic and Witch's
+   House in front of it. Opener tasks are flagged (hc) and always stay at the front of the list. */
 const isHardcore = () => settings.mode === 'iron' && !!settings.hardcore;
-function emitOpener(P){
-  const from = P.out.length;
-  P.addSkill('MAGIC', 9, 'Hardcore opener: 9 Magic');
-  P.achieve([{key:'QUEST:WITCHS_HOUSE', why:"Hardcore opener: Witch's House"}]);
+const openerOn = () => settings.mode === 'iron';
+const hasStarterTask = () => tasks.some(t => parseRaw(t.raw).kind === 'STARTER');
+function emitOpener(P, starter = false){
+  const from = P.out.length, W = 'Opener: ';
+  if(!starter){
+    P.achieve([{key:'QUEST:X_MARKS_THE_SPOT', why:W + 'needed for Client of Kourend'}]);
+    P.achieve([{key:'QUEST:CLIENT_OF_KOUREND', why:W + "Kharedst's memoirs (Kourend teleports); lamps take Magic to 9"}]);
+  }
+  if(!starter || isHardcore()){
+    P.addSkill('MAGIC', 9, W + "9 Magic for Witch's House");
+    P.achieve([{key:'QUEST:WITCHS_HOUSE', why:W + "Witch's House (6,325 Hitpoints XP)"}]);
+  }
+  if(!starter){
+    P.addSkill('HITPOINTS', 27, W + "27 Hitpoints, so The Forsaken Tower's poison can't kill");
+    P.achieve([{key:'QUEST:THE_FORSAKEN_TOWER', why:W + "Kharedst's memoirs page: 20 teleport charges"}]);
+  }
   for(let i = from; i < P.out.length; i++) P.out[i].hc = true;
 }
 /* index of the last opener task (everything up to it is the opener), or -1 */
@@ -1220,7 +1236,16 @@ function spread(list, start, recent){
       list = head.concat(spreadTraining(list.slice(h + 1), mid, opts(), []));
     } else list = spreadTraining(list, start, opts(), recent);
   }
-  return finishPlan(list, start, opts(), settings.acquire);
+  list = finishPlan(list, start, opts(), settings.acquire);
+  /* ironmen: the memoirs pages go in as the book runs down (weaveMemoir), timed on the finished list
+     (gathers and coin tasks included); its gathers and coin tasks are then made again, which moves
+     things, so it is checked again */
+  for(let g = 0; g < 4; g++){
+    const w = weaveMemoir(list, start, opts());
+    if(w === list) break;
+    list = finishPlan(w, start, opts(), settings.acquire);
+  }
+  return list;
 }
 /* Add or remove the ironman ACQUIRE tasks on the current list */
 function refreshAcquires(on){
@@ -1307,7 +1332,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
       .concat(skills.map(s => ({raw:`SKILL:${RAW_SKILL(s.skill)}:${s.level}`, why:''})))
       .concat(acts.map(a => ({raw:a.raw, why:''})));
   } else {
-    const useOpener = atEnd && !tasks.length && isHardcore();
+    const useOpener = atEnd && !tasks.length && openerOn();
     const build = planBuild({start, targets, skills, acts, together, useOpener});
     const P = bestPlan(build, VARIETY, history());
     newTasks = spread(P.out, start, recentSkills(pos));
@@ -1672,7 +1697,7 @@ function buildOptimized(){
     const flushed = new Set();
     const flush = (P, key) => anchors.forEach((a, ai) => { if(!flushed.has(ai) && a.after === key){ flushed.add(ai); P.out.push({raw:a.raw, why:a.why}); applyTask(P.S, parseRaw(a.raw)); } });
     const P = createPlanner(start, Object.assign({}, o, {onEmit:(p, P2) => { if(p.key) flush(P2, p.key); }}));
-    if(isHardcore()) emitOpener(P);
+    if(openerOn()) emitOpener(P, hasStarter);
     if(hasStarter) P.emit('IRON_STARTER_PART1', tasks.find(t => parseRaw(t.raw).kind === 'STARTER').why || 'Ironman starter route');
     if(route) P.combatRoute();
     flush(P, null);
@@ -2455,6 +2480,7 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
   mid.forEach(t => { cur.push(t); if(!isGather(t)){ blocks.push(cur); cur = []; } });
   if(cur.length) blocks.push(cur);
   const locked = b => b.some(t => parseRaw(t.raw).kind === 'STARTER');
+  /* the opener keeps its order (memoirs, then Hitpoints, then The Forsaken Tower) */
   const hEnd = openerEnd(list);
   let seen = from;
   blocks.forEach(b => { b.inOpener = seen <= hEnd; seen += b.length; });
@@ -2477,7 +2503,7 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
     for(const d of ds.concat([2, -2, 1, -1])){
       if(tries >= 14) break;
       const i = order.indexOf(b), j = i + d;
-      if(j < 0 || j >= order.length || locked(order[j]) || order[i].inOpener !== order[j].inOpener) continue;
+      if(j < 0 || j >= order.length || locked(order[j]) || order[i].inOpener || order[j].inOpener) continue;
       tries++;
       const cand = order.slice();
       cand.splice(i, 1);
@@ -2494,7 +2520,7 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
     if(locked(order[i])) continue;
     const d = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 4));
     const j = i + d;
-    if(j < 0 || j >= order.length || locked(order[j]) || order[i].inOpener !== order[j].inOpener) continue;
+    if(j < 0 || j >= order.length || locked(order[j]) || order[i].inOpener || order[j].inOpener) continue;
     const cand = order.slice();
     const [b] = cand.splice(i, 1);
     cand.splice(j, 0, b);
@@ -2521,13 +2547,13 @@ function shuffleList(){
 }
 
 
-/* Switching an existing list to Hardcore: put the opener in front and drop what it replaces
+/* Switching an existing list to Ironman or Hardcore: put the opener in front and drop what it replaces
    (recorded by viewStep, so switching back puts them back) */
 function openerInto(){
   if(!tasks.length || tasks.some(t => t.hc)) return false;
   const start = startState();
   const P = createPlanner(start, opts({variety:0}));
-  emitOpener(P);
+  emitOpener(P, hasStarterTask());
   const keys = new Set(P.out.map(t => parseRaw(t.raw).key).filter(Boolean));
   const rest = tasks.filter(t => { const p = parseRaw(t.raw); return !(p.kind === 'QUEST' && keys.has(p.key)); });
   let list = P.out.concat(rest);   /* ACQUIRE tasks: normalizeView, after this */

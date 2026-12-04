@@ -1580,6 +1580,90 @@ function needsCombat(list){
   });
 }
 
+/* ---------------- Kharedst's memoirs pages ----------------
+   Client of Kourend gives Kharedst's memoirs (teleports around Kourend); each of these quests gives a page
+   worth 20 charges. The ironman opener does The Forsaken Tower; the others are woven into ironman plans:
+   each goes in at the first task where the account can do it with no training (once Client of Kourend
+   is done), at least MEMOIR_GAP minutes after the last page (the book is topped up as it runs down, not
+   all at once), and no later than MEMOIR_LATE minutes after it: a page still out of reach then gets its
+   few levels trained and is done there. A page quest the plan already has moves up the same way. */
+const MEMOIR_PAGES = ['THE_FORSAKEN_TOWER', 'THE_QUEEN_OF_THIEVES', 'THE_DEPTHS_OF_DESPAIR', 'TALE_OF_THE_RIGHTEOUS', 'THE_ASCENT_OF_ARCEUUS'];
+const MEMOIR_GAP = 60, MEMOIR_LATE = 240;
+const MEMOIR_WHY = "Kharedst's memoirs page: 20 more Kourend teleport charges";
+function weaveMemoir(list, start, o){
+  if(o.mode !== 'iron') return list;
+  const ok = k => { const e = DB[k]; return e && !(e.partner && !o.partner) && !e.noIron && !(o.hardcore && e.wild === 'deep'); };
+  let pend = MEMOIR_PAGES.map(id => 'QUEST:' + id).filter(k => ok(k) && !start.done.has(k));
+  if(!pend.length) return list;
+  const ready = (k, S) => !S.done.has(k) && !missingReqs(DB[k], S, o).some(m => o.enforceRec || !m.rec);
+  const orig = list;
+  list = list.slice();
+  let lastT = 0, from = 0, changed = false;
+  for(let guard = 0; guard < 12 && pend.length; guard++){
+    const sim = simulate(list, start, o), times = [];
+    let T = 0;
+    sim.rows.forEach((r, i) => { times[i] = T; T += r.minutes || 0; });
+    times[list.length] = T;
+    /* nothing goes inside the opener or before the ironman starter, or between a gather and its task */
+    let floor = 0;
+    list.forEach((t, i) => { if(t.hc || sim.rows[i].p.kind === 'STARTER') floor = i + 1; });
+    let acted = false;
+    for(let i = from; i < list.length && !acted; i++){
+      const p = sim.rows[i].p;
+      if(p.kind === 'QUEST' && pend.includes(p.key)){
+        /* a page quest already here (nothing earlier could take it) */
+        pend = pend.filter(k => k !== p.key); lastT = times[i]; from = i + 1; continue;
+      }
+      if(i < floor || (i > 0 && /^ACQUIRE:/i.test(list[i - 1].raw))) continue;
+      const S = sim.states[i];
+      if(!S.done.has('QUEST:CLIENT_OF_KOUREND')) continue;
+      const gap = times[i] - lastT;
+      if(gap < MEMOIR_GAP) continue;
+      const at = k => { const j = list.findIndex((t, n) => n >= i && parseRaw(t.raw).key === k && parseRaw(t.raw).kind === 'QUEST'); return j < 0 ? 1e9 : j; };
+      const can = pend.filter(k => ready(k, S)).sort((a, b) => at(a) - at(b));
+      let add = null, k = null, spent = 0;
+      if(can.length){
+        k = can[0];
+        const j = at(k), old = j < 1e9 ? list[j] : null;
+        add = [old || {raw:DB[k].raw, why:MEMOIR_WHY}];
+      } else if(gap >= MEMOIR_LATE){
+        /* overdue: the page with the least to train, its levels trained right here */
+        let best = null;
+        for(const q of pend){
+          const P = createPlanner(cloneState(S), Object.assign({}, o, {variety:0}));
+          P.achieve([{key:q, why:MEMOIR_WHY}]);
+          if(!P.S.done.has(q)) continue;
+          if(!best || P.minutes < best.P.minutes) best = {q, P};
+        }
+        if(!best) break;
+        k = best.q;
+        add = best.P.out.map(t => ({raw:t.raw, why:t.why}));
+        spent = best.P.minutes;
+      }
+      if(!add) continue;
+      /* the later copy of the page quest goes (it is done here now) */
+      const j = list.findIndex((t, n) => n >= i && parseRaw(t.raw).kind === 'QUEST' && parseRaw(t.raw).key === k);
+      if(j >= 0) list.splice(j, 1);
+      list.splice(i, 0, ...add);
+      pend = pend.filter(x => x !== k);
+      from = i + add.length;
+      lastT = times[i] + spent;
+      acted = changed = true;
+    }
+    if(!acted) break;
+  }
+  if(!changed) return orig;
+  /* training the moved quests made unneeded (the planner's own, not yours) goes */
+  for(let g = 0; g < 3; g++){
+    const s = simulate(list, start, o);
+    const keep = list.filter((t, i) => !(s.rows[i].p.kind === 'SKILL' && s.rows[i].redundant && t.why && !userWhy(t.why) && !t.hc));
+    if(keep.length === list.length) break;
+    list = keep;
+  }
+  return list;
+}
+const userWhy = w => /^(Goal|Your goal|From your list)/.test((w || '').trim());
+
 /* ---------------- Variety across plans ---------------- */
 function seqDistance(a, b){
   const pa = new Set(), pb = new Set();
