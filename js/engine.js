@@ -1580,7 +1580,9 @@ function bestPlan(build, variety, history){
      - a quest/diary is placed as soon as its requirements are met (quest XP first)
      - a chunk is only placed where it is not slower than at its original position
    `recent` lists the skills of the tasks just before the block (most recent last). */
-function spreadTraining(list, start, o, recent, noBal){
+/* sail: 2 Sailing as early as it can, even before farm runs start; 1 once they are going; 0 no Sailing rule.
+   A try that leaves a task short or is much slower falls back a step: less Sailing early, then no balance. */
+function spreadTraining(list, start, o, recent, noBal, sail = 2){
   if(list.length < 3) return list.slice();
   const base = simulate(list, start, o);
   const isChunk = p => !!(p.skill && p.level && (p.kind === 'SKILL' || p.kind === 'ACTIVITY'));
@@ -1687,7 +1689,8 @@ function spreadTraining(list, start, o, recent, noBal){
   /* a chunk may jump ahead of the not-yet-placed tasks before its barrier only if none of them feed its skill */
   /* loose: quests that give only a little XP in the skill (under a tenth of the chunk: A Shell of a Friend's
      2,500 Construction) don't hold it back */
-  const jumpOk = (it, loose) => {
+  /* early: farm runs not started yet don't hold it back (Sailing early) */
+  const jumpOk = (it, loose, early) => {
     const room = loose ? (xpFor(it.p.level) - base.states[it.i].xp[it.p.skill]) / 10 : 0;
     let fed = 0;
     for(let k = placed; k < it.barrier; k++){
@@ -1698,7 +1701,7 @@ function spreadTraining(list, start, o, recent, noBal){
       if(e.xp && e.xp[it.p.skill] && (fed += e.xp[it.p.skill]) > room) return false;
       /* farm runs earn by list time from when they start: training (Wintertodt while the runs catch up)
          stays after them */
-      if(BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key])) return false;   /* (runs already going: no barrier) */
+      if(!early && BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key])) return false;   /* (runs already going: no barrier) */
       const ms = METHODS[it.p.skill] || [];
       if(ms.some(m => m.pre.includes(e.key))) return false;
     }
@@ -1742,6 +1745,25 @@ function spreadTraining(list, start, o, recent, noBal){
     for(const h of pool){ roll -= wt(h); if(roll <= 0) return h; }
     return pool[pool.length - 1];
   };
+  /* Sailing early: it helps a new account (boat travel, coins from cargo tasks), so Pandemonium and the Sailing
+     training in the list go as early as they can, even before farm runs start. Never ahead of a starter or of
+     a quest that feeds the training; never back to back (a quest or two other skills come between). */
+  const starterLeft = () => main.some(m => !m.used && m.p.kind === 'STARTER');
+  const sailEarly = () => {
+    if(!sail || !streams.SAILING || !streams.SAILING.length || starterLeft()) return false;
+    const pand = main.find(m => !m.used && m.p.key === 'QUEST:PANDEMONIUM');
+    if(pand){
+      if(!mainReady(pand)) return false;
+      placeMain(pand);
+      return true;
+    }
+    const h = streams.SAILING[0];
+    if(prevSkill === 'SAILING' || (prevSkill && last2.includes('SAILING'))) return false;
+    if(!chunkOk(h, true) || !(h.barrier <= placed || jumpOk(h, true, sail > 1))) return false;
+    streams.SAILING.shift();
+    place(h);
+    return true;
+  };
   let heads = [];
   let guard = 0;
   while(guard++ < 20000){
@@ -1755,6 +1777,7 @@ function spreadTraining(list, start, o, recent, noBal){
     /* drop chunks the account has already passed */
     const done = heads.find(h => lvl(S, h.p.skill) >= h.p.level);
     if(done){ streams[done.p.skill].shift(); continue; }
+    if(sailEarly()) continue;
     if(head && mainReady(head)){
       /* training that came before a quest giving XP in the same skill stays before it:
          otherwise the quest XP makes the training redundant and changes the plan (e.g. Hitpoints) */
@@ -1833,7 +1856,10 @@ function spreadTraining(list, start, o, recent, noBal){
   }
   /* never trade a valid order for a spread-out one that leaves a task short or is much slower */
   const res = simulate(out, start, o);
-  if(res.issues > base.issues || res.total > base.total * (noBal ? 1.03 : 1.06) + 10) return noBal ? list.slice() : spreadTraining(list, start, o, recent, true);
+  if(res.issues > base.issues || res.total > base.total * (noBal ? 1.03 : 1.06) + 10){
+    if(sail) return spreadTraining(list, start, o, recent, noBal, sail - 1);
+    return noBal ? list.slice() : spreadTraining(list, start, o, recent, true, 0);
+  }
   return mergeRepeats(out, start, o);
 }
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing

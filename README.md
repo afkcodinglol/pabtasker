@@ -82,6 +82,11 @@ Buttons sink slightly when pressed. The page makes no sounds.
   stretch of two or three skills at the end). Training only comes forward where it trains at about the same
   rate; on an ironman the balance starts once the farm runs are going, and Herblore keeps its place (herbs
   come from the herb runs). This can cost a little time (up to about 6%); Optimize makes the list quicker.
+- **Sailing early**: Sailing helps a new account (boat travel, coins from cargo tasks), so when a list has
+  Sailing training, Pandemonium and that training go as early as they can, even before the farm runs start
+  (a quest or two other skills between Sailing tasks, never ahead of a starter or of a quest that gives the
+  Sailing XP first). If that leaves a task short or makes the list much slower (an ironman's herbs for
+  Herblore come from the runs), Sailing goes right after the runs start instead, then back to the normal order.
 - **Quests woven into training**: any quest whose requirements are met can come forward between training
   tasks, spread through the training rather than bunched up, and a quest goes between whenever the rotation
   would otherwise fall back to two skills. Quests that give no XP the rest of the plan needs are held back to
@@ -90,7 +95,7 @@ Buttons sink slightly when pressed. The page makes no sounds.
   Treasure I for Ancient Magicks (with the 60 Ranged from Mourning's End Part I). The wiki's combat 95 is left out:
   no melee stats are needed.
 - **Ironman settings follow the account**: switching to Ironman or Hardcore turns the ironman settings on
-  (combat quest route, farming quest route, farm runs, gather quest items, start with the starter); switching
+  (combat quest route, farming quest route, farm runs, gather quest items); switching
   to Main or turning Pure on turns them off. In between, each can be turned off in Planner settings. A neon
   green light sweeps across the Settings button whenever the account type changes.
 - **Ironman support**: gp-free methods (Arceuus Library, mess hall, Wintertodt), Motherlode Mine from 30 Mining
@@ -177,7 +182,7 @@ Buttons sink slightly when pressed. The page makes no sounds.
   of Kourend, Plague City, Waterfall Quest, The Feud and the rest) and the levels it ends on (40 Attack, 30
   Strength, 48 Woodcutting, 50 Firemaking, 40 Cooking, 42 Fishing, 54 Thieving and others). Every piece can be
   moved, shuffled and optimized, and the time is the real time of those quests and that training (about 29
-  hours on its own); the first autofill on a fresh ironman uses it too. **High Ban Risk** (red tag) is the
+  hours on its own). Neither is added on its own: pick one from the Quests tab. **High Ban Risk** (red tag) is the
   original single IRON_STARTER_PART1 task (about 10 hours, the bot runs the whole route), flagged because its
   Firemaking to 50 is a well-known bot pattern.
 - **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.

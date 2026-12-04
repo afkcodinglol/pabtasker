@@ -565,7 +565,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 23:50">v1.48</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 23:58">v1.49</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -751,7 +751,6 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Ironman farm runs</div><div class="d">As soon as an ironman has Bone Voyage and 22 Farming, the list gets Wintertodt (seeds from supply crates) and then compost, herb and tree runs that repeat between tasks for the rest of the list. Farming XP from the runs builds up in the background; if a quest needs more Farming than the runs have earned, the list does more Wintertodt while they catch up. Bagged plants are never used on ironmen while this and the farming route are on; switched off, Farming above 36 can't be planned on an ironman (the backend's Farming task is bagged plants only).</div></div><label class="switch"><input type="checkbox" id="set_farmRuns"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Gather quest items (ironman)</div><div class="d">Puts ACQUIRE:Item,qty-qty tasks right before each quest for the items the backend can gather. If the account is missing the levels to gather them (for example 15 Mining for iron ore), that training is planned before the quest, unless it would take more than about 5 hours. Tools are gathered once.</div></div><label class="switch"><input type="checkbox" id="set_acquire"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest need websocket matchmaking.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
-    <div class="set-row"><div><div class="t">Start fresh ironmen with the starter</div><div class="d">When the list is empty and the start is a fresh ironman, the first autofill also plans the ironman starter: its 34 early quests and the levels it ends on (50 Firemaking, 54 Thieving and more), as normal tasks you can move and shuffle.</div></div><label class="switch"><input type="checkbox" id="set_autoStarter"><span class="track"></span></label></div>
   </div>
   <div class="modal-actions"><button class="btn" data-close="settingsModal">Done</button></div>
 </div></div>
@@ -2984,7 +2983,9 @@ function bestPlan(build, variety, history){
      - a quest/diary is placed as soon as its requirements are met (quest XP first)
      - a chunk is only placed where it is not slower than at its original position
    `recent` lists the skills of the tasks just before the block (most recent last). */
-function spreadTraining(list, start, o, recent, noBal){
+/* sail: 2 Sailing as early as it can, even before farm runs start; 1 once they are going; 0 no Sailing rule.
+   A try that leaves a task short or is much slower falls back a step: less Sailing early, then no balance. */
+function spreadTraining(list, start, o, recent, noBal, sail = 2){
   if(list.length < 3) return list.slice();
   const base = simulate(list, start, o);
   const isChunk = p => !!(p.skill && p.level && (p.kind === 'SKILL' || p.kind === 'ACTIVITY'));
@@ -3091,7 +3092,8 @@ function spreadTraining(list, start, o, recent, noBal){
   /* a chunk may jump ahead of the not-yet-placed tasks before its barrier only if none of them feed its skill */
   /* loose: quests that give only a little XP in the skill (under a tenth of the chunk: A Shell of a Friend's
      2,500 Construction) don't hold it back */
-  const jumpOk = (it, loose) => {
+  /* early: farm runs not started yet don't hold it back (Sailing early) */
+  const jumpOk = (it, loose, early) => {
     const room = loose ? (xpFor(it.p.level) - base.states[it.i].xp[it.p.skill]) / 10 : 0;
     let fed = 0;
     for(let k = placed; k < it.barrier; k++){
@@ -3102,7 +3104,7 @@ function spreadTraining(list, start, o, recent, noBal){
       if(e.xp && e.xp[it.p.skill] && (fed += e.xp[it.p.skill]) > room) return false;
       /* farm runs earn by list time from when they start: training (Wintertodt while the runs catch up)
          stays after them */
-      if(BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key])) return false;   /* (runs already going: no barrier) */
+      if(!early && BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key])) return false;   /* (runs already going: no barrier) */
       const ms = METHODS[it.p.skill] || [];
       if(ms.some(m => m.pre.includes(e.key))) return false;
     }
@@ -3146,6 +3148,25 @@ function spreadTraining(list, start, o, recent, noBal){
     for(const h of pool){ roll -= wt(h); if(roll <= 0) return h; }
     return pool[pool.length - 1];
   };
+  /* Sailing early: it helps a new account (boat travel, coins from cargo tasks), so Pandemonium and the Sailing
+     training in the list go as early as they can, even before farm runs start. Never ahead of a starter or of
+     a quest that feeds the training; never back to back (a quest or two other skills come between). */
+  const starterLeft = () => main.some(m => !m.used && m.p.kind === 'STARTER');
+  const sailEarly = () => {
+    if(!sail || !streams.SAILING || !streams.SAILING.length || starterLeft()) return false;
+    const pand = main.find(m => !m.used && m.p.key === 'QUEST:PANDEMONIUM');
+    if(pand){
+      if(!mainReady(pand)) return false;
+      placeMain(pand);
+      return true;
+    }
+    const h = streams.SAILING[0];
+    if(prevSkill === 'SAILING' || (prevSkill && last2.includes('SAILING'))) return false;
+    if(!chunkOk(h, true) || !(h.barrier <= placed || jumpOk(h, true, sail > 1))) return false;
+    streams.SAILING.shift();
+    place(h);
+    return true;
+  };
   let heads = [];
   let guard = 0;
   while(guard++ < 20000){
@@ -3159,6 +3180,7 @@ function spreadTraining(list, start, o, recent, noBal){
     /* drop chunks the account has already passed */
     const done = heads.find(h => lvl(S, h.p.skill) >= h.p.level);
     if(done){ streams[done.p.skill].shift(); continue; }
+    if(sailEarly()) continue;
     if(head && mainReady(head)){
       /* training that came before a quest giving XP in the same skill stays before it:
          otherwise the quest XP makes the training redundant and changes the plan (e.g. Hitpoints) */
@@ -3237,7 +3259,10 @@ function spreadTraining(list, start, o, recent, noBal){
   }
   /* never trade a valid order for a spread-out one that leaves a task short or is much slower */
   const res = simulate(out, start, o);
-  if(res.issues > base.issues || res.total > base.total * (noBal ? 1.03 : 1.06) + 10) return noBal ? list.slice() : spreadTraining(list, start, o, recent, true);
+  if(res.issues > base.issues || res.total > base.total * (noBal ? 1.03 : 1.06) + 10){
+    if(sail) return spreadTraining(list, start, o, recent, noBal, sail - 1);
+    return noBal ? list.slice() : spreadTraining(list, start, o, recent, true, 0);
+  }
   return mergeRepeats(out, start, o);
 }
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
@@ -5083,7 +5108,7 @@ function fmtTime(min){
 const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
-  defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
+  defPure:false, wintertodt:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
   genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
@@ -5193,7 +5218,7 @@ const modeName = () => isHardcore() ? 'hcim' : settings.mode;
 const viewKey = () => modeName() + (settings.defPure ? '+pure' : '');
 /* The ironman-only settings come on when switching to Ironman or Hardcore and go off when switching to
    Main or turning Pure on; in between they stay as set in Planner settings */
-const IRON_SETTINGS = ['combatRoute', 'farmRoute', 'farmRuns', 'acquire', 'autoStarter'];
+const IRON_SETTINGS = ['combatRoute', 'farmRoute', 'farmRuns', 'acquire'];
 function ironDefaults(key){
   if(key === viewKey()) return;
   /* a neon sweep across the settings button: its settings just changed */
@@ -6048,7 +6073,7 @@ function starterGoals(){
 }
 /* targets: [{key, raw?, why}] for quests/diaries/milestones;
    skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities */
-function planAndInsert({targets = [], skills = [], acts = [], label, at = null, starter = true}){
+function planAndInsert({targets = [], skills = [], acts = [], label, at = null}){
   const atEnd = at === null || at >= tasks.length;
   const pos = atEnd ? tasks.length : at;
   const start = atEnd ? sim.end : sim.states[pos];
@@ -6058,12 +6083,10 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
       .concat(skills.map(s => ({raw:`SKILL:${RAW_SKILL(s.skill)}:${s.level}`, why:''})))
       .concat(acts.map(a => ({raw:a.raw, why:''})));
   } else {
-    const useStarter = starter && atEnd && !tasks.length && settings.mode === 'iron' && settings.startMode === 'fresh' && settings.autoStarter;
     const useOpener = atEnd && !tasks.length && isHardcore();
     const build = rng => withCombatRoute(route => {
       const P = createPlanner(start, opts({rng}));
       if(useOpener) emitOpener(P);
-      if(useStarter){ const g = starterGoals(); P.achieve(g.targets); g.skills.forEach(s => P.addSkill(s.skill, s.level, s.why)); }
       if(route) P.combatRoute();
       if(targets.length) P.achieve(targets);
       skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
@@ -6095,7 +6118,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
 }
 
 function onLibClick(id){
-  if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)', starter:false})); return; }
+  if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)'})); return; }
   if(id.startsWith('preset:')){
     const p = id === 'preset:rfd' ? PRESETS[0] : PRESETS[+id.split(':')[1]];
     const targets = (p.all ? allQuestKeys() : (p.targets || [])).map(k => ({key:k, why:`Goal: ${p.name}`}));
@@ -6134,7 +6157,7 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name, starter:false}); return; }
+    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name}); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {
@@ -6716,10 +6739,10 @@ function bind(){
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
-    ['questXp','partner','autoStarter','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    ['questXp','partner','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
     openModal('#settingsModal');
   });
-  ['questXp','partner','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  ['questXp','partner','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');

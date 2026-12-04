@@ -60,7 +60,7 @@ function fmtTime(min){
 const STORE_KEY = 'osrs_account_builder_v2';
 const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
-  defPure:false, wintertodt:true, autoStarter:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
+  defPure:false, wintertodt:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
   genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
   lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
@@ -170,7 +170,7 @@ const modeName = () => isHardcore() ? 'hcim' : settings.mode;
 const viewKey = () => modeName() + (settings.defPure ? '+pure' : '');
 /* The ironman-only settings come on when switching to Ironman or Hardcore and go off when switching to
    Main or turning Pure on; in between they stay as set in Planner settings */
-const IRON_SETTINGS = ['combatRoute', 'farmRoute', 'farmRuns', 'acquire', 'autoStarter'];
+const IRON_SETTINGS = ['combatRoute', 'farmRoute', 'farmRuns', 'acquire'];
 function ironDefaults(key){
   if(key === viewKey()) return;
   /* a neon sweep across the settings button: its settings just changed */
@@ -1025,7 +1025,7 @@ function starterGoals(){
 }
 /* targets: [{key, raw?, why}] for quests/diaries/milestones;
    skills: [{skill, level, why}]; acts: [{key, raw, why}] for activities */
-function planAndInsert({targets = [], skills = [], acts = [], label, at = null, starter = true}){
+function planAndInsert({targets = [], skills = [], acts = [], label, at = null}){
   const atEnd = at === null || at >= tasks.length;
   const pos = atEnd ? tasks.length : at;
   const start = atEnd ? sim.end : sim.states[pos];
@@ -1035,12 +1035,10 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
       .concat(skills.map(s => ({raw:`SKILL:${RAW_SKILL(s.skill)}:${s.level}`, why:''})))
       .concat(acts.map(a => ({raw:a.raw, why:''})));
   } else {
-    const useStarter = starter && atEnd && !tasks.length && settings.mode === 'iron' && settings.startMode === 'fresh' && settings.autoStarter;
     const useOpener = atEnd && !tasks.length && isHardcore();
     const build = rng => withCombatRoute(route => {
       const P = createPlanner(start, opts({rng}));
       if(useOpener) emitOpener(P);
-      if(useStarter){ const g = starterGoals(); P.achieve(g.targets); g.skills.forEach(s => P.addSkill(s.skill, s.level, s.why)); }
       if(route) P.combatRoute();
       if(targets.length) P.achieve(targets);
       skills.forEach(s => P.addSkill(s.skill, s.level, s.why));
@@ -1072,7 +1070,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
 }
 
 function onLibClick(id){
-  if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)', starter:false})); return; }
+  if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)'})); return; }
   if(id.startsWith('preset:')){
     const p = id === 'preset:rfd' ? PRESETS[0] : PRESETS[+id.split(':')[1]];
     const targets = (p.all ? allQuestKeys() : (p.targets || [])).map(k => ({key:k, why:`Goal: ${p.name}`}));
@@ -1111,7 +1109,7 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name, starter:false}); return; }
+    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name}); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {
@@ -1693,10 +1691,10 @@ function bind(){
   $('#optimizeBtn').addEventListener('click', openOptimize);
   $('#shuffleBtn').addEventListener('click', shuffleList);
   $('#settingsBtn').addEventListener('click', () => {
-    ['questXp','partner','autoStarter','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
+    ['questXp','partner','spread','acquire','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).checked = !!settings[k]);
     openModal('#settingsModal');
   });
-  ['questXp','partner','autoStarter','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  ['questXp','partner','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');
