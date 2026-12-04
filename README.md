@@ -182,7 +182,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
 - **Ironman opener and Kharedst's memoirs**: an ironman or hardcore plan opens with X Marks the Spot,
   Client of Kourend (Kharedst's memoirs; its lamps take Magic to 9), Sheep Herder and the Natural History
   Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, so every other lamp follows your lamp
-  settings), Witch's House, Hitpoints to 27 and
+  settings), Witch's House, Waterfall Quest (with the combat route on: 30 Attack and Strength before any
+  combat training), Hitpoints to 27 and
   The Forsaken Tower (a memoirs page worth 20 teleport charges; 27 Hitpoints so its poison can't kill).
   The other page quests (The Queen of Thieves, The Depths of Despair, Tale of the Righteous, The Ascent
   of Arceuus) are woven in later: each at the first task where it needs no training, at least an hour

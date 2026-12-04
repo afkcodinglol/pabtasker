@@ -1199,7 +1199,8 @@ function recentSkills(pos){
 }
 /* ---- Ironman opener ----
    Ironman and Hardcore plans start with Kharedst's memoirs and enough Hitpoints to quest safely, before
-   anything else: X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
+   anything else (Waterfall Quest after Witch's House when the combat route is on, so the Hitpoints
+   training starts at 30 Attack and Strength): X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
    Herder and the Natural History Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, a
    memoirs page, with no Hunter training or lamps; every other lamp follows the lamp settings), Witch's
    House (6,325 Hitpoints XP), Hitpoints to 27, then The Forsaken Tower (a memoirs page, 20 teleport
@@ -1209,7 +1210,7 @@ function recentSkills(pos){
 const isHardcore = () => settings.mode === 'iron' && !!settings.hardcore;
 const openerOn = () => settings.mode === 'iron';
 const hasStarterTask = () => tasks.some(t => parseRaw(t.raw).kind === 'STARTER');
-function emitOpener(P, starter = false){
+function emitOpener(P, starter = false, route = false){
   const from = P.out.length, W = 'Opener: ';
   if(!starter){
     P.achieve([{key:'QUEST:X_MARKS_THE_SPOT', why:W + 'needed for Client of Kourend'}]);
@@ -1221,6 +1222,9 @@ function emitOpener(P, starter = false){
     P.addSkill('MAGIC', 9, W + "9 Magic for Witch's House");
     P.achieve([{key:'QUEST:WITCHS_HOUSE', why:W + "Witch's House (6,325 Hitpoints XP)"}]);
   }
+  /* Ironman combat route on: Waterfall Quest (30 Attack and Strength from quest XP) comes before the
+     Hitpoints training, so the early melee levels are never ground out */
+  if(!starter && route) P.achieve([{key:'QUEST:WATERFALL_QUEST', why:W + 'Waterfall Quest: 30 Attack and Strength before any combat training (combat route)'}]);
   if(!starter){
     P.addSkill('HITPOINTS', 27, W + "27 Hitpoints, so The Forsaken Tower's poison can't kill");
     P.achieve([{key:'QUEST:THE_FORSAKEN_TOWER', why:W + "Kharedst's memoirs page: 20 teleport charges"}]);
@@ -1294,7 +1298,7 @@ function startRepeatsEarly(list, acts, start){
 function planBuild({start, targets = [], skills = [], acts = [], together = false, useOpener = false}){
   return rng => withCombatRoute(route => {
     const o = opts({rng}), P = createPlanner(start, o);
-    if(useOpener) emitOpener(P);
+    if(useOpener) emitOpener(P, false, route);
     if(route) P.combatRoute();
     if(targets.length) P.achieve(targets);
     if(together){
@@ -1701,7 +1705,7 @@ function buildOptimized(){
     const flushed = new Set();
     const flush = (P, key) => anchors.forEach((a, ai) => { if(!flushed.has(ai) && a.after === key){ flushed.add(ai); P.out.push({raw:a.raw, why:a.why}); applyTask(P.S, parseRaw(a.raw)); } });
     const P = createPlanner(start, Object.assign({}, o, {onEmit:(p, P2) => { if(p.key) flush(P2, p.key); }}));
-    if(openerOn()) emitOpener(P, hasStarter);
+    if(openerOn()) emitOpener(P, hasStarter, route);
     if(hasStarter) P.emit('IRON_STARTER_PART1', tasks.find(t => parseRaw(t.raw).kind === 'STARTER').why || 'Ironman starter route');
     if(route) P.combatRoute();
     flush(P, null);
@@ -2557,7 +2561,7 @@ function openerInto(){
   if(!tasks.length || tasks.some(t => t.hc)) return false;
   const start = startState();
   const P = createPlanner(start, opts({variety:0}));
-  emitOpener(P, hasStarterTask());
+  emitOpener(P, hasStarterTask(), !!settings.combatRoute);
   const keys = new Set(P.out.map(t => parseRaw(t.raw).key).filter(Boolean));
   const rest = tasks.filter(t => { const p = parseRaw(t.raw); return !(p.kind === 'QUEST' && keys.has(p.key)); });
   let list = P.out.concat(rest);   /* ACQUIRE tasks: normalizeView, after this */
