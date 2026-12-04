@@ -2115,7 +2115,11 @@ function bind(){
   $('#capSel').addEventListener('change', e => { settings.capMin = +e.target.value; save(); });
   $('#undoBtn').addEventListener('click', undo);
   $('#redoBtn').addEventListener('click', redo);
-  $('#importBtn').addEventListener('click', () => { $('#importText').value = ''; openModal('#importModal'); setTimeout(() => $('#importText').focus(), 20); });
+  /* an empty list just imports (no Append, and the button says Import); with tasks it is Append or Replace list */
+  $('#importBtn').addEventListener('click', () => { $('#importText').value = '';
+    $('#importReplace').textContent = tasks.length ? 'Replace list' : 'Import';
+    $('#importAppend').style.display = tasks.length ? '' : 'none';
+    openModal('#importModal'); setTimeout(() => $('#importText').focus(), 20); });
   $('#exportBtn').addEventListener('click', openExport);
   $('#clearBtn').addEventListener('click', () => { if(!tasks.length) return; pushUndo(); tasks = []; resetViews(); renderAll(); toast('List cleared. Undo (Ctrl+Z) brings it back.'); });
   $('#optimizeBtn').addEventListener('click', openOptimize);
@@ -2565,7 +2569,7 @@ function openerInto(){
   const rest = tasks.filter(t => { const p = parseRaw(t.raw); return !(p.kind === 'QUEST' && keys.has(p.key)); });
   let list = P.out.concat(rest);   /* ACQUIRE tasks: normalizeView, after this */
   const s2 = simulate(list, start, opts());
-  list = list.filter((t, i) => !(s2.rows[i].p.kind === 'SKILL' && s2.rows[i].redundant && !t.hc));
+  list = list.filter((t, i) => !(levelTask(s2.rows[i].p) && s2.rows[i].redundant && !t.hc));
   tasks = list;
   highlightIdx = 0;
   return true;

@@ -427,6 +427,9 @@ function guideIdx(k, mode){
 }
 
 /* ---------------- Simulation ---------------- */
+/* a task that trains a skill to a level and does nothing once it is reached: SKILL tasks and training
+   minigames (Arceuus Library, Wintertodt...) */
+const levelTask = p => p.kind === 'SKILL' || (p.kind === 'ACTIVITY' && /^MINIGAME:/.test(p.key || '') && !!p.methodId && !!p.level);
 function simulate(tasks, start, o){
   const S = cloneState(start);
   S.gp = o.mode !== 'iron';
@@ -453,7 +456,7 @@ function simulate(tasks, start, o){
       for(const x of acquireBlocked(p.raw, S)) row.issues.push({t:'text', text:`Can't gather ${x.item} yet: needs ${x.needs}`});
     if(p.skill && p.level){
       const cur = lvl(S, p.skill);
-      if(cur >= p.level){ if(p.kind === 'SKILL') row.redundant = `Already level ${cur}`; }
+      if(cur >= p.level){ if(levelTask(p)) row.redundant = `Already level ${cur}`; }
       else {
         if(p.kind === 'SKILL' && COMBAT_TRAIN.has(p.skill) === false && !METHODS[p.skill].length)
           row.issues.push({t:'text', text:'No supported training method for this skill'});
@@ -1710,12 +1713,19 @@ function weaveMemoir(list, start, o){
     return Object.assign({}, t, {raw:p.entry.raw, why:(t.why || '').split(' | ').filter(x => !x.includes(`12 Hunter for ${AQ_WHY}`)).join(' | ')});
   });
   if(!changed) return orig;
-  /* training the moved quests made unneeded (the planner's own, not yours) goes */
-  for(let g = 0; g < 3; g++){
+  /* training the moved quests made unneeded (the planner's own, not yours) goes: skill tasks and level
+     activities (Arceuus Library) already reached, and repeats of the same task (a page's training
+     planned again on a later pass) */
+  for(let g = 0; g < 4; g++){
     const s = simulate(list, start, o);
-    const keep = list.filter((t, i) => !(s.rows[i].p.kind === 'SKILL' && s.rows[i].redundant && t.why && !userWhy(t.why) && !t.hc));
+    const keep = list.filter((t, i) => {
+      if(!t.why || userWhy(t.why) || t.hc) return true;
+      const r = s.rows[i], p = r.p;
+      if(levelTask(p) && r.redundant) return false;
+      return !(r.dup && levelTask(p));
+    });
     if(keep.length === list.length) break;
-    list = keep;
+    list = keep; changed = true;
   }
   return list;
 }
@@ -2212,7 +2222,7 @@ function relampList(list, start, o){
   next = fixSkillShort(next, start, o);
   for(let g = 0; g < 3; g++){
     const s = simulate(next, start, o);
-    const keep = next.filter((t, i) => !(s.rows[i].p.kind === 'SKILL' && s.rows[i].redundant && t.why && !t.hc));
+    const keep = next.filter((t, i) => !(levelTask(s.rows[i].p) && s.rows[i].redundant && t.why && !t.hc));
     if(keep.length === next.length) break;
     next = keep;
   }

@@ -1410,7 +1410,7 @@ function finishPlan(list, start, o, acquire){
     list = addAcquires(list, start, o);
     for(let g = 0; g < 4; g++){
       const s2 = simulate(list, start, o);
-      const keep = list.filter((t, i) => !(s2.rows[i].p.kind === 'SKILL' && s2.rows[i].redundant && t.why));
+      const keep = list.filter((t, i) => !(levelTask(s2.rows[i].p) && s2.rows[i].redundant && t.why));
       if(keep.length === list.length) break;
       list = addAcquires(keep, start, o);
     }
