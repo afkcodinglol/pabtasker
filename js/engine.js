@@ -23,6 +23,7 @@ function unlockKeys(m, o){ return (o.mode === 'iron' && m.iunlock && m.iunlock.l
 function pureBad(e){
   if(!e) return false;
   if((e.xp.DEFENCE || 0) > 0) return true;
+  if((e.wearDef || 0) > 1) return true;   /* gear worn at more than 1 Defence (defenders) */
   for(const r of [e.req, e.ireq, e.rec, e.irec]) if(r && (r.DEFENCE || 0) > 1) return true;
   return false;
 }

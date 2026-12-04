@@ -225,6 +225,11 @@ Buttons sink slightly when pressed. The page makes no sounds.
   need 5 RFD subquests, Another Cook's Quest counting as the first: the planner tries every set of freeing
   subquests that gets there from the end of the list and adds the quickest (pures never get one that gives or
   needs Defence XP, so not the Lumbridge Guide or Sir Amik Varze). Buy the gloves from the chest (1,950 coins).
+  Mithril gloves heads the Milestones tab's For pures section, the gear and levels pures get from quests with
+  no Defence XP: pure starter levels (Waterfall Quest, Fight Arena, Tree Gnome Village, Witch's House),
+  climbing boots, the Lost City dragon dagger and longsword, the dragon scimitar, Iban's staff, a god book
+  (Horror from the Deep), god spells and cape (Mage Arena I) and the ogre bow. On a pure, the dragon and rune
+  defenders (worn at 60 and 40 Defence) and goals that need Defence XP show Not for pures.
 - **Sprites**: every task and library entry shows an OSRS Wiki sprite: an item from each quest, each
   diary's reward, the milestone or activity's item (Pest Control: a void helm, Wintertodt: a bruma torch),
   and for ACQUIRE tasks the item being gathered. Skill tasks keep the skill icon.

@@ -73,7 +73,7 @@ function ms(id, name, req, pre, len, ex){
   ex = ex || {};
   const key = 'MILESTONE:' + id;
   DB[key] = {key, id, type:'MILESTONE', name, qp:0, len:len || 'e', raw:key, req:parseKV(req), pre:keyList(pre), xp:{},
-    rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', lamps:[]};
+    rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', lamps:[], wearDef:ex.wearDef || 0};
 }
 function act(key, name, ex){
   ex = ex || {};
@@ -286,8 +286,8 @@ d('KANDARIN_EASY','Kandarin Easy','FIS:16,FAR:13,AGI:20','','i',{ireq:'CRA:42',n
 d('FREMENNIK_EASY','Fremennik Easy','HUN:11,CRA:23,MIN:20,SMI:20,THI:5,WC:15,FM:15','THE_FREMENNIK_TRIALS,DEATH_PLATEAU','i',{approx:1,note:'Also enters the Troll Stronghold (Troll Stronghold, part way) and Keldagrim (The Giant Dwarf, started)'});
 
 /* Milestones */
-ms('DRAGON_DEFENDER','Dragon defender','ATTSTR:130','','e',{note:'Warriors Guild'});
-ms('RUNE_DEFENDER','Rune defender','ATTSTR:130','','e',{note:'Warriors Guild, for zerker accounts'});
+ms('DRAGON_DEFENDER','Dragon defender','ATTSTR:130','','e',{note:'Warriors Guild',wearDef:60});
+ms('RUNE_DEFENDER','Rune defender','ATTSTR:130','','e',{note:'Warriors Guild, for zerker accounts',wearDef:40});
 ms('FAIRY_RINGS','Fairy rings','','FAIRYTALE_I','i',{note:'Fairytale II up to the fairy ring unlock'});
 ms('UNLOCK_PIETY','Piety and Chivalry','ATT:60,STR:50','KINGS_RANSOM','e',{note:'Knight Waves Training Grounds'});
 /* Knight Waves rewards 20,000 XP in each melee skill */
@@ -547,7 +547,16 @@ const PRESETS = [
   /* the Culinaromancer's chest sells mithril gloves after 5 RFD subquests (Another Cook's Quest counts as the
      first) and they're worn at 1 Defence (adamant needs 13): the planner picks the 4 quickest freeing
      subquests that fit the account (pures: none that need Defence XP) */
-  {name:'Mithril gloves', sub:'Quickest 5 RFD subquests, 1 Defence', rfdPick:5, icon:'Mithril_gloves'},
+  {name:'Mithril gloves', sub:'Quickest 5 RFD subquests, 1 Defence', rfdPick:5, icon:'Mithril_gloves', pure:true},
+  /* pure staples: gear and levels from quests that give no Defence XP (listed under For pures) */
+  {name:'Pure starter levels', sub:"Waterfall, Fight Arena, Tree Gnome Village, Witch's House", targets:['QUEST:WATERFALL_QUEST', 'QUEST:FIGHT_ARENA', 'QUEST:TREE_GNOME_VILLAGE', 'QUEST:WITCHS_HOUSE'], icon:'Attack_icon', pure:true},
+  {name:'Climbing boots', sub:'Death Plateau', targets:['QUEST:DEATH_PLATEAU'], icon:'Climbing_boots', pure:true},
+  {name:'Dragon dagger and longsword', sub:'Lost City (60 Attack to wield)', targets:['QUEST:LOST_CITY'], icon:'Dragon_dagger', pure:true},
+  {name:'Dragon scimitar', sub:'Monkey Madness I (60 Attack to wield)', targets:['QUEST:MONKEY_MADNESS_I'], icon:'Dragon_scimitar', pure:true},
+  {name:"Iban's staff", sub:'Underground Pass (Iban Blast)', targets:['QUEST:UNDERGROUND_PASS'], icon:"Iban's_staff", pure:true},
+  {name:'God book', sub:'Horror from the Deep (finish it with clue pages)', targets:['QUEST:HORROR_FROM_THE_DEEP'], icon:'Unholy_book', pure:true},
+  {name:'God spells and cape', sub:'Mage Arena I', targets:['QUEST:MA1'], icon:'Saradomin_cape', pure:true},
+  {name:'Ogre bow', sub:'Big Chompy Bird Hunting', targets:['QUEST:BIG_CHOMPY_BIRD_HUNTING'], icon:'Ogre_bow', pure:true},
   {name:'All supported quests', sub:'Every quest the backend can run', all:true},
   {name:'Fairy rings', sub:'Fairytale I, then Fairytale II to the unlock', targets:['MILESTONE:FAIRY_RINGS']},
   {name:'Ancient Magicks', sub:'Desert Treasure I', targets:['QUEST:DESERT_TREASURE_I']},

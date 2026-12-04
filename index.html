@@ -619,7 +619,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 01:19">v1.58</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 01:22">v1.59</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -907,7 +907,7 @@ function ms(id, name, req, pre, len, ex){
   ex = ex || {};
   const key = 'MILESTONE:' + id;
   DB[key] = {key, id, type:'MILESTONE', name, qp:0, len:len || 'e', raw:key, req:parseKV(req), pre:keyList(pre), xp:{},
-    rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', lamps:[]};
+    rec:{}, ireq:{}, irec:{}, any:null, note:ex.note || '', lamps:[], wearDef:ex.wearDef || 0};
 }
 function act(key, name, ex){
   ex = ex || {};
@@ -1120,8 +1120,8 @@ d('KANDARIN_EASY','Kandarin Easy','FIS:16,FAR:13,AGI:20','','i',{ireq:'CRA:42',n
 d('FREMENNIK_EASY','Fremennik Easy','HUN:11,CRA:23,MIN:20,SMI:20,THI:5,WC:15,FM:15','THE_FREMENNIK_TRIALS,DEATH_PLATEAU','i',{approx:1,note:'Also enters the Troll Stronghold (Troll Stronghold, part way) and Keldagrim (The Giant Dwarf, started)'});
 
 /* Milestones */
-ms('DRAGON_DEFENDER','Dragon defender','ATTSTR:130','','e',{note:'Warriors Guild'});
-ms('RUNE_DEFENDER','Rune defender','ATTSTR:130','','e',{note:'Warriors Guild, for zerker accounts'});
+ms('DRAGON_DEFENDER','Dragon defender','ATTSTR:130','','e',{note:'Warriors Guild',wearDef:60});
+ms('RUNE_DEFENDER','Rune defender','ATTSTR:130','','e',{note:'Warriors Guild, for zerker accounts',wearDef:40});
 ms('FAIRY_RINGS','Fairy rings','','FAIRYTALE_I','i',{note:'Fairytale II up to the fairy ring unlock'});
 ms('UNLOCK_PIETY','Piety and Chivalry','ATT:60,STR:50','KINGS_RANSOM','e',{note:'Knight Waves Training Grounds'});
 /* Knight Waves rewards 20,000 XP in each melee skill */
@@ -1381,7 +1381,16 @@ const PRESETS = [
   /* the Culinaromancer's chest sells mithril gloves after 5 RFD subquests (Another Cook's Quest counts as the
      first) and they're worn at 1 Defence (adamant needs 13): the planner picks the 4 quickest freeing
      subquests that fit the account (pures: none that need Defence XP) */
-  {name:'Mithril gloves', sub:'Quickest 5 RFD subquests, 1 Defence', rfdPick:5, icon:'Mithril_gloves'},
+  {name:'Mithril gloves', sub:'Quickest 5 RFD subquests, 1 Defence', rfdPick:5, icon:'Mithril_gloves', pure:true},
+  /* pure staples: gear and levels from quests that give no Defence XP (listed under For pures) */
+  {name:'Pure starter levels', sub:"Waterfall, Fight Arena, Tree Gnome Village, Witch's House", targets:['QUEST:WATERFALL_QUEST', 'QUEST:FIGHT_ARENA', 'QUEST:TREE_GNOME_VILLAGE', 'QUEST:WITCHS_HOUSE'], icon:'Attack_icon', pure:true},
+  {name:'Climbing boots', sub:'Death Plateau', targets:['QUEST:DEATH_PLATEAU'], icon:'Climbing_boots', pure:true},
+  {name:'Dragon dagger and longsword', sub:'Lost City (60 Attack to wield)', targets:['QUEST:LOST_CITY'], icon:'Dragon_dagger', pure:true},
+  {name:'Dragon scimitar', sub:'Monkey Madness I (60 Attack to wield)', targets:['QUEST:MONKEY_MADNESS_I'], icon:'Dragon_scimitar', pure:true},
+  {name:"Iban's staff", sub:'Underground Pass (Iban Blast)', targets:['QUEST:UNDERGROUND_PASS'], icon:"Iban's_staff", pure:true},
+  {name:'God book', sub:'Horror from the Deep (finish it with clue pages)', targets:['QUEST:HORROR_FROM_THE_DEEP'], icon:'Unholy_book', pure:true},
+  {name:'God spells and cape', sub:'Mage Arena I', targets:['QUEST:MA1'], icon:'Saradomin_cape', pure:true},
+  {name:'Ogre bow', sub:'Big Chompy Bird Hunting', targets:['QUEST:BIG_CHOMPY_BIRD_HUNTING'], icon:'Ogre_bow', pure:true},
   {name:'All supported quests', sub:'Every quest the backend can run', all:true},
   {name:'Fairy rings', sub:'Fairytale I, then Fairytale II to the unlock', targets:['MILESTONE:FAIRY_RINGS']},
   {name:'Ancient Magicks', sub:'Desert Treasure I', targets:['QUEST:DESERT_TREASURE_I']},
@@ -1490,6 +1499,7 @@ function unlockKeys(m, o){ return (o.mode === 'iron' && m.iunlock && m.iunlock.l
 function pureBad(e){
   if(!e) return false;
   if((e.xp.DEFENCE || 0) > 0) return true;
+  if((e.wearDef || 0) > 1) return true;   /* gear worn at more than 1 Defence (defenders) */
   for(const r of [e.req, e.ireq, e.rec, e.irec]) if(r && (r.DEFENCE || 0) > 1) return true;
   return false;
 }
@@ -5337,7 +5347,7 @@ function pureReason(raw, S){
   const p = parseRaw(raw);
   if(p.kind === 'STARTER') return '';
   if(p.kind === 'SKILL' && p.skill === 'DEFENCE') return 'trains Defence';
-  if(p.entry && p.key !== 'ACQUIRE'){ const b = pureBlocked(p.key, S); if(b) return b === p.key ? 'gives Defence XP or needs Defence' : `needs ${DB[b].name}, which gives Defence XP`; }
+  if(p.entry && p.key !== 'ACQUIRE'){ const b = pureBlocked(p.key, S); if(b) return b === p.key ? (p.entry.wearDef ? `is worn at ${p.entry.wearDef} Defence` : 'gives Defence XP or needs Defence') : `needs ${DB[b].name}, which gives Defence XP`; }
   if(p.lampSkill === 'DEFENCE') return 'puts lamp XP on Defence';
   if(/:(DEFENCE|DEF)\s*$/i.test(raw) && p.kind !== 'SKILL' && p.key !== 'ACQUIRE') return 'uses the Defence combat style';
   return '';
@@ -5955,7 +5965,7 @@ function setStartLevel(s, v){
 function entryStatus(e, S){
   if(S.done.has(e.key) && e.type !== 'ACTIVITY') return {cls:'done', text:'Done'};
   if(e.noIron && settings.mode === 'iron') return {cls:'pure', text:'Not for ironmen', title:'Imp beads only drop from imps'};
-  if(settings.defPure){ const b = pureBlocked(e.key, S); if(b) return {cls:'pure', text:'Not for pures', title: b === e.key ? 'Gives Defence XP or needs Defence' : `Needs ${DB[b].name}, which gives Defence XP`}; }
+  if(settings.defPure){ const b = pureBlocked(e.key, S); if(b) return {cls:'pure', text:'Not for pures', title: e.wearDef && b === e.key ? `Worn at ${e.wearDef} Defence` : b === e.key ? 'Gives Defence XP or needs Defence' : `Needs ${DB[b].name}, which gives Defence XP`}; }
   /* Autofill off: the user knows the account; no missing requirements are shown anywhere */
   if(manualMode()) return {cls:'ready', text:'Add', title:'Autofill is off: added as a single task (requirements are up to you)'};
   const m = missingReqs(e, S, opts());
@@ -6013,12 +6023,14 @@ function libItems(){
   const mode = settings.mode;
   const preset = i => ({id:'preset:' + i, name:PRESETS[i].name, sub:PRESETS[i].sub, preset:PRESETS[i]});
   if(tab === 'milestones'){
-    /* milestones, then unlock goals (quests that open something up); goals that are a milestone or
-       set up a repeating task are listed there instead */
-    const unlocks = PRESETS.map((p, i) => i).filter(i => { const p = PRESETS[i];
-      return !p.all && !p.extra && !(p.skills || []).length && !(p.targets || []).some(k => k.startsWith('MILESTONE:')); });
+    /* milestones, then pure staples (gear and levels with no Defence XP), then unlock goals (quests that
+       open something up); goals that are a milestone or set up a repeating task are listed there instead */
+    const idx = PRESETS.map((p, i) => i);
+    const pure = idx.filter(i => PRESETS[i].pure);
+    const unlocks = idx.filter(i => { const p = PRESETS[i];
+      return !p.pure && !p.all && !p.extra && !(p.skills || []).length && !(p.targets || []).some(k => k.startsWith('MILESTONE:')); });
     return [{header:'Milestones'}].concat(Object.values(DB).filter(e => e.type === 'MILESTONE').map(e => ({id:e.key, name:e.name, entry:e})),
-      [{header:'Unlocks'}], unlocks.map(preset));
+      [{header:'For pures'}], pure.map(preset), [{header:'Unlocks'}], unlocks.map(preset));
   }
   if(tab === 'repeating'){
     const acts = Object.values(DB).filter(e => e.type === 'ACTIVITY'), item = e => ({id:e.key, name:e.name, entry:e});
@@ -6147,7 +6159,8 @@ function renderLibrary(){
       left = spriteTag(p.icon ? spriteUrl(p.icon) : p.all ? QP_ICON : spriteSrc((p.targets || []).slice(-1)[0] || (p.extra || '').split('|')[0].split(':').slice(0, 2).join(':')), 'lib-skill-icon');
       const targets = p.all ? allQuestKeys() : (p.targets || []);
       const done = p.rfdPick ? RFD_SUBS.filter(k => S.done.has(k)).length >= p.rfdPick : targets.length && targets.every(k => S.done.has(k));
-      status = done ? {cls:'done', text:'Done'} : {cls:'goal', text:'Goal'};
+      const noPure = settings.defPure && !p.all && targets.length && targets.every(k => pureBlocked(k, S));
+      status = done ? {cls:'done', text:'Done'} : noPure ? {cls:'pure', text:'Not for pures', title:'Gives or needs Defence XP'} : {cls:'goal', text:'Goal'};
     } else if(it.skill){
       const s = it.skill, l = lvl(S, s);
       const m = bestMethod(s, l, S, o);

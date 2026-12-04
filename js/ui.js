@@ -225,7 +225,7 @@ function pureReason(raw, S){
   const p = parseRaw(raw);
   if(p.kind === 'STARTER') return '';
   if(p.kind === 'SKILL' && p.skill === 'DEFENCE') return 'trains Defence';
-  if(p.entry && p.key !== 'ACQUIRE'){ const b = pureBlocked(p.key, S); if(b) return b === p.key ? 'gives Defence XP or needs Defence' : `needs ${DB[b].name}, which gives Defence XP`; }
+  if(p.entry && p.key !== 'ACQUIRE'){ const b = pureBlocked(p.key, S); if(b) return b === p.key ? (p.entry.wearDef ? `is worn at ${p.entry.wearDef} Defence` : 'gives Defence XP or needs Defence') : `needs ${DB[b].name}, which gives Defence XP`; }
   if(p.lampSkill === 'DEFENCE') return 'puts lamp XP on Defence';
   if(/:(DEFENCE|DEF)\s*$/i.test(raw) && p.kind !== 'SKILL' && p.key !== 'ACQUIRE') return 'uses the Defence combat style';
   return '';
@@ -843,7 +843,7 @@ function setStartLevel(s, v){
 function entryStatus(e, S){
   if(S.done.has(e.key) && e.type !== 'ACTIVITY') return {cls:'done', text:'Done'};
   if(e.noIron && settings.mode === 'iron') return {cls:'pure', text:'Not for ironmen', title:'Imp beads only drop from imps'};
-  if(settings.defPure){ const b = pureBlocked(e.key, S); if(b) return {cls:'pure', text:'Not for pures', title: b === e.key ? 'Gives Defence XP or needs Defence' : `Needs ${DB[b].name}, which gives Defence XP`}; }
+  if(settings.defPure){ const b = pureBlocked(e.key, S); if(b) return {cls:'pure', text:'Not for pures', title: e.wearDef && b === e.key ? `Worn at ${e.wearDef} Defence` : b === e.key ? 'Gives Defence XP or needs Defence' : `Needs ${DB[b].name}, which gives Defence XP`}; }
   /* Autofill off: the user knows the account; no missing requirements are shown anywhere */
   if(manualMode()) return {cls:'ready', text:'Add', title:'Autofill is off: added as a single task (requirements are up to you)'};
   const m = missingReqs(e, S, opts());
@@ -901,12 +901,14 @@ function libItems(){
   const mode = settings.mode;
   const preset = i => ({id:'preset:' + i, name:PRESETS[i].name, sub:PRESETS[i].sub, preset:PRESETS[i]});
   if(tab === 'milestones'){
-    /* milestones, then unlock goals (quests that open something up); goals that are a milestone or
-       set up a repeating task are listed there instead */
-    const unlocks = PRESETS.map((p, i) => i).filter(i => { const p = PRESETS[i];
-      return !p.all && !p.extra && !(p.skills || []).length && !(p.targets || []).some(k => k.startsWith('MILESTONE:')); });
+    /* milestones, then pure staples (gear and levels with no Defence XP), then unlock goals (quests that
+       open something up); goals that are a milestone or set up a repeating task are listed there instead */
+    const idx = PRESETS.map((p, i) => i);
+    const pure = idx.filter(i => PRESETS[i].pure);
+    const unlocks = idx.filter(i => { const p = PRESETS[i];
+      return !p.pure && !p.all && !p.extra && !(p.skills || []).length && !(p.targets || []).some(k => k.startsWith('MILESTONE:')); });
     return [{header:'Milestones'}].concat(Object.values(DB).filter(e => e.type === 'MILESTONE').map(e => ({id:e.key, name:e.name, entry:e})),
-      [{header:'Unlocks'}], unlocks.map(preset));
+      [{header:'For pures'}], pure.map(preset), [{header:'Unlocks'}], unlocks.map(preset));
   }
   if(tab === 'repeating'){
     const acts = Object.values(DB).filter(e => e.type === 'ACTIVITY'), item = e => ({id:e.key, name:e.name, entry:e});
@@ -1035,7 +1037,8 @@ function renderLibrary(){
       left = spriteTag(p.icon ? spriteUrl(p.icon) : p.all ? QP_ICON : spriteSrc((p.targets || []).slice(-1)[0] || (p.extra || '').split('|')[0].split(':').slice(0, 2).join(':')), 'lib-skill-icon');
       const targets = p.all ? allQuestKeys() : (p.targets || []);
       const done = p.rfdPick ? RFD_SUBS.filter(k => S.done.has(k)).length >= p.rfdPick : targets.length && targets.every(k => S.done.has(k));
-      status = done ? {cls:'done', text:'Done'} : {cls:'goal', text:'Goal'};
+      const noPure = settings.defPure && !p.all && targets.length && targets.every(k => pureBlocked(k, S));
+      status = done ? {cls:'done', text:'Done'} : noPure ? {cls:'pure', text:'Not for pures', title:'Gives or needs Defence XP'} : {cls:'goal', text:'Goal'};
     } else if(it.skill){
       const s = it.skill, l = lvl(S, s);
       const m = bestMethod(s, l, S, o);
