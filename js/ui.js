@@ -1199,7 +1199,9 @@ function recentSkills(pos){
 }
 /* ---- Ironman opener ----
    Ironman and Hardcore plans start with Kharedst's memoirs and enough Hitpoints to quest safely, before
-   anything else: X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Witch's
+   anything else: X Marks the Spot, Client of Kourend (the memoirs; its lamps take Magic to 9), Sheep
+   Herder and the Natural History Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, a
+   memoirs page, with no Hunter training or lamps; every other lamp follows the lamp settings), Witch's
    House (6,325 Hitpoints XP), Hitpoints to 27, then The Forsaken Tower (a memoirs page, 20 teleport
    charges; 27 Hitpoints so its poison can't kill). The other pages are woven in later (weaveMemoir).
    With the ironman starter in the list (it does these quests) only Hardcore keeps 9 Magic and Witch's
@@ -1212,6 +1214,8 @@ function emitOpener(P, starter = false){
   if(!starter){
     P.achieve([{key:'QUEST:X_MARKS_THE_SPOT', why:W + 'needed for Client of Kourend'}]);
     P.achieve([{key:'QUEST:CLIENT_OF_KOUREND', why:W + "Kharedst's memoirs (Kourend teleports); lamps take Magic to 9"}]);
+    P.achieve([{key:'QUEST:SHEEP_HERDER', why:W + '1,000 Hunter XP toward 12 for The Ascent of Arceuus (and 3,100 coins)'}]);
+    P.achieve([{key:'QUEST:NATURAL_HISTORY_QUIZ', why:W + '1,000 Hunter XP: Hunter 12 for The Ascent of Arceuus, no Hunter training'}]);
   }
   if(!starter || isHardcore()){
     P.addSkill('MAGIC', 9, W + "9 Magic for Witch's House");

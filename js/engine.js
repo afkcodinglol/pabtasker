@@ -1599,6 +1599,52 @@ function weaveMemoir(list, start, o){
   const orig = list;
   list = list.slice();
   let lastT = 0, from = 0, changed = false;
+  /* The Ascent of Arceuus needs 12 Hunter (1,584 XP) and no Hunter training goes into it: Hunter XP from
+     quests the list already has early (Sheep Herder's 1,000 on most ironman starts) counts first; short of
+     12, the Natural History Quiz (1,000 Hunter XP) goes in right after the opener, and if that is still
+     short the earliest XP lamps cover the rest (X Marks the Spot's 300, Ernest the Chicken's 500).
+     Client of Kourend's lamps stay on Magic (9 Magic for Witch's House). "Early": before the list's
+     Ascent, or its first 10 hours. */
+  const AQ = 'QUEST:THE_ASCENT_OF_ARCEUUS', NHQ = 'QUEST:NATURAL_HISTORY_QUIZ', AQ_WHY = 'The Ascent of Arceuus';
+  if(pend.includes(AQ) && lvl(start, 'HUNTER') < 12){
+    const keyOf = t => { const p = parseRaw(t.raw); return p.kind === 'QUEST' ? p.key : null; };
+    const early = () => {
+      const s = simulate(list, start, o), a = list.findIndex(t => keyOf(t) === AQ);
+      let floor = 0;
+      list.forEach((t, i) => { if(t.hc || s.rows[i].p.kind === 'STARTER') floor = i + 1; });
+      let T = 0, n = 0;
+      while(n < list.length && (a < 0 ? (n < floor || T < 600) : n < a)){ if(n >= floor) T += s.rows[n].minutes || 0; n++; }
+      let got = start.xp.HUNTER;
+      for(let i = 0; i < n; i++){
+        const p = s.rows[i].p;
+        if(p.kind !== 'QUEST' || !p.entry || s.rows[i].redundant) continue;
+        got += p.entry.xp.HUNTER || 0;
+        if(p.lampSkill === 'HUNTER') got += lampGain(p.entry, 'HUNTER', s.states[i]);
+      }
+      return {s, n, floor, need:xpFor(12) - got};
+    };
+    let E = early();
+    /* the opener's two Hunter quests, when the list has no opener */
+    for(const k of [NHQ, 'QUEST:SHEEP_HERDER']){
+      if(E.need <= 0 || !DB[k] || start.done.has(k) || list.slice(0, E.n).some(t => keyOf(t) === k)) continue;
+      const j = list.findIndex(t => keyOf(t) === k);
+      const q = j < 0 ? {raw:DB[k].raw, why:`Hunter XP (1,000) toward 12 for ${AQ_WHY}`} : list.splice(j, 1)[0];
+      list.splice(E.floor, 0, q); changed = true;
+      E = early();
+    }
+    const mark = `Lamp on Hunter: 12 Hunter for ${AQ_WHY} (${LAMP_NEED})`;
+    let need = E.need;
+    for(let i = 0; i < E.n && need > 0; i++){
+      const t = list[i], p = E.s.rows[i].p, e = p.entry;
+      if(!e || p.kind !== 'QUEST' || e.id === 'CLIENT_OF_KOUREND' || p.lampSkill === 'HUNTER' || E.s.rows[i].redundant) continue;
+      /* not a lamp the plan wanted elsewhere (a quest pulled in for its lamp's Prayer XP) */
+      if((t.why || '').includes('(your pick)') || (t.why || '').includes(LAMP_NEED) || /lamp|Quest XP/i.test(t.why || '')) continue;
+      const g = lampGain(e, 'HUNTER', E.s.states[i]);
+      if(g <= 0) continue;
+      list[i] = Object.assign({}, t, {raw:lampRaw(e, 'HUNTER'), why:(t.why ? t.why + ' | ' : '') + mark});
+      need -= g; changed = true;
+    }
+  }
   for(let guard = 0; guard < 12 && pend.length; guard++){
     const sim = simulate(list, start, o), times = [];
     let T = 0;
@@ -1610,6 +1656,9 @@ function weaveMemoir(list, start, o){
     let acted = false;
     for(let i = from; i < list.length && !acted; i++){
       const p = sim.rows[i].p;
+      /* pages done by an earlier task (the ironman starter does three) */
+      const gone = pend.filter(k => sim.states[i].done.has(k));
+      if(gone.length){ pend = pend.filter(k => !gone.includes(k)); lastT = times[i]; if(!pend.length) break; }
       if(p.kind === 'QUEST' && pend.includes(p.key)){
         /* a page quest already here (nothing earlier could take it) */
         pend = pend.filter(k => k !== p.key); lastT = times[i]; from = i + 1; continue;
@@ -1652,6 +1701,14 @@ function weaveMemoir(list, start, o){
     }
     if(!acted) break;
   }
+  /* a Hunter lamp set for The Ascent of Arceuus that ended up after it goes back to the lamp settings */
+  const aAt = list.findIndex(t => parseRaw(t.raw).key === AQ && parseRaw(t.raw).kind === 'QUEST');
+  if(aAt >= 0) list = list.map((t, i) => {
+    if(i < aAt || !(t.why || '').includes(`12 Hunter for ${AQ_WHY}`)) return t;
+    const p = parseRaw(t.raw); if(p.lampSkill !== 'HUNTER' || !p.entry) return t;
+    changed = true;
+    return Object.assign({}, t, {raw:p.entry.raw, why:(t.why || '').split(' | ').filter(x => !x.includes(`12 Hunter for ${AQ_WHY}`)).join(' | ')});
+  });
   if(!changed) return orig;
   /* training the moved quests made unneeded (the planner's own, not yours) goes */
   for(let g = 0; g < 3; g++){

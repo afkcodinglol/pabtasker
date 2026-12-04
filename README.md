@@ -180,13 +180,17 @@ Buttons sink slightly when pressed. The page makes no sounds.
   herbs reach wait while other goals are done, and any wait left is filled with useful gp-free
   training (Wintertodt, Agility, Woodcutting, Fishing, Mining, Hunter).
 - **Ironman opener and Kharedst's memoirs**: an ironman or hardcore plan opens with X Marks the Spot,
-  Client of Kourend (Kharedst's memoirs; its lamps take Magic to 9), Witch's House, Hitpoints to 27 and
+  Client of Kourend (Kharedst's memoirs; its lamps take Magic to 9), Sheep Herder and the Natural History
+  Quiz (1,000 Hunter XP each: 12 Hunter for The Ascent of Arceuus, so every other lamp follows your lamp
+  settings), Witch's House, Hitpoints to 27 and
   The Forsaken Tower (a memoirs page worth 20 teleport charges; 27 Hitpoints so its poison can't kill).
   The other page quests (The Queen of Thieves, The Depths of Despair, Tale of the Righteous, The Ascent
   of Arceuus) are woven in later: each at the first task where it needs no training, at least an hour
   after the last page, so the book is topped up as it runs down; one still out of reach 4 hours after the
   last page gets its few levels trained and is done then. With the ironman starter in the list (it does
-  these quests) the opener is left out.
+  these quests) the opener is left out. Without the opener (the starter in the list) The Ascent of Arceuus
+  still gets its 12 Hunter from quests, not training: early quests that give Hunter XP, the Natural History
+  Quiz, then the earliest lamps if still short (never Client of Kourend's, which stay on Magic).
 - **Hardcore ironman**: deep Wilderness quests (Mage Arena I and II, level 53-56 Wilderness with
   player-killers) are never planned.
 - **Recommended stats**: hardcore ironmen always train quests' recommended levels (65 Fishing for Tai Bwo
