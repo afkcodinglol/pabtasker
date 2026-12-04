@@ -610,7 +610,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:33">v1.53</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:40">v1.54</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -674,7 +674,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 
   <aside class="panel acct-panel">
     <div class="panel-head">
-      <div class="panel-title"><span>Stats</span><span class="count" id="startModeLabel"></span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Reset to a fresh account (all levels 1, Hitpoints 10)">Reset</button></div>
+      <div class="panel-title"><span>Stats</span><button class="btn btn-ghost btn-sm sk-reset" id="startResetBtn" title="Reset to a fresh account (all levels 1, Hitpoints 10)">Reset</button></div>
     </div>
     <div class="scroll"><div class="acct">
       <div class="skillwin"><div class="skgrid" id="skillGrid"></div><div class="skfoot" id="skillFoot"></div></div>
@@ -811,9 +811,6 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   <div class="modal-head"><div><h3>Tools</h3><div class="sub">Gathered once and kept, so copying them is optional.</div></div><button class="modal-x" data-close="toolsModal"></button></div>
   <div class="modal-body" id="toolsBody"></div>
   <div class="modal-actions"><button class="btn btn-ghost" id="toolsBack">Back</button><button class="btn" id="toolsCopy">Copy</button></div>
-</div></div><button class="modal-x" data-close="shopModal"></button></div>
-  <div class="modal-body" id="shopBody"></div>
-  <div class="modal-actions"><button class="btn btn-ghost" data-close="shopModal">Close</button><button class="btn" id="shopCopy">Copy as text</button></div>
 </div></div>
 
 <!-- Optimize -->
@@ -5925,7 +5922,6 @@ function renderSkills(){
   });
   $('#skillGrid').innerHTML = html;
   $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
-  $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'your levels' : 'fresh account';
 }
 /* a level typed into a skill's top box: the list starts from it (no tasks added) */
 function setStartLevel(s, v){

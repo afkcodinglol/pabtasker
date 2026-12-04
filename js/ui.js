@@ -823,7 +823,6 @@ function renderSkills(){
   });
   $('#skillGrid').innerHTML = html;
   $('#skillFoot').innerHTML = `<span>Total level: ${total}</span><span>Combat ${combatLevel(end)}</span><span>QP ${end.qp}</span>`;
-  $('#startModeLabel').textContent = settings.startMode === 'custom' ? 'your levels' : 'fresh account';
 }
 /* a level typed into a skill's top box: the list starts from it (no tasks added) */
 function setStartLevel(s, v){
