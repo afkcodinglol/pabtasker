@@ -168,6 +168,17 @@ function ensureUids(list){
 function resetViews(){ views = {list:[]}; }
 const modeName = () => isHardcore() ? 'hcim' : settings.mode;
 const viewKey = () => modeName() + (settings.defPure ? '+pure' : '');
+/* The ironman-only settings come on when switching to Ironman or Hardcore and go off when switching to
+   Main or turning Pure on; in between they stay as set in Planner settings */
+const IRON_SETTINGS = ['combatRoute', 'farmRoute', 'farmRuns', 'acquire', 'autoStarter'];
+function ironDefaults(key){
+  if(key === viewKey()) return;
+  /* a neon sweep across the settings button: its settings just changed */
+  const b = $('#settingsBtn');
+  b.classList.remove('shine'); void b.offsetWidth; b.classList.add('shine');
+  const on = !key.endsWith('+pure') && key !== 'main';
+  IRON_SETTINGS.forEach(k => settings[k] = on);
+}
 function setView(k){ const [m, p] = k.split('+'); settings.mode = m === 'hcim' ? 'iron' : m; settings.hardcore = m === 'hcim'; settings.defPure = p === 'pure'; }
 const viewParent = k => k.endsWith('+pure') ? k.slice(0, -5) : k === 'iron' ? null : 'iron';
 function viewRoute(a, b){
@@ -788,7 +799,7 @@ function libItems(){
     const acts = Object.values(DB).filter(e => e.type === 'ACTIVITY'), item = e => ({id:e.key, name:e.name, entry:e});
     return [{header:'Runs and Kingdom'}].concat(acts.filter(e => e.group === 'Repeating').map(item),
       [{header:'Minigames'}], acts.filter(e => e.group === 'Minigames').map(item),
-      [{header:'Other'}], acts.filter(e => e.group === 'Starter' || e.group === 'Other').map(item));
+      [{header:'Other'}], acts.filter(e => e.group === 'Other').map(item));
   }
   if(tab === 'quests' && settings.libCombat){
     const S = sim.end, sk = settings.libCombat;
@@ -800,7 +811,11 @@ function libItems(){
     const list = sortQuests(Object.values(DB).filter(e => e.type === 'QUEST').map(e => ({e}))).map(x => x.e);
     const rfd = {id:'preset:rfd', name:'Recipe for Disaster (full quest)', sub:'All subquests, ends with Barrows gloves', preset:PRESETS[0], feature:true};
     const all = Object.assign(preset(PRESETS.findIndex(p => p.all)), {feature:true});
-    return [all, rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
+    /* ironman views: the two starters on top, ours first (normal tasks), then the original single task */
+    const starters = mode === 'iron' ? [
+      {id:'starter:custom', name:'Ironman starter (part 1)', starter:'custom'},
+      {id:'IRON_STARTER_PART1', name:'Ironman starter (part 1)', starter:'ban'}] : [];
+    return starters.concat([all, rfd], list.map(e => ({id:e.key, name:e.name, entry:e})));
   }
   if(tab === 'diaries') return Object.values(DB).filter(e => e.type === 'DIARY').map(e => ({id:e.key, name:e.name, entry:e}));
   return SKILLS.map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
@@ -915,10 +930,19 @@ function renderLibrary(){
       sub = s === 'HITPOINTS' ? 'Trained through Attack and Strength' : (m ? `${esc(methLabel(m, o))}, about ${Math.round(methRate(m, o) / 1000)}k XP/h` : 'Needs a quest unlock first');
       status = s === 'DEFENCE' && settings.defPure ? {cls:'pure', text:'Not for pures', title:'Defence stays at 1 on a pure'} : {cls:'lvl', text:`Lv ${l}`};
     }
-    const hay = (it.name + ' ' + (it.sub || '') + ' ' + (it.entry ? it.entry.key : '')).toLowerCase();
+    const hay = (it.name + ' ' + (it.sub || '') + ' ' + (it.entry ? it.entry.key : '') + (it.starter ? ' starter iron custom ban' : '')).toLowerCase();
     if(q && !hay.includes(q)) continue;
     html += head; head = '';
-    html += `<div class="lib-item${it.feature ? ' feature' : ''}" data-id="${esc(it.id)}">
+    /* the two starters: a card of their own (name and tag on top, the description full width below) */
+    if(it.starter){
+      const c = it.starter === 'custom';
+      html += `<div class="lib-item st-card ${c ? 'st-custom' : 'st-ban'}" data-id="${esc(it.id)}" title="${c ? 'Planned task by task: quests and training you can move, shuffle and optimize' : 'One fixed task: the bot runs the whole route'}">
+        <div class="st-top">${spriteTag(spriteSrc('IRON_STARTER_PART1'), 'lib-skill-icon')}<span class="st-name">Iron Starter <em>Part 1</em></span><span class="status ${c ? 'custom' : 'ban'}">${c ? 'Custom' : 'High Ban Risk'}</span></div>
+        <div class="st-desc">${c ? '34 quests and their levels as <b>normal tasks</b>: move, shuffle and optimize them.' : 'One <b>fixed 10h task</b>. Do 50 Firemaking yourself first.'}</div>
+      </div>`;
+      continue;
+    }
+    html += `<div class="lib-item${it.feature ? ' feature' : ''}${it.starterCustom ? ' custom' : ''}" data-id="${esc(it.id)}">
       ${left}
       <div class="lib-main"><div class="lib-name">${esc(it.name)}</div><div class="lib-sub">${sub}</div></div>
       ${status ? `<span class="status ${status.cls}" title="${esc(status.title || '')}">${status.text}</span>` : ''}
@@ -1047,6 +1071,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
 }
 
 function onLibClick(id){
+  if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)', starter:false})); return; }
   if(id.startsWith('preset:')){
     const p = id === 'preset:rfd' ? PRESETS[0] : PRESETS[+id.split(':')[1]];
     const targets = (p.all ? allQuestKeys() : (p.targets || [])).map(k => ({key:k, why:`Goal: ${p.name}`}));
@@ -1085,7 +1110,7 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert(Object.assign(starterGoals(), {label:e.name, starter:false})); return; }
+    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name, starter:false}); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {
@@ -1651,7 +1676,9 @@ function bind(){
   /* Toolbar */
   $('#autofillToggle').addEventListener('change', e => { settings.autofill = e.target.checked; save(); renderLibrary(); toast(settings.autofill ? 'Autofill on: goals load full optimized task lists' : 'Autofill off: clicks add single tasks'); });
   $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if(!b) return;
-    const res = goView(b.dataset.mode + (settings.defPure ? '+pure' : ''));
+    const key = b.dataset.mode + (settings.defPure ? '+pure' : '');
+    ironDefaults(key);
+    const res = goView(key);
     if(!res) return;
     const name = {main:'Main', iron:'Ironman', hcim:'Hardcore ironman'}[modeName()];
     const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
@@ -1675,7 +1702,9 @@ function bind(){
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
   $('#pureBtn').addEventListener('click', () => {
-    const res = goView(modeName() + (settings.defPure ? '' : '+pure'));
+    const key = modeName() + (settings.defPure ? '' : '+pure');
+    ironDefaults(key);
+    const res = goView(key);
     if(!res){ renderToolbar(); return; }
     if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });

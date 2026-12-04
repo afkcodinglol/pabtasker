@@ -1055,12 +1055,12 @@ function createPlanner(start, o){
     const rate = meth ? methRate(meth, o) : 0;
     const cap = o.capMin * (J ? (0.78 + 0.22 * rng()) : 1);
     const mins = l => rate > 0 ? (xpFor(l) - S.xp[s]) / rate * 60 : 0;
-    /* Max task is a preference, not a hard limit: the chunk ends at the level closest to it (up to half
-       again over), and runs on to the end of the range rather than leave a short piece behind */
+    /* Max task is a preference, not a hard limit: the chunk ends at the level closest to it (up to a fifth
+       over), and runs on to the end of the range rather than leave a short piece behind */
     if(rate > 0 && mins(b) > cap){
       let l = cur + 1; while(l < b && mins(l + 1) <= cap) l++;
-      if(mins(b) <= cap * 1.5) l = b;
-      else if(l < b && mins(l + 1) <= cap * 1.5 && mins(l + 1) - cap < cap - mins(l)) l++;
+      if(mins(b) <= cap * 1.2) l = b;
+      else if(l < b && mins(l + 1) <= cap * 1.2 && mins(l + 1) - cap < cap - mins(l)) l++;
       b = l;
     }
     /* A very short chunk is merged into the next range. A minigame or suffixed method can only
@@ -1580,7 +1580,7 @@ function bestPlan(build, variety, history){
      - a quest/diary is placed as soon as its requirements are met (quest XP first)
      - a chunk is only placed where it is not slower than at its original position
    `recent` lists the skills of the tasks just before the block (most recent last). */
-function spreadTraining(list, start, o, recent){
+function spreadTraining(list, start, o, recent, noBal){
   if(list.length < 3) return list.slice();
   const base = simulate(list, start, o);
   const isChunk = p => !!(p.skill && p.level && (p.kind === 'SKILL' || p.kind === 'ACTIVITY'));
@@ -1603,11 +1603,31 @@ function spreadTraining(list, start, o, recent){
   let placed = 0, prevSkill = recent && recent.length ? recent[recent.length - 1] : null, sinceMain = 0;
   /* the last two training skills (quests in between don't count): the rotation takes at least 3 skills */
   const last2 = (recent || []).filter(Boolean).slice(-2);
+  /* Balance: quests are spread over the whole list rather than all done as soon as they can be. The share
+     of quests placed is kept level with the share of training time placed: while quests are ahead, training
+     that can safely go earlier goes first (long grinds start early and mix with quests all the way through,
+     instead of a long stretch of training at the end). Efficiency is left to Optimize. */
+  const isQuest = it => !!(it.p.entry && /^(QUEST|DIARY|MILESTONE)$/.test(it.p.kind));
+  const qTotal = main.filter(isQuest).length;
+  const tTotal = Object.values(streams).flat().reduce((a, it) => a + (isFinite(it.mins) ? it.mins : 0), 0);
+  let qPlaced = 0, tPlaced = 0;
+  /* farm runs earn by list time from when they start (an ironman's herbs too): the balance waits until
+     every run in the list is going, so it never delays their start */
+  const bgKeys = main.filter(it => BG_RATES[it.p.key]).map(it => it.p.key);
+  const runsGoing = () => bgKeys.every(k => S.bg && S.bg[k]);
+  /* measured from where the balance starts (the runs going), so the quests left spread over the training left */
+  let q0 = null, t0 = 0;
+  const questsAhead = () => {
+    if(noBal || qTotal <= 3 || tTotal <= 60 || !runsGoing()) return false;
+    if(q0 === null){ q0 = qPlaced; t0 = tPlaced; }
+    if(qTotal - q0 <= 1 || tTotal - t0 <= 30) return false;
+    return (qPlaced - q0) / (qTotal - q0) > (tPlaced - t0) / (tTotal - t0) + 0.03;
+  };
   const place = it => {
     const m = taskMinutes(S, it.p, o);
     applyTask(S, it.p); tickBg(S, isFinite(m) ? m : 0); out.push(it.t);
-    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); sinceMain++; }
-    else { prevSkill = null; sinceMain = 0; }
+    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); sinceMain++; tPlaced += isFinite(it.mins) ? it.mins : 0; }
+    else { prevSkill = null; sinceMain = 0; if(isQuest(it)) qPlaced++; }
   };
   /* non-training tasks can be placed out of order (quests woven into training): `placed` is the first one
      not placed yet */
@@ -1623,6 +1643,8 @@ function spreadTraining(list, start, o, recent){
     if(Object.values(streams).reduce((a, q) => a + q.length, 0) < 3) return false;
     const pend = pendingSkills();
     if(Object.keys(e.xp || {}).some(s => pend.has(s))) return false;
+    /* a quest that unlocks a training method still to be used (an ironman's Herblore) is not held back */
+    if([...pend].some(s => (METHODS[s] || []).some(m => m.pre.includes(it.p.key)))) return false;
     /* nothing after it may need it, or the XP it gives (Roving Elves' Strength for Holy Grail) */
     const gives = Object.keys(e.xp || {});
     for(const m of main){
@@ -1683,9 +1705,47 @@ function spreadTraining(list, start, o, recent){
     return true;
   };
   const gap = s => lastAt[s] === undefined ? 1e9 : out.length - lastAt[s];
+  /* training that can go now, ahead of quests still to come. It is judged by its XP rate, not its length:
+     done earlier it may take longer only because quest XP that would have come first comes after it (that
+     XP then shortens the skill's later training). Never ahead of a quest that unlocks its method, of farm
+     runs not started yet, or at a clearly slower rate. */
+  const rateOk = h => {
+    if(h.p.kind === 'ACTIVITY' && h.p.entry && missingReqs(h.p.entry, S, o).some(m => !m.rec)) return false;
+    if(lvl(S, h.p.skill) >= h.p.level) return true;
+    if(h.p.methodId === 'WT' && lvl(base.states[h.i], 'WOODCUTTING') >= 50 && lvl(S, 'WOODCUTTING') < 50) return false;
+    if(h.p.methodId){ const m = METHOD_BY_ID[h.p.methodId]; if(m && lvl(S, h.p.skill) < m.from) return false; }
+    const m = taskMinutes(S, h.p, o);
+    if(!isFinite(m) || m <= 0) return false;
+    const was = xpFor(h.p.level) - base.states[h.i].xp[h.p.skill];
+    if(!(h.mins > 0) || was <= 0) return true;
+    return (xpFor(h.p.level) - S.xp[h.p.skill]) / m >= was / h.mins * 0.85 && m <= Math.max(h.mins * 3, o.capMin * 1.2 || 0);
+  };
+  const jumpBal = h => {
+    if(o.mode === 'iron' && h.p.skill === 'HERBLORE') return false;   /* herbs come from the herb runs */
+    for(let k = placed; k < h.barrier; k++){
+      const e = main[k].p.entry;
+      if(!e || main[k].used) continue;
+      if(main[k].p.kind === 'STARTER') return false;
+      /* farm runs earn by list time from when they start: Farming and Wintertodt wait for them */
+      if(BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key]) && (h.p.skill === 'FARMING' || h.p.methodId === 'WT')) return false;
+      if((METHODS[h.p.skill] || []).some(m => m.pre.includes(e.key))) return false;
+    }
+    return true;
+  };
+  const earlyTraining = () => {
+    const ok = heads.filter(h => rateOk(h) && (h.barrier <= placed || jumpBal(h)));
+    /* only a third skill (the quest goes now rather than two skills alternating) */
+    const pool = ok.filter(h => !last2.includes(h.p.skill));
+    if(!pool.length) return null;
+    const wt = h => Math.pow(streams[h.p.skill].length, 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6);
+    let roll = Math.random() * pool.reduce((a, h) => a + wt(h), 0);
+    for(const h of pool){ roll -= wt(h); if(roll <= 0) return h; }
+    return pool[pool.length - 1];
+  };
+  let heads = [];
   let guard = 0;
   while(guard++ < 20000){
-    const heads = Object.values(streams).filter(q => q.length).map(q => q[0]);
+    heads = Object.values(streams).filter(q => q.length).map(q => q[0]);
     const head = main[placed];
     if(!head && !heads.length){
       /* held-back quests still not placed go last, in their order */
@@ -1705,6 +1765,7 @@ function spreadTraining(list, start, o, recent){
         || (e && e.xp && e.xp[h.p.skill] && e.xp[h.p.skill] * 10 >= xpFor(h.p.level) - base.states[h.i].xp[h.p.skill]);
       const must = heads.filter(h => h.barrier <= placed && feeds(h));
       if(!must.length){
+        if(isQuest(head) && questsAhead()){ const h = earlyTraining(); if(h){ streams[h.p.skill].shift(); place(h); continue; } }
         if(canDefer(head)){ head.deferred = true; advance(); continue; }
         placeMain(head); continue;
       }
@@ -1759,10 +1820,12 @@ function spreadTraining(list, start, o, recent){
       pool = heads;
     }
     /* Mixed: a random pick, weighted toward skills with the most training left (so every skill finishes
-       around the same time: a lone skill left at the end would have to run back to back) and the
-       longest gap since last trained */
+       around the same time: a lone skill left at the end would have to run back to back), the longest gap
+       since last trained, and the skills the next quest still needs (it then comes out between the
+       training rather than all the quests waiting for the end) */
     const left = h => streams[h.p.skill].length;
-    const wt = h => Math.pow(left(h), 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6);
+    const needs = new Set(head && head.p.entry ? missingReqs(head.p.entry, S, o).filter(m => m.skill).map(m => m.skill) : []);
+    const wt = h => Math.pow(left(h), 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6) * (needs.has(h.p.skill) ? 4 : 1);
     let roll = Math.random() * pool.reduce((a, h) => a + wt(h), 0), pick = pool[pool.length - 1];
     for(const h of pool){ roll -= wt(h); if(roll <= 0){ pick = h; break; } }
     streams[pick.p.skill].shift();
@@ -1770,13 +1833,13 @@ function spreadTraining(list, start, o, recent){
   }
   /* never trade a valid order for a spread-out one that leaves a task short or is much slower */
   const res = simulate(out, start, o);
-  if(res.issues > base.issues || res.total > base.total * 1.03 + 10) return list.slice();
+  if(res.issues > base.issues || res.total > base.total * (noBal ? 1.03 : 1.06) + 10) return noBal ? list.slice() : spreadTraining(list, start, o, recent, true);
   return mergeRepeats(out, start, o);
 }
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
-   else could go between) become one task, up to twice the Max task */
+   else could go between) become one task, up to a fifth over the Max task */
 function mergeRepeats(list, start, o){
-  const s = simulate(list, start, o), cap = (o.capMin || 120) * 2;
+  const s = simulate(list, start, o), cap = (o.capMin || 120) * 1.2;
   const out = [], mins = [];
   list.forEach((t, i) => {
     const p = s.rows[i].p, k = out.length - 1;

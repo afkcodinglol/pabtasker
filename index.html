@@ -109,6 +109,27 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .status.goal{color:var(--gold);background:var(--gold-soft)}
 .status.lvl{color:var(--text);background:rgba(255,255,255,.06)}
 .status.pure{color:#fca5a5;background:rgba(240,99,99,.1)}
+.status.ban{color:#fecaca;background:#7f1d1d;box-shadow:inset 0 0 0 1px #ef4444}
+.status.custom{color:#dcfce7;background:rgba(34,197,94,.2);box-shadow:inset 0 0 0 1px #4ade80,0 0 8px rgba(74,222,128,.6);text-shadow:0 0 5px #4ade80;
+  animation:customGlow 2.2s ease-in-out infinite}
+@keyframes customGlow{0%,100%{box-shadow:inset 0 0 0 1px #4ade80,0 0 4px rgba(74,222,128,.45)}50%{box-shadow:inset 0 0 0 1px #86efac,0 0 12px rgba(74,222,128,.95)}}
+.st-card{display:block;padding:10px 12px;margin-bottom:6px;border-radius:8px}
+.st-top{display:flex;align-items:center;gap:8px}
+.st-name{flex:1;min-width:0;font-size:.88rem;font-weight:700;line-height:1.2}
+.st-name em{font-style:normal;font-weight:500;color:var(--muted);white-space:nowrap}
+.st-desc{margin-top:6px;font-size:.75rem;line-height:1.45;color:var(--muted)}
+.st-desc b{color:var(--text);font-weight:600}
+.st-custom{background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(34,197,94,.04));border-color:rgba(74,222,128,.45)}
+.st-custom:hover{background:linear-gradient(135deg,rgba(34,197,94,.2),rgba(34,197,94,.07));border-color:rgba(74,222,128,.7)}
+.st-ban{background:linear-gradient(135deg,rgba(239,68,68,.1),rgba(239,68,68,.03));border-color:rgba(239,68,68,.35)}
+.st-ban:hover{background:linear-gradient(135deg,rgba(239,68,68,.15),rgba(239,68,68,.05));border-color:rgba(239,68,68,.55)}
+.st-ban .st-desc b{color:#fca5a5}
+#settingsBtn{position:relative;overflow:hidden}
+#settingsBtn.shine::after{content:'';position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(57,255,20,.18) 30%,rgba(57,255,20,.85) 50%,rgba(57,255,20,.18) 70%,transparent);
+  filter:drop-shadow(0 0 6px #39ff14);animation:neonSweep 1s ease-out forwards}
+@keyframes neonSweep{from{transform:translateX(-110%)}to{transform:translateX(200%)}}
+@media (prefers-reduced-motion:reduce){.status.custom{animation:none}}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
 .lib-head{padding:10px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
@@ -544,7 +565,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 23:17">v1.46</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-03 23:39">v1.47</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -2438,12 +2459,12 @@ function createPlanner(start, o){
     const rate = meth ? methRate(meth, o) : 0;
     const cap = o.capMin * (J ? (0.78 + 0.22 * rng()) : 1);
     const mins = l => rate > 0 ? (xpFor(l) - S.xp[s]) / rate * 60 : 0;
-    /* Max task is a preference, not a hard limit: the chunk ends at the level closest to it (up to half
-       again over), and runs on to the end of the range rather than leave a short piece behind */
+    /* Max task is a preference, not a hard limit: the chunk ends at the level closest to it (up to a fifth
+       over), and runs on to the end of the range rather than leave a short piece behind */
     if(rate > 0 && mins(b) > cap){
       let l = cur + 1; while(l < b && mins(l + 1) <= cap) l++;
-      if(mins(b) <= cap * 1.5) l = b;
-      else if(l < b && mins(l + 1) <= cap * 1.5 && mins(l + 1) - cap < cap - mins(l)) l++;
+      if(mins(b) <= cap * 1.2) l = b;
+      else if(l < b && mins(l + 1) <= cap * 1.2 && mins(l + 1) - cap < cap - mins(l)) l++;
       b = l;
     }
     /* A very short chunk is merged into the next range. A minigame or suffixed method can only
@@ -2963,7 +2984,7 @@ function bestPlan(build, variety, history){
      - a quest/diary is placed as soon as its requirements are met (quest XP first)
      - a chunk is only placed where it is not slower than at its original position
    `recent` lists the skills of the tasks just before the block (most recent last). */
-function spreadTraining(list, start, o, recent){
+function spreadTraining(list, start, o, recent, noBal){
   if(list.length < 3) return list.slice();
   const base = simulate(list, start, o);
   const isChunk = p => !!(p.skill && p.level && (p.kind === 'SKILL' || p.kind === 'ACTIVITY'));
@@ -2986,11 +3007,31 @@ function spreadTraining(list, start, o, recent){
   let placed = 0, prevSkill = recent && recent.length ? recent[recent.length - 1] : null, sinceMain = 0;
   /* the last two training skills (quests in between don't count): the rotation takes at least 3 skills */
   const last2 = (recent || []).filter(Boolean).slice(-2);
+  /* Balance: quests are spread over the whole list rather than all done as soon as they can be. The share
+     of quests placed is kept level with the share of training time placed: while quests are ahead, training
+     that can safely go earlier goes first (long grinds start early and mix with quests all the way through,
+     instead of a long stretch of training at the end). Efficiency is left to Optimize. */
+  const isQuest = it => !!(it.p.entry && /^(QUEST|DIARY|MILESTONE)$/.test(it.p.kind));
+  const qTotal = main.filter(isQuest).length;
+  const tTotal = Object.values(streams).flat().reduce((a, it) => a + (isFinite(it.mins) ? it.mins : 0), 0);
+  let qPlaced = 0, tPlaced = 0;
+  /* farm runs earn by list time from when they start (an ironman's herbs too): the balance waits until
+     every run in the list is going, so it never delays their start */
+  const bgKeys = main.filter(it => BG_RATES[it.p.key]).map(it => it.p.key);
+  const runsGoing = () => bgKeys.every(k => S.bg && S.bg[k]);
+  /* measured from where the balance starts (the runs going), so the quests left spread over the training left */
+  let q0 = null, t0 = 0;
+  const questsAhead = () => {
+    if(noBal || qTotal <= 3 || tTotal <= 60 || !runsGoing()) return false;
+    if(q0 === null){ q0 = qPlaced; t0 = tPlaced; }
+    if(qTotal - q0 <= 1 || tTotal - t0 <= 30) return false;
+    return (qPlaced - q0) / (qTotal - q0) > (tPlaced - t0) / (tTotal - t0) + 0.03;
+  };
   const place = it => {
     const m = taskMinutes(S, it.p, o);
     applyTask(S, it.p); tickBg(S, isFinite(m) ? m : 0); out.push(it.t);
-    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); sinceMain++; }
-    else { prevSkill = null; sinceMain = 0; }
+    if(isChunk(it.p)){ lastAt[it.p.skill] = out.length; prevSkill = it.p.skill; last2.push(it.p.skill); if(last2.length > 2) last2.shift(); sinceMain++; tPlaced += isFinite(it.mins) ? it.mins : 0; }
+    else { prevSkill = null; sinceMain = 0; if(isQuest(it)) qPlaced++; }
   };
   /* non-training tasks can be placed out of order (quests woven into training): `placed` is the first one
      not placed yet */
@@ -3006,6 +3047,8 @@ function spreadTraining(list, start, o, recent){
     if(Object.values(streams).reduce((a, q) => a + q.length, 0) < 3) return false;
     const pend = pendingSkills();
     if(Object.keys(e.xp || {}).some(s => pend.has(s))) return false;
+    /* a quest that unlocks a training method still to be used (an ironman's Herblore) is not held back */
+    if([...pend].some(s => (METHODS[s] || []).some(m => m.pre.includes(it.p.key)))) return false;
     /* nothing after it may need it, or the XP it gives (Roving Elves' Strength for Holy Grail) */
     const gives = Object.keys(e.xp || {});
     for(const m of main){
@@ -3066,9 +3109,47 @@ function spreadTraining(list, start, o, recent){
     return true;
   };
   const gap = s => lastAt[s] === undefined ? 1e9 : out.length - lastAt[s];
+  /* training that can go now, ahead of quests still to come. It is judged by its XP rate, not its length:
+     done earlier it may take longer only because quest XP that would have come first comes after it (that
+     XP then shortens the skill's later training). Never ahead of a quest that unlocks its method, of farm
+     runs not started yet, or at a clearly slower rate. */
+  const rateOk = h => {
+    if(h.p.kind === 'ACTIVITY' && h.p.entry && missingReqs(h.p.entry, S, o).some(m => !m.rec)) return false;
+    if(lvl(S, h.p.skill) >= h.p.level) return true;
+    if(h.p.methodId === 'WT' && lvl(base.states[h.i], 'WOODCUTTING') >= 50 && lvl(S, 'WOODCUTTING') < 50) return false;
+    if(h.p.methodId){ const m = METHOD_BY_ID[h.p.methodId]; if(m && lvl(S, h.p.skill) < m.from) return false; }
+    const m = taskMinutes(S, h.p, o);
+    if(!isFinite(m) || m <= 0) return false;
+    const was = xpFor(h.p.level) - base.states[h.i].xp[h.p.skill];
+    if(!(h.mins > 0) || was <= 0) return true;
+    return (xpFor(h.p.level) - S.xp[h.p.skill]) / m >= was / h.mins * 0.85 && m <= Math.max(h.mins * 3, o.capMin * 1.2 || 0);
+  };
+  const jumpBal = h => {
+    if(o.mode === 'iron' && h.p.skill === 'HERBLORE') return false;   /* herbs come from the herb runs */
+    for(let k = placed; k < h.barrier; k++){
+      const e = main[k].p.entry;
+      if(!e || main[k].used) continue;
+      if(main[k].p.kind === 'STARTER') return false;
+      /* farm runs earn by list time from when they start: Farming and Wintertodt wait for them */
+      if(BG_RATES[main[k].p.key] && !(S.bg && S.bg[main[k].p.key]) && (h.p.skill === 'FARMING' || h.p.methodId === 'WT')) return false;
+      if((METHODS[h.p.skill] || []).some(m => m.pre.includes(e.key))) return false;
+    }
+    return true;
+  };
+  const earlyTraining = () => {
+    const ok = heads.filter(h => rateOk(h) && (h.barrier <= placed || jumpBal(h)));
+    /* only a third skill (the quest goes now rather than two skills alternating) */
+    const pool = ok.filter(h => !last2.includes(h.p.skill));
+    if(!pool.length) return null;
+    const wt = h => Math.pow(streams[h.p.skill].length, 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6);
+    let roll = Math.random() * pool.reduce((a, h) => a + wt(h), 0);
+    for(const h of pool){ roll -= wt(h); if(roll <= 0) return h; }
+    return pool[pool.length - 1];
+  };
+  let heads = [];
   let guard = 0;
   while(guard++ < 20000){
-    const heads = Object.values(streams).filter(q => q.length).map(q => q[0]);
+    heads = Object.values(streams).filter(q => q.length).map(q => q[0]);
     const head = main[placed];
     if(!head && !heads.length){
       /* held-back quests still not placed go last, in their order */
@@ -3088,6 +3169,7 @@ function spreadTraining(list, start, o, recent){
         || (e && e.xp && e.xp[h.p.skill] && e.xp[h.p.skill] * 10 >= xpFor(h.p.level) - base.states[h.i].xp[h.p.skill]);
       const must = heads.filter(h => h.barrier <= placed && feeds(h));
       if(!must.length){
+        if(isQuest(head) && questsAhead()){ const h = earlyTraining(); if(h){ streams[h.p.skill].shift(); place(h); continue; } }
         if(canDefer(head)){ head.deferred = true; advance(); continue; }
         placeMain(head); continue;
       }
@@ -3142,10 +3224,12 @@ function spreadTraining(list, start, o, recent){
       pool = heads;
     }
     /* Mixed: a random pick, weighted toward skills with the most training left (so every skill finishes
-       around the same time: a lone skill left at the end would have to run back to back) and the
-       longest gap since last trained */
+       around the same time: a lone skill left at the end would have to run back to back), the longest gap
+       since last trained, and the skills the next quest still needs (it then comes out between the
+       training rather than all the quests waiting for the end) */
     const left = h => streams[h.p.skill].length;
-    const wt = h => Math.pow(left(h), 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6);
+    const needs = new Set(head && head.p.entry ? missingReqs(head.p.entry, S, o).filter(m => m.skill).map(m => m.skill) : []);
+    const wt = h => Math.pow(left(h), 1.5) * (1 + Math.min(gap(h.p.skill), 12) / 6) * (needs.has(h.p.skill) ? 4 : 1);
     let roll = Math.random() * pool.reduce((a, h) => a + wt(h), 0), pick = pool[pool.length - 1];
     for(const h of pool){ roll -= wt(h); if(roll <= 0){ pick = h; break; } }
     streams[pick.p.skill].shift();
@@ -3153,13 +3237,13 @@ function spreadTraining(list, start, o, recent){
   }
   /* never trade a valid order for a spread-out one that leaves a task short or is much slower */
   const res = simulate(out, start, o);
-  if(res.issues > base.issues || res.total > base.total * 1.03 + 10) return list.slice();
+  if(res.issues > base.issues || res.total > base.total * (noBal ? 1.03 : 1.06) + 10) return noBal ? list.slice() : spreadTraining(list, start, o, recent, true);
   return mergeRepeats(out, start, o);
 }
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
-   else could go between) become one task, up to twice the Max task */
+   else could go between) become one task, up to a fifth over the Max task */
 function mergeRepeats(list, start, o){
-  const s = simulate(list, start, o), cap = (o.capMin || 120) * 2;
+  const s = simulate(list, start, o), cap = (o.capMin || 120) * 1.2;
   const out = [], mins = [];
   list.forEach((t, i) => {
     const p = s.rows[i].p, k = out.length - 1;
@@ -5081,6 +5165,17 @@ function ensureUids(list){
 function resetViews(){ views = {list:[]}; }
 const modeName = () => isHardcore() ? 'hcim' : settings.mode;
 const viewKey = () => modeName() + (settings.defPure ? '+pure' : '');
+/* The ironman-only settings come on when switching to Ironman or Hardcore and go off when switching to
+   Main or turning Pure on; in between they stay as set in Planner settings */
+const IRON_SETTINGS = ['combatRoute', 'farmRoute', 'farmRuns', 'acquire', 'autoStarter'];
+function ironDefaults(key){
+  if(key === viewKey()) return;
+  /* a neon sweep across the settings button: its settings just changed */
+  const b = $('#settingsBtn');
+  b.classList.remove('shine'); void b.offsetWidth; b.classList.add('shine');
+  const on = !key.endsWith('+pure') && key !== 'main';
+  IRON_SETTINGS.forEach(k => settings[k] = on);
+}
 function setView(k){ const [m, p] = k.split('+'); settings.mode = m === 'hcim' ? 'iron' : m; settings.hardcore = m === 'hcim'; settings.defPure = p === 'pure'; }
 const viewParent = k => k.endsWith('+pure') ? k.slice(0, -5) : k === 'iron' ? null : 'iron';
 function viewRoute(a, b){
@@ -5701,7 +5796,7 @@ function libItems(){
     const acts = Object.values(DB).filter(e => e.type === 'ACTIVITY'), item = e => ({id:e.key, name:e.name, entry:e});
     return [{header:'Runs and Kingdom'}].concat(acts.filter(e => e.group === 'Repeating').map(item),
       [{header:'Minigames'}], acts.filter(e => e.group === 'Minigames').map(item),
-      [{header:'Other'}], acts.filter(e => e.group === 'Starter' || e.group === 'Other').map(item));
+      [{header:'Other'}], acts.filter(e => e.group === 'Other').map(item));
   }
   if(tab === 'quests' && settings.libCombat){
     const S = sim.end, sk = settings.libCombat;
@@ -5713,7 +5808,11 @@ function libItems(){
     const list = sortQuests(Object.values(DB).filter(e => e.type === 'QUEST').map(e => ({e}))).map(x => x.e);
     const rfd = {id:'preset:rfd', name:'Recipe for Disaster (full quest)', sub:'All subquests, ends with Barrows gloves', preset:PRESETS[0], feature:true};
     const all = Object.assign(preset(PRESETS.findIndex(p => p.all)), {feature:true});
-    return [all, rfd].concat(list.map(e => ({id:e.key, name:e.name, entry:e})));
+    /* ironman views: the two starters on top, ours first (normal tasks), then the original single task */
+    const starters = mode === 'iron' ? [
+      {id:'starter:custom', name:'Ironman starter (part 1)', starter:'custom'},
+      {id:'IRON_STARTER_PART1', name:'Ironman starter (part 1)', starter:'ban'}] : [];
+    return starters.concat([all, rfd], list.map(e => ({id:e.key, name:e.name, entry:e})));
   }
   if(tab === 'diaries') return Object.values(DB).filter(e => e.type === 'DIARY').map(e => ({id:e.key, name:e.name, entry:e}));
   return SKILLS.map(s => ({id:'skill:' + s, name:SKILL_LABEL(s), skill:s}));
@@ -5828,10 +5927,19 @@ function renderLibrary(){
       sub = s === 'HITPOINTS' ? 'Trained through Attack and Strength' : (m ? `${esc(methLabel(m, o))}, about ${Math.round(methRate(m, o) / 1000)}k XP/h` : 'Needs a quest unlock first');
       status = s === 'DEFENCE' && settings.defPure ? {cls:'pure', text:'Not for pures', title:'Defence stays at 1 on a pure'} : {cls:'lvl', text:`Lv ${l}`};
     }
-    const hay = (it.name + ' ' + (it.sub || '') + ' ' + (it.entry ? it.entry.key : '')).toLowerCase();
+    const hay = (it.name + ' ' + (it.sub || '') + ' ' + (it.entry ? it.entry.key : '') + (it.starter ? ' starter iron custom ban' : '')).toLowerCase();
     if(q && !hay.includes(q)) continue;
     html += head; head = '';
-    html += `<div class="lib-item${it.feature ? ' feature' : ''}" data-id="${esc(it.id)}">
+    /* the two starters: a card of their own (name and tag on top, the description full width below) */
+    if(it.starter){
+      const c = it.starter === 'custom';
+      html += `<div class="lib-item st-card ${c ? 'st-custom' : 'st-ban'}" data-id="${esc(it.id)}" title="${c ? 'Planned task by task: quests and training you can move, shuffle and optimize' : 'One fixed task: the bot runs the whole route'}">
+        <div class="st-top">${spriteTag(spriteSrc('IRON_STARTER_PART1'), 'lib-skill-icon')}<span class="st-name">Iron Starter <em>Part 1</em></span><span class="status ${c ? 'custom' : 'ban'}">${c ? 'Custom' : 'High Ban Risk'}</span></div>
+        <div class="st-desc">${c ? '34 quests and their levels as <b>normal tasks</b>: move, shuffle and optimize them.' : 'One <b>fixed 10h task</b>. Do 50 Firemaking yourself first.'}</div>
+      </div>`;
+      continue;
+    }
+    html += `<div class="lib-item${it.feature ? ' feature' : ''}${it.starterCustom ? ' custom' : ''}" data-id="${esc(it.id)}">
       ${left}
       <div class="lib-main"><div class="lib-name">${esc(it.name)}</div><div class="lib-sub">${sub}</div></div>
       ${status ? `<span class="status ${status.cls}" title="${esc(status.title || '')}">${status.text}</span>` : ''}
@@ -5960,6 +6068,7 @@ function planAndInsert({targets = [], skills = [], acts = [], label, at = null, 
 }
 
 function onLibClick(id){
+  if(id === 'starter:custom'){ planAndInsert(Object.assign(starterGoals(), {label:'Ironman starter (Custom)', starter:false})); return; }
   if(id.startsWith('preset:')){
     const p = id === 'preset:rfd' ? PRESETS[0] : PRESETS[+id.split(':')[1]];
     const targets = (p.all ? allQuestKeys() : (p.targets || [])).map(k => ({key:k, why:`Goal: ${p.name}`}));
@@ -5998,7 +6107,7 @@ function onLibClick(id){
   const e = DB[id];
   if(!e) return;
   if(e.type === 'ACTIVITY'){
-    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert(Object.assign(starterGoals(), {label:e.name, starter:false})); return; }
+    if(e.key === 'IRON_STARTER_PART1'){ planAndInsert({acts:[{key:e.key, raw:'IRON_STARTER_PART1', why:''}], label:e.name, starter:false}); return; }
     if(!e.param){ planAndInsert({acts:[{key:e.key, raw:e.key, why:`Goal: ${e.name}`}], label:e.name}); return; }
     openParam({title:e.name, desc:e.note || '', kind:e.param, value:e.defaultParam, options:e.options,
       onOk: v => {
@@ -6564,7 +6673,9 @@ function bind(){
   /* Toolbar */
   $('#autofillToggle').addEventListener('change', e => { settings.autofill = e.target.checked; save(); renderLibrary(); toast(settings.autofill ? 'Autofill on: goals load full optimized task lists' : 'Autofill off: clicks add single tasks'); });
   $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if(!b) return;
-    const res = goView(b.dataset.mode + (settings.defPure ? '+pure' : ''));
+    const key = b.dataset.mode + (settings.defPure ? '+pure' : '');
+    ironDefaults(key);
+    const res = goView(key);
     if(!res) return;
     const name = {main:'Main', iron:'Ironman', hcim:'Hardcore ironman'}[modeName()];
     const what = [res.in ? `${res.in} task${res.in === 1 ? '' : 's'} ${res.restored ? 'back' : 'added'}` : '', res.out ? `${res.out} set aside` : ''].filter(Boolean).join(', ');
@@ -6588,7 +6699,9 @@ function bind(){
     toast(settings.acquire ? (settings.mode === 'iron' ? `Quest item gathering on: ${d > 0 ? 'added ' + d + ' ACQUIRE tasks' : 'no gatherable items in this list'}` : 'Quest item gathering on (applies to ironman lists)')
       : `Quest item gathering off${d < 0 ? ': removed ' + (-d) + ' ACQUIRE tasks' : ''}`); });
   $('#pureBtn').addEventListener('click', () => {
-    const res = goView(modeName() + (settings.defPure ? '' : '+pure'));
+    const key = modeName() + (settings.defPure ? '' : '+pure');
+    ironDefaults(key);
+    const res = goView(key);
     if(!res){ renderToolbar(); return; }
     if(settings.defPure) toast(`Pure on: no Defence training, no Defence XP from quests or lamps${res.out ? `. ${res.out} task${res.out === 1 ? '' : 's'} set aside; Pure off puts them back` : ''}`);
     else toast(`Pure off${res.in ? `: ${res.in} task${res.in === 1 ? '' : 's'} put back` : ''}`); });

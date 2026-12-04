@@ -109,6 +109,27 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .status.goal{color:var(--gold);background:var(--gold-soft)}
 .status.lvl{color:var(--text);background:rgba(255,255,255,.06)}
 .status.pure{color:#fca5a5;background:rgba(240,99,99,.1)}
+.status.ban{color:#fecaca;background:#7f1d1d;box-shadow:inset 0 0 0 1px #ef4444}
+.status.custom{color:#dcfce7;background:rgba(34,197,94,.2);box-shadow:inset 0 0 0 1px #4ade80,0 0 8px rgba(74,222,128,.6);text-shadow:0 0 5px #4ade80;
+  animation:customGlow 2.2s ease-in-out infinite}
+@keyframes customGlow{0%,100%{box-shadow:inset 0 0 0 1px #4ade80,0 0 4px rgba(74,222,128,.45)}50%{box-shadow:inset 0 0 0 1px #86efac,0 0 12px rgba(74,222,128,.95)}}
+.st-card{display:block;padding:10px 12px;margin-bottom:6px;border-radius:8px}
+.st-top{display:flex;align-items:center;gap:8px}
+.st-name{flex:1;min-width:0;font-size:.88rem;font-weight:700;line-height:1.2}
+.st-name em{font-style:normal;font-weight:500;color:var(--muted);white-space:nowrap}
+.st-desc{margin-top:6px;font-size:.75rem;line-height:1.45;color:var(--muted)}
+.st-desc b{color:var(--text);font-weight:600}
+.st-custom{background:linear-gradient(135deg,rgba(34,197,94,.14),rgba(34,197,94,.04));border-color:rgba(74,222,128,.45)}
+.st-custom:hover{background:linear-gradient(135deg,rgba(34,197,94,.2),rgba(34,197,94,.07));border-color:rgba(74,222,128,.7)}
+.st-ban{background:linear-gradient(135deg,rgba(239,68,68,.1),rgba(239,68,68,.03));border-color:rgba(239,68,68,.35)}
+.st-ban:hover{background:linear-gradient(135deg,rgba(239,68,68,.15),rgba(239,68,68,.05));border-color:rgba(239,68,68,.55)}
+.st-ban .st-desc b{color:#fca5a5}
+#settingsBtn{position:relative;overflow:hidden}
+#settingsBtn.shine::after{content:'';position:absolute;top:0;bottom:0;left:0;width:60%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(57,255,20,.18) 30%,rgba(57,255,20,.85) 50%,rgba(57,255,20,.18) 70%,transparent);
+  filter:drop-shadow(0 0 6px #39ff14);animation:neonSweep 1s ease-out forwards}
+@keyframes neonSweep{from{transform:translateX(-110%)}to{transform:translateX(200%)}}
+@media (prefers-reduced-motion:reduce){.status.custom{animation:none}}
 .switch.sm{font-size:.8rem;margin-left:4px}
 .lib-empty{padding:30px;text-align:center;color:var(--muted)}
 .lib-head{padding:10px 9px 4px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
