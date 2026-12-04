@@ -860,17 +860,18 @@ function setStartLevel(s, v){
    read from another site, so this goes through Wise Old Man, whose API reads the same hiscores and allows
    it: a POST updates the account from the hiscores now (and has Wise Old Man track it), and when that
    fails (rate limited, hiscores down, name changed) a GET gives Wise Old Man's last copy, with its age.
-   The type also sets the planner's account type (Normal is Main, Ultimate is planned as an Ironman, 1 Def
-   pure is Pure), and is checked against the type Wise Old Man has for the account. */
+   The type also sets the planner's account type (Normal is Main, Ultimate is planned as an Ironman), and is
+   checked against the type Wise Old Man has for the account. A 1 Defence pure needs no button of its own:
+   a normal account with 0 Defence XP and combat trained (Wise Old Man's build def1 or hp10) is set to Pure.
+   Pure is a main account here, so an ironman with 1 Defence stays an Ironman (with a note). */
 const HS_TYPES = [
   {key:'main', name:'Normal', view:'main', icon:'Infernal_cape'},
   {key:'iron', name:'Ironman', view:'iron', icon:'Ironman_chat_badge', ok:t => ['ironman', 'hardcore', 'ultimate'].includes(t)},
   {key:'hcim', name:'Hardcore', view:'hcim', icon:'Hardcore_ironman_chat_badge', ok:t => t === 'hardcore'},
-  {key:'uim', name:'Ultimate', view:'iron', icon:'Ultimate_ironman_chat_badge', ok:t => t === 'ultimate'},
-  {key:'pure', name:'1 Def', full:'1 Defence pure', view:'main+pure', icon:'Robin_Hood_hat', def1:true}];
+  {key:'uim', name:'Ultimate', view:'iron', icon:'Ultimate_ironman_chat_badge', ok:t => t === 'ultimate'}];
 const WOM_TYPE = {regular:'a normal account', ironman:'an Ironman', hardcore:'a Hardcore ironman', ultimate:'an Ultimate ironman'};
 const hsType = () => HS_TYPES.find(t => t.key === settings.hsType)
-  || HS_TYPES.find(t => t.key === (settings.defPure ? 'pure' : isHardcore() ? 'hcim' : settings.mode)) || HS_TYPES[0];
+  || HS_TYPES.find(t => t.key === (settings.defPure ? 'main' : isHardcore() ? 'hcim' : settings.mode)) || HS_TYPES[0];
 const ago = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
   return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 36 * 60 ? `${Math.round(m / 60)} hours ago` : `${Math.round(m / 1440)} days ago`; };
 function hsMsg(html, cls){ const el = $('#hsMsg'); el.className = 'hs-msg' + (cls ? ' ' + cls : ''); el.innerHTML = html; }
@@ -920,18 +921,22 @@ async function hsLookup(){
     const l = Math.max(startLvl(s), Math.min(99, x.level || 1));
     if(l > startLvl(s)) lv[s] = l;
   });
-  if(T.def1 && (lv.DEFENCE || 1) > 1){
-    hsMsg(`<b>${who}</b> isn't a 1 Defence pure (Defence ${lv.DEFENCE}). Pick another type.`, 'err'); return; }
+  /* 1 Defence pure: 0 Defence XP (an unranked Defence, -1, could be anything) with combat trained past a
+     level 3 skiller */
+  const dx = snap.defence && snap.defence.experience;
+  const def1 = ['def1', 'hp10'].includes(d.build) || (dx === 0 && !/lvl3/.test(d.build || '') && combatLevel(newState(lv)) > 3);
   settings.hsName = d.displayName || name;
   settings.startLevels = lv;
   settings.startMode = Object.keys(lv).length ? 'custom' : 'fresh';
-  const view = T.view;
+  const view = def1 && T.key === 'main' ? 'main+pure' : T.view;
+  const kind = view === 'main+pure' ? 'Pure (1 Defence)' : T.full || T.name;
+  const ironPure = def1 && T.key !== 'main' ? ' Defence is 1, but Pure here is for main accounts, so this is planned as an Ironman (Defence may be trained).' : '';
   if(view !== viewKey()){ pushUndo(); ironDefaults(view); goView(view, true); } else renderAll();
   const total = SKILLS.reduce((a, s) => a + (lv[s] || startLvl(s)), 0);
-  hsMsg(`<b>${who}</b>, ${T.full || T.name}: total level ${total.toLocaleString()}. `
+  hsMsg(`<b>${who}</b>, ${kind}: total level ${total.toLocaleString()}. `
     + (fresh ? `Hiscores checked ${recent ? ago(d.latestSnapshot.createdAt || d.updatedAt) : 'just now'}.`
       : `Wise Old Man's copy from ${ago(d.latestSnapshot.createdAt || d.updatedAt)} (update failed: ${esc(fail)}).`)
-    + (unranked.length ? ` Not ranked, so check these by hand: ${unranked.join(', ')}.` : ''), '');
+    + (unranked.length ? ` Not ranked, so check these by hand: ${unranked.join(', ')}.` : '') + ironPure, '');
   toast(`Stats set from ${d.displayName || name}'s hiscores`, 'ok');
 }
 

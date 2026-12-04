@@ -15,10 +15,12 @@ Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it off
 3. To plan for an account you already have, type its levels into the top box of each skill in Stats (Enter or
    Tab moves to the next skill). That adds no tasks: the list is planned from those levels. The bottom number
    is the level at the end of the list; Reset goes back to a fresh account. Or look the account up: above Stats,
-   pick its type (Normal, Ironman, Hardcore, Ultimate, 1 Def pure), type the name and press Enter (clicking a
-   type with a name typed searches too), like RuneLite's hiscores panel. Its hiscores levels fill in Stats and
-   the account type switches to match (Normal is Main, Ultimate is planned as an Ironman, 1 Def pure is Pure).
-   The type is checked: an account that isn't an ironman isn't found as one, and a pure needs 1 Defence. The
+   pick its type (Normal, Ironman, Hardcore, Ultimate), type the name and press Enter (clicking a type with a
+   name typed searches too), like RuneLite's hiscores panel. Its hiscores levels fill in Stats and the account
+   type switches to match (Normal is Main, Ultimate is planned as an Ironman). A 1 Defence pure is found as
+   Normal and set to Pure by itself (0 Defence XP with combat trained); Pure is a main account here, so an
+   ironman with 1 Defence stays an Ironman. The type is checked: an account that isn't an ironman isn't
+   found as one. The
    official hiscores can't be read by a web page on another site, so the lookup goes through
    [Wise Old Man](https://wiseoldman.net), which reads the same hiscores (and starts tracking the account
    there). It updates from the hiscores each time; an account updated in the last minute uses that copy, and
