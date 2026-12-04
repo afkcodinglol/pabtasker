@@ -370,8 +370,9 @@ function goView(target, pushed){
 }
 
 /* ---------------- Toasts ---------------- */
-/* A warning flashes its border red once. The same message again doesn't stack a second card: the one
-   showing flashes again (each repeat replays the flash) and stays up for the full time again. */
+/* A warning flashes its border red once (a success, kind 'ok', green). The same message again doesn't stack
+   a second card: the one showing flashes again (each repeat replays the flash) and stays up for the full
+   time again. */
 function flashToast(el){ el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 function toast(msg, kind, ms){
   const life = ms || 3200;
@@ -387,7 +388,7 @@ function toast(msg, kind, ms){
   el.textContent = msg;
   el._msg = msg;
   $('#toasts').appendChild(el);
-  if(kind === 'warn') flashToast(el);
+  if(kind === 'warn' || kind === 'ok') flashToast(el);
   hide(el);
 }
 
@@ -2072,7 +2073,7 @@ function openShopTools(){
   openModal('#toolsModal');
 }
 function copyText(v, msg){
-  const done = () => toast(msg);
+  const done = () => toast(msg, 'ok');
   (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(done)
     .catch(() => { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); });
 }

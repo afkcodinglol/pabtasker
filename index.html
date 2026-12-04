@@ -585,6 +585,10 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 /* a warning, or the same message again: the border flashes red once */
 .toast.flash{animation:toastFlash .7s ease-out}
 @keyframes toastFlash{30%{border-color:#ff4d4d;box-shadow:0 0 0 1px #ff4d4d,0 0 16px rgba(255,77,77,.55),0 8px 22px rgba(0,0,0,.5)}}
+/* a success (Copy): green instead */
+.toast.ok{border-left-color:var(--ok)}
+.toast.ok.flash{animation-name:toastFlashOk}
+@keyframes toastFlashOk{30%{border-color:#4ade80;box-shadow:0 0 0 1px #4ade80,0 0 16px rgba(74,222,128,.55),0 8px 22px rgba(0,0,0,.5)}}
 
 /* Narrower windows (a half-screen window, laptops): the page scrolls as a whole instead of squeezing the
    panels into the window height. Library and Task plan get about a screen of height each, and the Account
@@ -610,7 +614,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:40">v1.54</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:42">v1.55</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -5469,8 +5473,9 @@ function goView(target, pushed){
 }
 
 /* ---------------- Toasts ---------------- */
-/* A warning flashes its border red once. The same message again doesn't stack a second card: the one
-   showing flashes again (each repeat replays the flash) and stays up for the full time again. */
+/* A warning flashes its border red once (a success, kind 'ok', green). The same message again doesn't stack
+   a second card: the one showing flashes again (each repeat replays the flash) and stays up for the full
+   time again. */
 function flashToast(el){ el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 function toast(msg, kind, ms){
   const life = ms || 3200;
@@ -5486,7 +5491,7 @@ function toast(msg, kind, ms){
   el.textContent = msg;
   el._msg = msg;
   $('#toasts').appendChild(el);
-  if(kind === 'warn') flashToast(el);
+  if(kind === 'warn' || kind === 'ok') flashToast(el);
   hide(el);
 }
 
@@ -7171,7 +7176,7 @@ function openShopTools(){
   openModal('#toolsModal');
 }
 function copyText(v, msg){
-  const done = () => toast(msg);
+  const done = () => toast(msg, 'ok');
   (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(done)
     .catch(() => { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); });
 }
