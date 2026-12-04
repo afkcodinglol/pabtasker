@@ -205,7 +205,13 @@ Buttons sink slightly when pressed. The page makes no sounds.
   hours on its own). Neither is added on its own: pick one from the Quests tab. **High Ban Risk** (red tag) is the
   original single IRON_STARTER_PART1 task (about 10 hours, the bot runs the whole route), flagged because its
   Firemaking to 50 is a well-known bot pattern.
-- **Shopping list**: every quest item the list needs, plus training supplies, in two separate lists.
+- **Shopping list**: every item the list needs (quest items and training supplies) as one ACQUIRE task,
+  each item with min = max = the amount (the backend gathers it only if the bank holds less). Copy copies that
+  task. Items ACQUIRE can't gather are listed under "Get these yourself" and left out of the copy. The coins
+  the list needs (quest coin costs and shop prices) show the way the game shows a stack: the coin stack sprite
+  for the amount, in the game's own small font (RuneScape Plain 11 from RuneStar/fonts, CC0, embedded in the
+  page), yellow up to 99,999, white K from 100K, green M from 10M. Tools have their own window (Tools
+  button): they're gathered once and kept, so copying them (their own ACQUIRE task) is optional.
 - **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top), Skills,
   Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows
   gloves, Ancient Magicks and Prifddinas) and Repeating (farming and birdhouse runs, Kingdom of Miscellania,

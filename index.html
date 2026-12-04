@@ -60,6 +60,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);font-weight:600}
 .btn-ghost:hover{background:var(--card-hover)}
 .btn.dim{opacity:.45}
+.btn:disabled{opacity:.45;cursor:default;pointer-events:none}
 .btn-sm{padding:5px 10px;font-size:.78rem}
 .icon-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .icon-btn:hover{color:var(--text);background:var(--card-hover)}
@@ -356,9 +357,10 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .lamp-x svg{width:13px;height:13px}
 .lamp-x:hover{filter:brightness(1.12)}
 .lamp-head{text-align:center;margin-bottom:14px}
-.lamp-heading{font:700 1.02rem/1.2 'Trebuchet MS',system-ui,sans-serif;color:#1d1c1a;text-shadow:0 1px 0 rgba(255,255,255,.5);letter-spacing:.2px}
-.lamp-sub{display:flex;justify-content:center;align-items:center;gap:7px;margin-top:4px;font-size:.74rem;color:#4a4740}
-.lamp-sub .dot{width:4px;height:4px;border-radius:50%;background:#6f6a61}
+.lamp-heading{font:700 1.12rem/1.2 'Trebuchet MS',system-ui,sans-serif;color:#1d1c1a;text-shadow:0 1px 0 rgba(255,255,255,.5);letter-spacing:.2px}
+.lamp-sub{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 7px;margin-top:5px;font:600 .82rem/1.3 'Trebuchet MS',system-ui,sans-serif;color:#2f2d29}
+.lamp-sub>span:not(.dot){white-space:nowrap}
+.lamp-sub .dot{width:4px;height:4px;border-radius:50%;background:#55514a}
 .lamp-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:12px;border-radius:12px;
   background:linear-gradient(#a19c93,#959087);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.45)}
 .lamp-tile{position:relative;aspect-ratio:1;border-radius:7px;cursor:pointer;display:grid;place-items:center;
@@ -366,19 +368,20 @@ input,select,textarea{font-family:inherit;color:var(--text)}
   transition:transform .12s,box-shadow .18s,filter .18s,background .18s}
 .lamp-tile:hover:not(.off){transform:translateY(-2px);filter:brightness(1.18)}
 .lamp-tile .lamp-ic{width:28px;height:28px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 1px rgba(0,0,0,.6))}
-.lamp-tile .lamp-lv{position:absolute;right:3px;bottom:1px;font:700 .6rem Consolas,monospace;color:#f3e2a7;text-shadow:0 1px 1px #000}
+.lamp-tile .lamp-lv{position:absolute;right:3px;bottom:3px;min-width:18px;padding:1px 5px;border-radius:6px;text-align:center;
+  font:800 .76rem/1.25 'Trebuchet MS',system-ui,sans-serif;color:#ffe9a8;background:rgba(0,0,0,.72);box-shadow:0 0 0 1px rgba(255,233,168,.25)}
 .lamp-tile.off{cursor:not-allowed;filter:grayscale(1) brightness(.6);opacity:.55}
 .lamp-tile.sel{background:linear-gradient(#7a6531,#4f421f);border-color:#ffd877;transform:translateY(-2px) scale(1.06);
   box-shadow:0 0 0 2px rgba(255,216,119,.85),0 0 18px 4px rgba(255,200,80,.75),inset 0 0 12px rgba(255,230,150,.45);animation:tileGlow 1.6s ease-in-out infinite}
 @keyframes tileGlow{0%,100%{box-shadow:0 0 0 2px rgba(255,216,119,.85),0 0 14px 2px rgba(255,200,80,.6),inset 0 0 10px rgba(255,230,150,.35)}
   50%{box-shadow:0 0 0 2px rgba(255,230,150,1),0 0 24px 7px rgba(255,200,80,.9),inset 0 0 14px rgba(255,230,150,.55)}}
-.lamp-preview{min-height:26px;margin:12px 0 10px;display:flex;justify-content:center;align-items:center;gap:8px;font-size:.8rem;color:#2b2a27}
-.lamp-preview .xp-amt{font:700 .78rem Consolas,monospace;color:#7a5a10}
+.lamp-preview{min-height:26px;margin:12px 0 10px;display:flex;justify-content:center;align-items:center;gap:8px;font:600 .88rem 'Trebuchet MS',system-ui,sans-serif;color:#22211e}
+.lamp-preview .xp-amt{font:800 .86rem 'Trebuchet MS',system-ui,sans-serif;color:#6b4e0a}
 .lamp-preview .xp-lv{border-left-color:rgba(0,0,0,.2);font:700 .78rem Consolas,monospace}
 .lamp-preview .xp-lv .from{color:#5d5950}
 .lamp-preview .xp-lv .to{color:#127a3a;text-shadow:none}
 .lamp-preview .xp-arrow{color:#7a5a10}
-.lamp-hint{color:#5d5950;font-style:italic}
+.lamp-hint{color:#3a3732;font-weight:600}
 .lamp-confirm{display:block;margin:0 auto;width:170px;height:38px;border-radius:6px;cursor:pointer;font:700 .9rem 'Trebuchet MS',system-ui,sans-serif;letter-spacing:.4px;
   color:#e9e6df;background:linear-gradient(#6b675f,#4b4842);border:1px solid #2e2c29;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 6px rgba(0,0,0,.35);
   transition:background .25s,box-shadow .25s,transform .1s,color .25s}
@@ -521,6 +524,44 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 .shop-q b{font-weight:700}.shop-q span{color:#b9c0cb}
 .shop-foot{margin-top:8px;font-size:.72rem}
 @media (max-width:820px){ .shop-list{grid-template-columns:1fr} .shop-summary{grid-template-columns:repeat(2,1fr)} }
+/* The game's small font (item stack numbers): RuneScape Plain 11 from RuneStar/fonts (CC0) */
+@font-face{font-family:'RuneScape Small';src:url(data:font/ttf;base64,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AQICAQIDAQEHAQEBAQEBAQMBAAAAAQABAAIABgAHAAsAADczFTM1MzUjNSMVIwECAQICAQIEAgIBAgIAAAEAAQABAAMABAAJAAA3MzUzNSMVMxUjAQEBAgEBAQECAQEAAAEAAQAEAAQABQADAAA3MzUjAQMDBAEAAAEAAQABAAIAAgADAAA3MzUjAQEBAQEAAAEAAQABAAQACQALAAA3MzUzNTM1IxUjFSMBAQEBAQEBAQIEAgIEAAAEAAEAAQAGAAkAAwAHAAsADwAANzM1IxczNSM1MzUjFzM1IwEBAQEDAwMDAwEBAgYHAQYBBwYAAAEAAQABAAQACQALAAA3MzUjNSMVIxUzFSMBAwEBAQEBAQEHAQEFAAADAAEAAQAGAAkADQAZAB0AADczNSM1MzUzNSMVIxUjNTM1MxUzNSM1IxUjFzM1IwEFBAEBAQEBAQMBAQMBAwEBAQEBAQEBAQQBAgIBAQMBAAUAAQABAAUACQADAA8AEwAXABsAADczNSM1MzUzFTM1IzUjFSMXMzUjNTM1IxczNSMBAQEBAgEBAgEBAgICAgIBAQIBBAECAgEBBwEDAQQDAAAAAAEAAQABAAUACQANAAA3MxUzNTM1IzUjFSM1IwECAQEBAQEBAwICAQICBQAABAABAAEABQAJAAMACwAPABMAADczNSM1MzUjNTM1IxczNSM7ATUjAQEBAwIDBAECAgIBAQIBAgECAQgBAwAAAAcAAQABAAYACQAHAAsADwATABcAGwAfAAA3MzUzNSM1IxczNSM1MzUjFzM1IzUzNSMXMzUjNTM1IwEBAQEBAQMDAQEBAgICAgIBAQEBAgIBAgYBBQEDAQIBBwMCAQAAAAEAAQABAAUACQARAAA3MzUzNTM1MzUjFTMVIxUjFSMBAQEBAQQDAQEBAQICAgIBAQICAAAHAAEAAQAGAAkAAwAHAAsADwATABcAGwAANzM1IzUzNSMXMzUjNTM1IzUzNSMXMzUjNTM1IwEBAQEBAQMDAwMDAwMBAQEBAgMBAgcBAwECAQcDAQIAAAAABAABAAEABgAJAAMABwALABMAADczNSMXMzUjNTM1IxczFTM1IxUjAQEBAQEBAwMBAgEBAgYCAwECAQUDBwMAAAIAAQABAAIABQADAAcAADczNSM1MzUjAQEBAQEBAQIBAAAAAAIAAQAAAAMABgAHAAsAADsBNTM1IxUjNzM1IwEBAQEBAQEBAQICBAEAAAAABQABAAMABQAIAAMABwALAA8AEwAANzM1IxczNSM1MzUjFzM1IzUzNSMBAQEBAgICAgIBAQEBBQECAQEBBAEDAQAAAAACAAEAAwAFAAYAAwAHAAA3MzUjNTM1IwEEBAQEAwEBAQAAAAADAAEAAwAFAAgACwAPABMAADczNTM1MzUjFSMVIzUzNSMXMzUjAQECAQECAQEBAQICAwEBAQEBAwECAQADAAAAAQAFAAkABwALABcAADUzNTM1IxUjFzM1IzUzNTM1MzUjFSMVIwEDAwECAQEBAQEBAQEHAQEBBwEBAgECAgEAAAsAAQABAAkACQADAAcACwAPABMAFwAbAB8AIwArAC8AADczNSMXMzUjNTM1IxczNSM1MzUjNTM1IxczNSM1MzUjFzM1IxczNTM1IxUjNTM1IwEBAQEBAQEBAQUFAQEEBAECAgICAgEBAQEBAQEBAQMEBQEEAQcBAgICAQYBAgEDAgMBAwMDAQABAAEAAQAGAAkAFwAANzM1MxUzNSMVIzUzNTMVMzUjNSMVIxUjAQEDAQEDAQEBAQEBAQEDAwYCAgEBAQEBAQAAAwABAAEABgAJAAsADwATAAA3MzUjNTM1IzUzNSMXMzUjNTM1IwEEAwMDAwQEAQEBAQEBAwECAQcDAQIABwABAAEABgAJAAMABwALAA8AEwAXABsAADczNSMXMzUjNTM1IxczNSM1MzUjFzM1IzUzNSMBAQEBAQEBAQECAgICAgEBAQEDBAUBBAEHAQYBBwEEAQAAAAMAAQABAAYACQAHAAsADwAANzM1IzUzNSMXMzUjFzM1IwEEAwIDAwEBAQEBAQEGAQIBBgUAAAAAAQABAAEABQAJAAsAADczNSM1MzUjNTM1IwEEAwICAwQBAQMBAgEAAAEAAQABAAUACQAJAAA3MzUzNSM1MzUjAQECAgMEAQQBAgEAAAgAAQABAAYACQADAAcACwAPABMAFwAbAB8AADczNSMXMzUjNTM1IxczNSM1MzUjFzM1IxczNSM1MzUjAQEBAQEBAQEBAgICAgEBAQEBAQEBAwQFAQQBBwEGAQUBAwIDAQAAAAABAAEAAQAGAAkACwAANzM1MxUzNSMVIzUjAQEDAQEDAQEEBAgDAwAAAQABAAEAAgAJAAMAADczNSMBAQEBCAAAAwABAAEABgAJAAMACwAPAAA3MzUjNTMVMzUzNSMXMzUjAQEBAwEBBQECAgICBAYGAQgBAAIAAQABAAYACQAXABsAADczNTMVMxUzNSM1IzUzNTM1IxUjFSM1IxczNSMBAQEBAQEBAQEBAQEBBAEBAQMBAQEBAgEBAQEDCAEAAAABAAEAAQAFAAkABQAANzM1IzUjAQQDAQEBBwAAAgABAAEABwAJAAsAEwAANzM1MxUzNSM1IzUjFzMVMzUjFSMBAQECAgEBBAEBAQEBBgEBAQECBggBAAAAAgABAAEABgAJAAsAEwAANzM1MxUzNSM1IzUjFzMVMzUjFSMBAQEBAQEBAwEBAQEBBgMDAQEHAQgFAAAABAABAAEABgAJAAMABwALAA8AADczNSMXMzUjNTM1IxczNSMBAQEBAwMDAwMBAQIGBwEGAQcGAAABAAEAAQAGAAkAEQAANzM1MzUzNTM1IxUjFSM1MzUjAQECAQEBAQIDBAEDAQECAgEDAQAABwABAAEABgAJAAMABwALAA8AEwAXABsAADczNSMXMzUjNTM1IxczNSMXMzUjFzM1IzUzNSMBAQEBAgIDAwEBAQEBAQEBAQEBAgYHAQYBBgECAQIBAQUAAAIAAQABAAYACQAVABkAADczNTMVMxUzNSM1MzUzNSMVIzUzNSMXMzUjAQEBAQEBAQEBAwMEBAEBAQQBAQEBAQICAgEIAgAAAAgAAQABAAYACQADAAcACwAPABMAFwAbAB8AADczNSM1MzUjFzM1IzUzNSM1MzUjFzM1IzsBNSM1MzUjAQEBAQEBAgIDAwMDAgEBAQEBAQECAQMCBwEDAQIBBwECAgEAAAEAAAABAAUACQAHAAA1MxUzNTM1IwIBAgUIBwcBAAAAAwABAAEABgAJAAMABwAPAAA3MzUjFzM1IzsBFTM1IxUjAQEBAQICAgEBAQECBwgBAQgGAAMAAQABAAYACQADAAcAEwAANzM1IxczNSMXMzUzNTM1IxUjFSMBAQEBAQEBAQEBAQEBBgMGAwUCAwMDAwAAAAAFAAEAAQAIAAkAAwAHAA8AEwAXAAA3MzUjFzM1IxczNSM1IxUjOwE1IzsBNSMBAQEBAQEBAwEBAQMBAQEBAQMGBwECAQMDAQYAAAAABAABAAEABgAJABcAGwAfACMAADczNTM1MxUzNSM1MzUzNSMVIxUjFSMVIzUzNSMXMzUjFzM1IwEBAQEBAQEBAQEBAQEBAQEBAQMBAQEBAwMDAQECAgEBAwUCAwEGAQAAAwAAAAEABQAJAAMABwATAAA1MzUjFzM1IxczNTM1MzUjFSMVIwEBAQEBAQEBAQEBAQcCAwEGBQECAgEAAwABAAEABgAJAA0AEwAXAAA3MzUjNTM1MzUjFSMVIzUzFTM1IxczNSMBBQQBAQEBAQQBBQMBAQEBAgEBAQEEAQIDAQABAAEAAAAEAAkABwAAOwE1IzUzNSMBAwICAwEHAQAAAAMAAAABAAMACQADAAcACwAANTM1IxczNSMXMzUjAQEBAQEBAQEHAgYEBgIAAQAAAAAAAwAJAAcAADEzNSMVMxUjAwMCAgkBBwAAAAACAAEAAwAGAAcADwATAAA3MzUzNTMVMzUjNSMVIxUjFzM1IwEBAQEBAQEBAQQBAQMBAgICAQECAQEAAAABAAEAAQAGAAIAAwAANzM1IwEFBQEBAAACAAEABQADAAgABQAJAAA3MzUjNSM7ATUjAQIBAQEBAQUBAQEAAAAABAABAAEABQAGAAMABwARABUAADczNSM1MzUjFzM1IxUjFTMVIzUzNSMBAQEBAQEDAQICAgICAgEBAQQEAQEBAwEAAAACAAEAAQAFAAkACQANAAA3MzUjNTM1IzUjFzM1IwEDAgICAQMBAQEBAwEDBwMAAAADAAEAAQAEAAYAAwAHAAsAADczNSMXMzUjNTM1IwEBAQECAgICAgMEAQMBAAIAAQABAAUACgADAA0AADczNSMXMzUjFSMVMxUjAQEBAQMBAgICAgMECQQBAwAAAAMAAQABAAUABgALAA8AEwAANzMVMzUjNTM1IzUjOwE1IxczNSMBAQMDAgIBAQICAgEBAgEBAQEBAQIBAAIAAf/+AAUABwATABcAABcVMzUzNTM1IzUzNSMVIxUjFTMVNzM1IwEBAQEBAQEBAQECAQEBAQEEAQIBAQIBBAYBAAAABQAB//4ABQAGAAMABwALABMAFwAAMxUzNSczNSMXFTM1JzMVMzUjFSM1MzUjAQEBAQEBAgICAQECAgIBAQIDBgEBAgIGAwMBAAAAAAIAAQABAAUACQAHAAsAADczNTM1IzUjFzM1IwEBAgIBAwEBAQQBAwgEAAAAAgABAAEAAgAHAAMABwAANzM1IzUzNSMBAQEBAQEEAQEAAAAAAwAB//4ABAAHAAMACwAPAAA3FTM1HQEzNTM1IxU1MzUjAQEBAQEBAQECAgIBAQYGBwEAAAIAAQABAAUACQAPABMAADczNTMVMzUjNTM1IxUjNSMXMzUjAQEBAQEBAQEBAwEBAQIBAQIBAQQIAQAAAAEAAQABAAIACQADAAA3MzUjAQEBAQgAAAMAAQABAAYABgAHAA8AEwAANzM1MzUjFSMXMzUzNSMVIxczNSMBAQEBAQIBAQEBAgEBAQQBAQQEAQEEBAAAAAACAAEAAQAFAAYABQAJAAA3MzUzNSMXMzUjAQECAwMBAQEEAQUEAAAABAABAAEABQAGAAMABwALAA8AADczNSMXMzUjNTM1IxczNSMBAQEBAgICAgIBAQIDBAEDAQQDAAABAAH//gAFAAYADwAAFzM1MzUzNSMVIzUzNSMVIwEBAgEBAgICAQIDAQMDAwEBAAADAAH//gAFAAYAAwALAA8AADczNSMXMxUzNSMVIzUzNSMBAQEBAgEBAgICAgMEAwcDAwEAAQABAAEABAAGAAsAADczNTM1MzUjFSM1IwEBAQEBAQEBAwEBAQEAAAUAAQABAAUABgADAAcACwAPABMAADczNSM1MzUjFzM1IzUzNSMXMzUjAQMDAQEBAgIDAwIBAQEBAgECAQEBBAEAAAAAAgABAAEAAwAIAAcACwAANzM1MzUjNSMXMzUjAQEBAQEBAQECAwECBwEAAAADAAEAAQAFAAYAAwAHAAsAADczNSMXMzUjOwE1IwEBAQECAgIBAQIEBQEEAAMAAQABAAYABgADAAcAEwAANzM1IxczNSMXMzUzNTM1IxUjFSMBAQEBAQEBAQEBAQEBBAIEAgMBAgICAgAAAAADAAEAAQAGAAYAAwALAA8AADczNSMXMzUjNSMVIzsBNSMBAQEBAwEBAQMBAQIEBQECAgQABAABAAEABgAGABcAGwAfACMAADczNTM1MxUzNSM1MzUzNSMVIxUjFSMVIzUzNSMXMzUjFzM1IwEBAQEBAQEBAQEBAQEBAQEBAQMBAQEBAQEBAQEBAQEBAQMBAgEEAQAABAAB//4ABQAGAAMABwALABMAADMVMzUnMzUjFxUzNSczFTM1IxUjAQEBAQEBAgICAQECAQEDAwcBAQMDBwMAAAIAAQABAAUABgAJABEAADczNSM1MzUjFSM1MxUzNTM1IwEEAwEBAQIBAQQBAQEBAQIBAQEAAAAABQAAAAAAAwAJAAMABwALAA8AEwAANTM1IxczNSM1MzUjFzM1IzUzNSMBAQEBAQEBAQEBAQEEAQQDAQMIAQcBAAEAAQAAAAIACQADAAA7ATUjAQEBCQAAAAMAAAAAAAMACQALAA8AEwAAMTM1MzUzNSMVIxUjNTM1IxczNSMBAQEBAQEBAQEBAQEDAQEDBwEEAwAAAAEAAQAEAAcABgAPAAA3MzUzFTM1MzUjFSM1IxUjAQECAgEBAgIBBAEBAQEBAQEAAAIAAQABAAIACQADAAcAADczNSM1MzUjAQEBAQEBBgEBAAAAAAEAAQABAAYABgAXAAA3MzUzFTM1IzUzNTM1MzUjFTMVIzUjFSMBAQECAgEBAQMBAQEBAQEBAQEBAQEBAQEDAAADAAEAAQAGAAkADwATABcAADczNSM1MzUjNSMVIxUzFSM3MzUjFzM1IwEFAwEBAQEBAQICAgIBAQEBAgEDAwECBgECAQAAAAAEAAEAAQAHAAcAGwAfACMAJwAANzM1MxUzNTM1MzUjNTM1IxUjNSMVIxUjFTMVIzUzNSMXNTMVFzM1IwEBAQIBAQEBAQECAQEBAQEBAgIBAQEBAQEBAQIBAQEBAQECAQQBBAICAgEAAAMAAQABAAYACQAbAB8AIwAANzMVIxUzNSM1MzUjNTM1IzUjFSM1IxUjFTMVIzUzNSMXMzUjAQIBAwECAgIBAQEBAQICAQEEAQEDAQEBAQEBAQEBAQEBAQMCAgIAAgABAAEAAgAJAAMABwAANzM1IzUzNSMBAQEBAQEDAgMAAAAABQAB//8ABwAJABMAFwAbACMAJwAANzMVMxUzNSM1MzUzNSM1IxUjFSMXFTM1JzM1Ixc1MzUzFSMVJzM1IwEBAwEBAQEBAwEBAQMDAQEBAQEBAQMDAgEBAQEBAwEBAQUBAQcBBgMBAwEGAQAAAgABAAgABAAJAAMABwAANzM1IxczNSMBAQECAQEIAQEBAAAACwABAAEACQAKAAMABwALAA8AEwAXABsAHwAjACcAKwAANzM1IxczNSM1MzUjFzM1IzUzNSM1MzUjFzM1IzUzNSMXMzUjNTM1IxczNSMBAQEBAQEBAQEEBAEBBAQBAgICAgMBAQEBAQEBAwUGAQUBCAECAwIBBwEDAQYBBQEGBQAFAAEAAwAFAAoAAwAHAAsAFQAZAAA3MzUjNTM1IzUzNSMXMzUjFSMVMxUjNTM1IwEEBAEBAQEBAwECAgICAgMBAgEBAQQEAQEBAwEABgABAAYABgAJAAMABwALAA8AEwAXAAA3MzUjFzM1IzUzNSMXMzUjFzM1IzUzNSMBAQEBAQEBAQIBAQEBAQEBBwECAQEBAgECAQEBAAEAAQABAAYAAwAFAAA3MxUzNSMBBAEFAgECAAABAAEABAADAAUAAwAANzM1IwECAgQBAAAKAAEAAQAJAAoAAwAHAAsADwAfACMAJwArAC8AMwAANzM1IxczNSM1MzUjFzM1IzUzNTM1MzUjFSM1MzUjFSM1MzUjFzM1IxczNSM1MzUjFzM1IwEBAQEBAQEBAQQEAQIBAQICAgEEBAMBAQEBAQEBAQEBAwUGAQUBCAECAQEBAQEBAQIBBgEDAQUBBgUAAAABAAEACAADAAkAAwAANzM1IwECAggBAAADAAEABgAEAAkAAwALAA8AADczNSMXMzUzNSMVIzUzNSMBAQEBAQEBAQEBBwECAQEBAQEAAQABAAEABgAHAA8AADczNSM1MzUjNSMVIxUzFSMBBQICAgECAgIBAQIBAgIBAgAABAABAAUABAAKAAUACQANABEAADczNSM1IzUzNSMXMzUjOwE1IwEDAgECAgEBAQEBAQUBAQIBAwEBAAAABAABAAUABAAKAAMABwAPABMAADczNSM1MzUjFzMVMzUjNSM7ATUjAQICAgIBAQEBAQEBAQUBAwEDAQEBAQAAAAIAAQAHAAQACQADAAkAADczNSM7ARUzNSMBAQEBAQECBwEBAgAAAAABAAH//wAFAAYACwAAFzM1MzUzNSMVIzUjAQECAQECAQECAQQEBAAABAABAAEABwAJAAMAEQAVABkAADczNSMXMxUzNSM1MzUjFTMVIxc1MxUnNTMVAQEBAQEEAQEFAQECAQEBBgIDBAEGAQECBAICAwMDAAEAAQAFAAIABgADAAA3MzUjAQEBBQEAAAIAAf/+AAMAAQADAAsAADsBNSMdATM1MzUjFQEBAQEBAQECAQEBAQABAAEABQADAAoABQAANzMVMzUjAQEBAgkEBQAABAABAAQABAAJAAMABwAPABMAADczNSM1MzUjFzM1MzUjFSM1MzUjAQMDAQEBAQEBAQEBBAECAQIBAQEBAQAAAAQAAQAGAAYACQAHAAsAEwAXAAA3MzUzNSMVIzUzNSMXMzUzNSMVIzUzNSMBAQEBAQEBAwEBAQEBAQYBAQEBAQMBAQEBAQAAAAMAAAAAAAkACgAFACEALwAANTMVMzUjFzM1MzUzNTM1MzUzNTM1IxUjFSMVIxUjFSMVIxczFTM1MzUjNSMVIzUjAQECAQEBAQEBAQEBAQEBAQEBBAIBAQEBAQEJBAUIAQEBAQEBAQEBAQEBAQIBAQEBAQMABAAAAAAACAAKAAUAJQArAC8AADUzFTM1IxczNTM1MzUzFTMVMzUjNSM1MzUzNSMVIxUjFSMVIxUjFzM1IzUjOwE1IwEBAgEBAQEBAgEBAgEBAQEBAQEBBAMCAQEBAQkEBQgBAQEBAQEBAQEBAQEBAQEDAQEBAAAABwAAAAAACQAKAB8AIwAnACsALwAzAEEAADUzNTM1MzUzNTM1MzUzNTM1IxUjFSMVIxUjFSMVIxUjNzM1IzUzNSMXMzUjFzM1IzUzNSMXMxUzNTM1IzUjFSM1IwEBAQEBAQEBAQEBAQEBAQEBAgICAgEBAQEBAQEBAgIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAwEDAQMBAgEBAQgBAQEBAQMAAAAGAAEAAQAGAAkAAwAHAAsADwATABcAADczNSMXMzUjNTM1IzsBNSM1MzUjFzM1IwEBAQEDAwEBAQEBAQECAQECAgMBAgECAQEHAQAAAgABAAEABgAKABsAHwAANzM1MxUzNSMVIzUzNTMVMzUjNTM1IxUjFSMVIzczNSMBAQMBAQMBAQEBAQEBAQEBAgIBAgIFAgIBAQEBAQEBAQMBAAAAAwABAAEABgAKABcAGwAfAAA3MzUzFTM1IxUjNTM1MxUzNSM1IxUjFSM3MzUjOwE1IwEBAwEBAwEBAQEBAQEBAQEBAgIBAgIFAgIBAQEBAQECAQEAAwABAAEABgAKABcAHwAjAAA3MzUzFTM1IxUjNTM1MxUzNSM1IxUjFSM1MzUzNSMVIxczNSMBAQMBAQMBAQEBAQEBAQMDAQQBAQECAgUCAgEBAQEBAQIBAQEBAQACAAEAAQAGAAoAHQAlAAA3MzUzFTM1IxUjNTM1MxUzNSM1MzUzNSMVIxUjFSM1MzUzNSMVIwEBAwEBAwEBAQEBAQECAQEBAQEBAQICBQICAQEBAQEBAQIBAgEBAQAAAAADAAEAAQAGAAoAFwAbAB8AADczNTMVMzUjFSM1MzUzFTM1IzUjFSMVIzUzNSMXMzUjAQEDAQEDAQEBAQEBAQEBBAEBAQICBQICAQEBAQEBAgICAgACAAEAAQAGAAoAHwAjAAA3MzUzFTM1IxUjNTM1MxUzNSM1MzUzNSMVIxUzFSMVIzUzNSMBAQMBAQMBAQEBAQEBAwEBAQEBAQICBQICAQEBAQEBAQEBAQMBAAAAAAEAAQABAAkACQAfAAA3MzUzFTM1IzUzNSM1MzUjFSMVMxUjNTM1MzUjFSMVIwEBAwQDAgIDBAEBAwEBAQEBAQMDAQMBAgEBAQICAQEBAQAACAAB//4ABgAJAAMABwALABEAGQAdACEAJQAANzM1IxczNSM1MzUjFzM1MzUjHQEzNTM1IxUnMzUjFzM1IzUzNSMBAQEBAQEBAQEBAQIBAQEBAgICAQEBAQMEBQEEAQgBAQMBAQEBCQEHAQQBAAAAAAIAAQABAAUACgAPABMAADczNSM1MzUjNTM1IzUjFSM1MzUjAQQDAgIDAQECAgIBAQIBAgEBAQEBAAAAAAIAAQABAAUACgAPABMAADczNSM1MzUjNTM1IzUjFSM3MzUjAQQDAgIDAgEBAgICAQECAQIBAQEBAQAAAAEAAQABAAUACgATAAA3MzUjNTM1IzUzNSMVIzUzNSMVIwEEAwICAwECAgIBAQECAQICAQEBAQAAAwABAAEABQAKAAsADwATAAA3MzUjNTM1IzUzNSM3MzUjFzM1IwEEAwICAwQBAQECAQEBAQIBAgEBAQEBAAAAAAIAAAABAAMACgADAAsAADUzNSMXMzUzNSMVIwICAQEBAQEJAQkHAQEAAAAAAwAAAAEAAwAKAAMABwALAAA1MzUjFzM1IzUzNSMBAQEBAQICCAEIBwEBAAAEAAAAAQAEAAoAAwAHAAsADwAANTM1IxczNSM1MzUjFzM1IwEBAQEBAgICAQEIAQgHAQECAQAAAAMAAAABAAMACgADAAcACwAANTM1IxczNSM3MzUjAQEBAQEBAQEJAQkHAQEAAwAAAAEABgAJAA8AEwAXAAA1MxUzNSM1MzUjNTM1IxUjNzM1IxczNSMBBAMBAQIDAQQBAQEBAQQDAQIBAwEEAgEGBQABAAEAAQAGAAoAHQAANzM1MxUzFTM1IxUjNSM1IzUzFTM1MzUjFSM1IxUjAQEBAQIBAQEBAQIBAQIBAQEFAwIHBQMBAgEBAQEBAQAABQABAAEABgAKAAMABwANABEAFQAANzM1IxczNSM1MzUjFSM1MzUjFzM1IwEBAQEDAwMBAgICAwEBAgUGAQUCAQEBCAUAAAAABAABAAEABgAKAAMABwARABUAADczNSMXMzUjNTM1IzUzNSMVIxczNSMBAQEBAwMDAgICAQMBAQIFBgEFAQEBAQcFAAAHAAEAAQAGAAoAAwAHAAsADwATABcAGwAANzM1IzUzNSMXMzUjNTM1IzUzNSMXMzUjNTM1IwEBAQEBAQMDAwMDAwMBAQEBAgUBAQgBBQEBAQgFAQEAAAAABwABAAEABgAKAAMABwALABEAFQAZAB0AADczNSM1MzUjFzM1IzUzNSMVIzUzNSMXMzUjNTM1IwEBAQEBAQMDAwIBAQEDAQEBAQIFAQEIAQUCAQEBCAUCAQAAAAAGAAEAAQAGAAoAAwAHAAsADwATABcAADczNSMXMzUjNTM1IzUzNSMXMzUjFzM1IwEBAQEDAwMDAQECAQEBAQECBQYBBQEBAQEBCAUAAwABAAEABQAFAAsADwATAAA3MzUzNTM1IxUjFSM1MzUjFzM1IwEBAgEBAgEBAQMBAQEBAgEBAgIBBAEAAQABAAAABgAKAB8AADsBNTM1MzUjNTM1IxUjFTMVMxUjNTM1IxUjNSMVMxUjAQEDAQEBAQMCAQIBAQEBAQEBAQYBAQEBAgQCAgIEBgEAAAAFAAEAAQAGAAoAAwAHAAsADwAXAAA3MzUjNTM1IxczNSM3MzUjFzMVMzUjFSMBAQECAgECAgEBAQEBAQEBAgYBAQkBBgEHAQcFAAAABAABAAEABgAKAAMABwAPABcAADczNSMXMzUjNzM1MzUjFSMXMxUzNSMVIwEBAQECAgEBAgIBAQEBAQECBgcBBgEBAQcBBwUABQABAAEABgAKAAMABwAPABcAGwAANzM1IxczNSM1MzUzNSMVIxczFTM1IxUjNzM1IwEBAQECAgECAgECAQEBAQEBAQIFBgEGAQEBBwEGBAUBAAAABQABAAEABgAKAAMABwALABMAFwAANzM1IxczNSM1MzUjFzMVMzUjFSM1MzUjAQEBAQICAQECAQEBAQEBAgYHAQcBCAEHBQYBAAAAAAQAAQABAAYACgADAAcAEwAbAAA3MzUjFzM1IxczNTM1MzUjFSMVIzUzNTM1IxUjAQEBAQEBAQEBAQEBAQECAgEGAgMBBQQBAgIBAwEBAQAAAgAAAAEABQAIABMAFwAANTM1IzUzNSM1MzUjNTM1IxUzFSM3MzUjAwECAgICAQMBAQQBAQEBAQEBAQEBAQUCAQAAAAAEAAAAAQAGAAkACwAPABMAFwAANTM1IzUzNSM1IxUjNzM1IxczNSM1MzUjBQMDAwEBAgMDAwEBAQEBAQMBAgYGAQcDAQIAAAAGAAEAAQAFAAkAAwAHABEAFQAZAB0AADczNSM1MzUjFzM1IxUjFTMVIzUzNSM1MzUjFzM1IwEBAQEBAQMBAgICAgICAgIBAQIBAQEEBAEBAQMBAgECAQAABQABAAEABQAJAAMABwARABUAHQAANzM1IzUzNSMXMzUjFSMVMxUjNTM1IzUzNTM1IxUjAQEBAQEBAwECAgICAgECAgECAQEBBAQBAQEDAQEBAQEABgABAAEABQAJAAMABwAPABkAHQAhAAA3MzUjNTM1IzUzNTM1IxUjFzM1IxUjFTMVIzUzNSM3MzUjAQEBAQEBAgIBAQMBAgICAgICAQECAQEBAgEBAQcEAQEBAwEBAQAABgABAAEABQAJAAMABwAPABkAHQAlAAA3MzUjNTM1IzUzNTM1IxUjFzM1IxUjFTMVIzUzNSM3MzUzNSMVIwEBAQEBAQEBAQEDAQICAgICAQEBAQECAQEBAgEBAQcEAQEBAwEBAQEBAAAGAAEAAQAFAAkAAwAHABEAFQAZAB0AADczNSM1MzUjFzM1IxUjFTMVIzUzNSM1MzUjFzM1IwEBAQEBAQMBAgICAgIBAQIBAQIBAQEEBAEBAQMBAgEBAQAABwABAAEABQAKAAMABwARABUAGQAhACUAADczNSM1MzUjFzM1IxUjFTMVIzUzNSM1MzUjFzM1MzUjFSM1MzUjAQEBAQEBAwECAgICAgEBAQEBAQEBAQIBAQEEBAEBAQMBAgECAQEBAQEAAAAABwABAAEACAAGAAMABwALABsAHwAjACcAADczNSM1MzUjFzM1IzUzFTMVMzUjNTM1IzUjFSM1MzUjFzM1IxczNSMBAQEBAQECAgIBAwMCAgECAgIDAgICAQECAQEBBAEBAQEBAQEBAQEBAQECAQAAAAQAAf/+AAQABgADAAkAEQAVAAA3MzUjFzM1MzUjHQEzNTM1IxUnMzUjAQEBAQEBAgEBAQECAgIDBQEBAwEBAQEGAQAABQABAAEABQAJAAsADwATABcAGwAANzMVMzUjNTM1IzUjOwE1IzUzNSMXMzUjNTM1IwEBAwMCAgEBAgICAgIBAQEBAgEBAQEBAQIBBQECAQAEAAEAAQAFAAkACwAPABcAGwAANzMVMzUjNTM1IzUjOwE1IzUzNTM1IxUjFzM1IwEBAwMCAgEBAgIBAgIBAgEBAgEBAQEBAQEBAQEEAQAAAAUAAQABAAUACQALABMAFwAbAB8AADczFTM1IzUzNSM1IzUzNTM1IxUjFzM1IxczNSM1MzUjAQEDAwICAQECAgEBAgICAQEBAQIBAQEBAQIBAQEDAQIBAgEAAAAABQABAAEABQAJAAsADwATABcAGwAANzMVMzUjNTM1IzUjOwE1IzUzNSMXMzUjNTM1IwEBAwMCAgEBAgIBAQIBAQEBAgEBAQEBAQIBBQEDAQADAAAAAQADAAgAAwAHAAsAADUzNSMXMzUjNzM1IwICAQEBAQEBBwEHBAEBAAIAAAABAAMACAAHAAsAADUzNTM1IxUjFzM1IwECAgEBAQEGAQEBBgQAAAAAAwAAAAEABAAIAAcACwAPAAA1MzUzNSMVIxczNSM3MzUjAQICAQEBAQIBAQYBAQEGBAEBAAMAAAABAAMACQADAAcACwAANTM1IxczNSM3MzUjAQEBAQEBAQEIAQgFAgEABwABAAEABQAJAAMABwALAA8AEwAXABsAADczNSM1MzUjFzM1IzUzNSM1MzUjFzM1IzUzNSMBAQEBAQECAgICAgICAQEBAQIDAwEIAQMBAQEGAwMBAAAAAAQAAQABAAUACQAFAA0AFQAZAAA3MzUzNSM1MzUzNSMVIxczNTM1IxUjFzM1IwEBAgMBAQEBAgEBAQEBAQEBBAEBAQEBAQEBAQcEAAAGAAEAAQAFAAkAAwAHAAsADwATABcAADczNSMXMzUjNTM1IzUzNSMXMzUjNTM1IwEBAQECAgICAgICAQEBAQIDBAEDAQIBBwMCAQAABQABAAEABQAJAAMABwALABMAFwAANzM1IxczNSM1MzUjNTM1MzUjFSMXMzUjAQEBAQICAgIBAgIBAgEBAgMEAQMBAQEBAQYDAAAAAAYAAQABAAUACQADAAsADwATABcAGwAANzM1IzUzNTM1IxUjFzM1IzUzNSMXMzUjNTM1IwEBAQECAgEBAgICAgIBAQEBAgMCAQEBBwEDAQQDAgEAAAYAAQABAAUACQADAAsADwATABsAHwAANzM1IzUzNTM1IxUjFzM1IzUzNSM3MzUzNSMVIxczNSMBAQEBAQEBAQICAgIBAQEBAQEBAQIDAgEBAQcBAwEBAQEBBgMABgABAAEABQAJAAMABwALAA8AEwAXAAA3MzUjFzM1IzUzNSM1MzUjFzM1IzUzNSMBAQEBAgICAgEBAgEBAQECAwQBAwECAQcDAwEAAAMAAQACAAYABwADAAcACwAANzM1IxczNSM1MzUjAQUFAgEBAQEEAQMBAwEAAQABAAAABQAHABsAADsBNTM1MzUjNTM1IxUjFTMVMxUjNSM1IxUzFSMBAQIBAQEBAgEBAQEBAQEBAQMBAQEBAQICAQMBAAAABAABAAEABQAJAAMABwAPABMAADczNSMXMzUjNTM1MzUjFSMXMzUjAQEBAQICAQICAQIBAQIEBQEFAQEBBgQAAAUAAQABAAUACQADAAcACwAPABMAADczNSMXMzUjNTM1IxczNSM1MzUjAQEBAQICAgICAQEBAQIEBQEGAQcEAQEAAAAABQABAAEABQAJAAMACwAPABMAFwAANzM1IzUzNTM1IxUjFzM1IzsBNSM1MzUjAQEBAQICAQECAgIBAQEBAgQBAQEBBwEEAQEABQABAAEABQAJAAMABwALAA8AEwAANzM1IxczNSM1MzUjFzM1IzUzNSMBAQEBAgIBAQIBAQEBAgQFAQYBBwQCAQAAAAAFAAH//gAFAAkAAwAHAAsAEwAbAAAzFTM1JzM1IxcVMzUnMxUzNSMVIzUzNTM1IxUjAQEBAQEBAgICAQECAQICAQEBAwMHAQEDAwcDBAEBAQAAAAACAAD//gAFAAYADwATAAAdATM1MzUjNTM1IzUjFTMVNzM1IwICAgICAgEDAQEBAQMBAQECAQYDAQAAAAAGAAH//gAFAAkAAwAHAAsAEwAXABsAADMVMzUnMzUjFxUzNSczFTM1IxUjNTM1IxczNSMBAQEBAQECAgIBAQIBAQIBAQEBAwMHAQEDAwcDBQEBAQABAAH//gAIAAcAJwAANzMVMxUzNTM1IxUjNSM1MzUjNTM1IzUzNTMVMzUjNSMVIxUjFTMVIwEBAQQBAgIBAwMEBAECAgEEAQEBAQECAQEBAQEBAQEBAQEBAQEBAgEBAAAAABwBVgABAAAAAAAAAA0AHAABAAAAAAABABIAUAABAAAAAAACAAcAcwABAAAAAAADABIAoQABAAAAAAAEABIA2gABAAAAAAAFAA0BCQABAAAAAAAGABIBPQABAAAAAAAHADEBtAABAAAAAAAIAAoB/AABAAAAAAAJAAoCHQABAAAAAAAKACsCgAABAAAAAAALABMC1AABAAAAAAAMAB4DJgABAAAAAAANAA0DYQADAAEECQAAABoAAAADAAEECQABACQAKgADAAEECQACAA4AYwADAAEECQADACQAewADAAEECQAEACQAtAADAAEECQAFABoA7QADAAEECQAGACQBFwADAAEECQAHAGIBUAADAAEECQAIABQB5gADAAEECQAJABQCBwADAAEECQAKAFYCKAADAAEECQALACYCrAADAAEECQAMADwC6AADAAEECQANABoDRQBQAHUAYgBsAGkAYwAgAEQAbwBtAGEAaQBuAABQdWJsaWMgRG9tYWluAABSAHUAbgBlAFMAYwBhAHAAZQAgAFAAbABhAGkAbgAgADEAMQAAUnVuZVNjYXBlIFBsYWluIDExAABSAGUAZwB1AGwAYQByAABSZWd1bGFyAABSAHUAbgBlAFMAYwBhAHAAZQAgAFAAbABhAGkAbgAgADEAMQAAUnVuZVNjYXBlIFBsYWluIDExAABSAHUAbgBlAFMAYwBhAHAAZQAgAFAAbABhAGkAbgAgADEAMQAAUnVuZVNjYXBlIFBsYWluIDExAABWAGUAcgBzAGkAbwBuACAAMQAuADEAMAAzAABWZXJzaW9uIDEuMTAzAABSAHUAbgBlAFMAYwBhAHAAZQAtAFAAbABhAGkAbgAtADEAMQAAUnVuZVNjYXBlLVBsYWluLTExAABSAHUAbgBlAFMAYwBhAHAAZQAgAGkAcwAgAGEAIAByAGUAZwBpAHMAdABlAHIAZQBkACAAdAByAGEAZABlAG0AYQByAGsAIABvAGYAIABKAGEAZwBlAHgAIABMAHQAZAAuAABSdW5lU2NhcGUgaXMgYSByZWdpc3RlcmVkIHRyYWRlbWFyayBvZiBKYWdleCBMdGQuAABKAGEAZwBlAHgAIABMAHQAZAAuAABKYWdleCBMdGQuAABKAGEAZwBlAHgAIABMAHQAZAAuAABKYWdleCBMdGQuAABGAHIAbwBtACAATwBsAGQAIABTAGMAaABvAG8AbAAgAFIAdQBuAGUAUwBjAGEAcABlACwAIABhACAAZgBhAG4AdABhAHMAeQAgAE0ATQBPAFIAUABHAABGcm9tIE9sZCBTY2hvb2wgUnVuZVNjYXBlLCBhIGZhbnRhc3kgTU1PUlBHAABoAHQAdABwADoALwAvAHIAdQBuAGUAcwB0AGEAcgAuAG8AcgBnAABodHRwOi8vcnVuZXN0YXIub3JnAABoAHQAdABwADoALwAvAG8AbABkAHMAYwBoAG8AbwBsAC4AcgB1AG4AZQBzAGMAYQBwAGUALgBjAG8AbQAAaHR0cDovL29sZHNjaG9vbC5ydW5lc2NhcGUuY29tAABQAHUAYgBsAGkAYwAgAEQAbwBtAGEAaQBuAABQdWJsaWMgRG9tYWluAAAAAAADAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf//AAAAAAABAAAAANvMv30AAAAA3KZuYAAAAADcpm78) format('truetype');font-display:swap}
+/* Shopping list and tools: big readable rows, the coins as the game shows them, the ACQUIRE task to copy */
+.sl-modal .modal-body{gap:12px}
+.sl-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sl-count{font-size:.92rem;color:var(--muted)}
+.sl-count b{color:var(--text);font-size:1.05rem}
+.sl-gp-box{display:flex;align-items:center;gap:12px;padding:5px 14px 5px 12px;border-radius:10px;background:linear-gradient(#17181c,#0e0f12);
+  border:1px solid rgba(207,168,83,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 0 18px rgba(207,168,83,.08)}
+.sl-gp-l{font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.gp{display:inline-flex;align-items:center;gap:4px}
+.gp img{width:34px;height:30px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+.gp-amt{font:400 32px/1 'RuneScape Small',Verdana,sans-serif;color:#ffff00;text-shadow:2px 2px 0 #000;-webkit-font-smoothing:none;font-smooth:never}
+.gp-amt.k{color:#ffffff}
+.gp-amt.m{color:#00ff80}
+.sl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sl-row{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 10px;border-radius:9px;background:var(--card);border:1px solid var(--border-soft);
+  transition:border-color .15s,background .15s}
+.sl-row:hover{border-color:rgba(207,168,83,.4);background:var(--card-hover)}
+.sl-ic{width:30px;height:30px;flex:none;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 1px rgba(0,0,0,.55))}
+.sl-txt{flex:1;min-width:0}
+.sl-name{font-size:.94rem;font-weight:700;color:var(--text);line-height:1.25}
+.sl-for{font-size:.76rem;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-qty{flex:none;font-size:1rem;font-weight:800;color:var(--gold-hi)}
+.sl-row.cant{border-style:dashed}
+.sl-row.cant .sl-qty{color:var(--muted)}
+.sl-h{display:flex;align-items:baseline;gap:10px;margin-top:4px;font-size:.8rem;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--gold)}
+.sl-h span{font-size:.78rem;font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
+.sl-bring{display:flex;flex-wrap:wrap;gap:6px}
+.sl-chip{padding:5px 11px;border-radius:999px;background:var(--card);border:1px solid var(--border);font-size:.84rem}
+.sl-empty{padding:18px;text-align:center;color:var(--muted);font-size:.92rem}
+.sl-code{border-radius:9px;background:#0d0e11;border:1px solid var(--border);padding:10px 12px}
+.sl-code-h{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:6px}
+.sl-code code{display:block;max-height:96px;overflow:auto;font:.8rem/1.55 Consolas,monospace;color:#cfd6e0;word-break:break-all}
+.sl-tools-btn{margin-right:auto;display:inline-flex;align-items:center;gap:7px}
+.sl-tools-btn img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}
+.sl-n{min-width:20px;padding:0 6px;border-radius:999px;background:var(--gold-soft);color:var(--gold-hi);font-size:.76rem;line-height:1.5}
+@media (max-width:820px){ .sl-list{grid-template-columns:1fr} }
 
 /* Context menu, tooltip, toasts */
 .ctx{position:fixed;z-index:1200;background:#17191e;border:1px solid var(--border);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.6);min-width:200px;padding:4px;display:none}
@@ -569,7 +610,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:11">v1.50</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:28">v1.51</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -692,7 +733,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </div></div>
 <div class="modal-backdrop modal-hidden" id="xpfModal"><div class="lamp-tablet">
   <button class="lamp-x" data-close="xpfModal" title="Close"><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
-  <div class="lamp-head"><div class="lamp-heading">Show quests that give XP in...</div><div class="lamp-sub"><span>Quest XP and lamps for that skill</span><span class="dot"></span><span>number: quests left</span></div></div>
+  <div class="lamp-head"><div class="lamp-heading">Show quests that give XP in...</div><div class="lamp-sub"><span>Quest XP and lamps for that skill</span><span class="dot"></span><span>Number on a skill = quests left</span></div></div>
   <div class="lamp-grid" id="xpfGrid"></div>
   <div class="xpf-opts" id="xpfOpts"></div>
   <div class="lamp-preview" id="xpfPreview"></div>
@@ -761,8 +802,16 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </div></div>
 
 <!-- Shopping list -->
-<div class="modal-backdrop modal-hidden" id="shopModal"><div class="modal wide">
-  <div class="modal-head"><div><h3>Shopping list</h3><div class="sub">Everything the current task list needs, from the first task to the last.</div></div><button class="modal-x" data-close="shopModal"></button></div>
+<div class="modal-backdrop modal-hidden" id="shopModal"><div class="modal wide sl-modal">
+  <div class="modal-head"><div><h3>Shopping list</h3><div class="sub">Everything the list needs, as one ACQUIRE task. Tools have their own list: they're gathered once and kept.</div></div><button class="modal-x" data-close="shopModal"></button></div>
+  <div class="modal-body" id="shopBody"></div>
+  <div class="modal-actions"><button class="btn btn-ghost sl-tools-btn" id="shopToolsBtn"></button><button class="btn btn-ghost" data-close="shopModal">Close</button><button class="btn" id="shopCopy">Copy</button></div>
+</div></div>
+<div class="modal-backdrop modal-hidden" id="toolsModal"><div class="modal wide sl-modal">
+  <div class="modal-head"><div><h3>Tools</h3><div class="sub">Gathered once and kept, so copying them is optional.</div></div><button class="modal-x" data-close="toolsModal"></button></div>
+  <div class="modal-body" id="toolsBody"></div>
+  <div class="modal-actions"><button class="btn btn-ghost" id="toolsBack">Back</button><button class="btn" id="toolsCopy">Copy</button></div>
+</div></div><button class="modal-x" data-close="shopModal"></button></div>
   <div class="modal-body" id="shopBody"></div>
   <div class="modal-actions"><button class="btn btn-ghost" data-close="shopModal">Close</button><button class="btn" id="shopCopy">Copy as text</button></div>
 </div></div>
@@ -7055,67 +7104,86 @@ function buildShoppingList(){
   upgrades.sort((x, y) => x.skill.localeCompare(y.skill) || (y.now ? 1 : 0) - (x.now ? 1 : 0) || x.lvl - y.lvl);
   return {questItems:[...questItems.values()], questRows, gear, supplies:[...supplies.values()], tools:[...tools.entries()], upgrades};
 }
+/* The shopping list: every item the task list needs as one ACQUIRE task (each item with min = max = the
+   amount, so the backend gathers it only if the bank holds less), and the coins it needs. Tools are a
+   list of their own: they are gathered once and kept, so copying them is optional. */
+const COIN_STACKS = [[10000, 'Coins_10000'], [1000, 'Coins_1000'], [250, 'Coins_250'], [100, 'Coins_100'], [25, 'Coins_25'],
+  [5, 'Coins_5'], [4, 'Coins_4'], [3, 'Coins_3'], [2, 'Coins_2'], [1, 'Coins_1']];
+/* coins the way the game shows a stack: the stack sprite for the amount, yellow up to 99,999, white K from
+   100K, green M from 10M */
+function gpHtml(n){
+  n = Math.max(0, Math.round(n));
+  const [cls, txt] = n >= 1e7 ? ['m', Math.floor(n / 1e6) + 'M'] : n >= 1e5 ? ['k', Math.floor(n / 1e3) + 'K'] : ['', String(n)];
+  const img = (COIN_STACKS.find(([v]) => n >= v) || COIN_STACKS[COIN_STACKS.length - 1])[1];
+  return `<span class="gp" title="${n.toLocaleString()} coins"><img src="${spriteUrl(img)}" alt="Coins"><span class="gp-amt ${cls}">${txt}</span></span>`;
+}
+const wikiName = n => ACQUIRE_AS[n] || n;
+const itemIc = n => `<img class="sl-ic" src="${spriteUrl(wikiName(n).replace(/ /g, '_'))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const forList = q => q.length > 2 ? `${q.slice(0, 2).join(', ')} +${q.length - 2} more` : q.join(', ');
+const slRow = (n, note, qty, cls) => `<div class="sl-row${cls ? ' ' + cls : ''}">${itemIc(n)}<div class="sl-txt"><div class="sl-name">${esc(n)}</div>${note ? `<div class="sl-for" title="${esc(note)}">${esc(note)}</div>` : ''}</div>${qty ? `<div class="sl-qty">${qty}</div>` : ''}</div>`;
+const acqString = list => list.length ? 'ACQUIRE:' + list.map(x => `${acquireName(x.name)},${x.qty}-${x.qty}`).join('&') : '';
+let shopData = null;
 function openShopping(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
   const L = buildShoppingList();
-  const fmtQ = n => Math.ceil(n).toLocaleString();
-  const byName = (a, b) => a.name === 'Coins' ? -1 : b.name === 'Coins' ? 1 : a.name.localeCompare(b.name);
-  const consumables = L.questItems.filter(x => !x.tool).sort(byName);
-  const qtools = L.questItems.filter(x => x.tool).sort(byName);
-  const sup = L.supplies.filter(x => x.qty >= 0.5).sort((a, b) => a.name.localeCompare(b.name));
-  const extraTools = L.tools.filter(([n]) => !L.upgrades.some(u => u.name === n || u.name.endsWith(' ' + n.toLowerCase())));
-  const row = (qty, name, note, tag) => `<div class="shop-row"><span class="shop-qty">${qty}</span><span class="shop-name">${esc(name)}${tag ? `<span class="shop-tag">${tag}</span>` : ''}</span><span class="shop-note" title="${esc(note)}">${esc(note)}</span></div>`;
-  const forQ = q => q.length > 3 ? `${q.slice(0, 3).join(', ')} +${q.length - 3} more` : q.join(', ');
-  const iron = settings.mode === 'iron';
-  let html = `<div class="shop-summary">
-      <div class="metric"><div class="m-label">Quests</div><div class="m-new">${L.questRows.length}</div></div>
-      <div class="metric"><div class="m-label">Quest items</div><div class="m-new">${consumables.length + qtools.length}</div></div>
-      <div class="metric"><div class="m-label">Skilling supplies</div><div class="m-new">${sup.length}</div></div>
-      <div class="metric"><div class="m-label">Tools and upgrades</div><div class="m-new">${extraTools.length + L.upgrades.length}</div></div>
-    </div>`;
-  html += `<div class="shop-section"><div class="shop-h">Quest items<span>${L.questRows.length} quest${L.questRows.length === 1 ? '' : 's'} not yet done in this list</span></div>`;
-  if(!L.questRows.length) html += '<div class="desc">No quests in the list.</div>';
-  else {
-    const acqTag = x => settings.mode === 'iron' && settings.acquire && ACQUIRE_ITEMS[x.name] ? 'ACQUIRE' : '';
-    html += `<div class="shop-list">${consumables.map(x => row(fmtQ(x.qty), x.name, forQ(x.quests), acqTag(x))).join('') || '<div class="desc">No consumable items.</div>'}</div>`;
-    if(qtools.length) html += `<div class="shop-sub">Tools and equipment (one of each)</div><div class="shop-list">${qtools.map(x => row(fmtQ(x.qty), x.name, forQ(x.quests), 'KEEP')).join('')}</div>`;
-    if(L.gear.length) html += `<div class="shop-sub">Also bring</div><div class="shop-list">${L.gear.map(g => row('', g.text, g.quest)).join('')}</div>`;
-    html += `<details class="chg-group shop-detail"><summary><span class="dot"></span>Items by quest<span class="cnt">${L.questRows.length}</span></summary><div class="chg-list shop-byq">${
-      L.questRows.map(q => `<div class="shop-q"><b>${esc(q.name)}</b><span>${q.items.length ? q.items.map(it => `${it.qty > 1 ? it.qty.toLocaleString() + ' x ' : ''}${esc(it.name)}`).join(', ') : 'No items'}${q.gear ? `; bring: ${esc(q.gear)}` : ''}</span></div>`).join('')}</div></details>`;
-  }
-  html += `</div><div class="shop-section"><div class="shop-h">Skilling supplies<span>${iron ? 'Ironman: gather or make these; gp-free methods need none' : 'Estimated from the XP each training task covers'}</span></div>`;
-  html += sup.length ? `<div class="shop-list">${sup.map(x => row(fmtQ(x.qty), x.name, [...x.src].join(', '))).join('')}</div>`
-    : '<div class="desc">The training in this list needs no supplies (gp-free methods, or no training).</div>';
-  if(extraTools.length || L.upgrades.length){
-    html += `<div class="shop-sub">Tools and upgrades</div><div class="shop-list">${
-      L.upgrades.map(u => row(u.now ? 'now' : `at ${u.lvl}`, u.name, `${SKILL_LABEL(u.skill)} ${u.now ? '(current level)' : 'upgrade'}`, 'KEEP')).join('')
-      + extraTools.map(([n, src]) => row('1', n, src, 'KEEP')).join('')}</div>`;
-  }
-  html += `<div class="desc shop-foot">Quest items come from each quest's wiki "Items required" list (items handed out during the quest are left out). Supply amounts are estimates from XP per action, rounded up.</div></div>`;
+  const items = new Map();
+  let coins = 0;
+  const add = (name, qty, why) => {
+    if(name === 'Coins'){ coins += qty; return; }
+    const it = items.get(name) || {name, qty:0, why:[]};
+    it.qty += qty;
+    why.forEach(w => { if(!it.why.includes(w)) it.why.push(w); });
+    items.set(name, it);
+  };
+  L.questItems.filter(x => !x.tool).forEach(x => add(x.name, x.qty, x.quests));
+  L.supplies.filter(x => x.qty >= 0.5).forEach(x => add(x.name, x.qty, [...x.src]));
+  const all = [...items.values()].map(x => Object.assign(x, {qty:Math.ceil(x.qty)})).sort((p, q) => p.name.localeCompare(q.name));
+  const can = all.filter(x => ACQUIRE_ITEMS[x.name]), cant = all.filter(x => !ACQUIRE_ITEMS[x.name]);
+  coins += all.reduce((t, x) => t + (SHOP_PRICE[x.name] || 0) * x.qty, 0);
+  /* tools: quest tools, skilling tools and the tool upgrades the levels in the list reach */
+  const tools = new Map();
+  L.questItems.filter(x => x.tool).forEach(x => tools.set(x.name, {name:x.name, qty:1, note:`For ${forList(x.quests)}`}));
+  L.upgrades.forEach(u => { if(!tools.has(u.name)) tools.set(u.name, {name:u.name, qty:1, note:`${SKILL_LABEL(u.skill)} ${u.now ? '(your level now)' : `at ${u.lvl}`}`}); });
+  L.tools.forEach(([n, src]) => { if(!tools.has(n) && !L.upgrades.some(u => u.name.endsWith(' ' + n.toLowerCase()))) tools.set(n, {name:n, qty:1, note:src}); });
+  const toolList = [...tools.values()];
+  const toolCoins = toolList.reduce((t, x) => t + (SHOP_PRICE[x.name] || 0), 0);
+  shopData = {acq:acqString(can), n:can.length, tools:toolList, toolAcq:acqString(toolList.filter(x => ACQUIRE_ITEMS[x.name] || ACQUIRE_ITEMS[GENERIC_TOOL[x.name]] || ACQUIRE_AS[x.name])), toolCoins};
+  let html = `<div class="sl-top"><div class="sl-count"><b>${can.length}</b> item${can.length === 1 ? '' : 's'} to gather${cant.length ? `, <b>${cant.length}</b> to get yourself` : ''}</div>`
+    + (coins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(coins)}</div>` : '') + '</div>';
+  if(!all.length) html += '<div class="sl-empty">Nothing to gather: the tasks in this list need no items.</div>';
+  if(can.length) html += `<div class="sl-list">${can.map(x => slRow(x.name, forList(x.why), '\u00d7 ' + x.qty.toLocaleString())).join('')}</div>`;
+  if(cant.length) html += `<div class="sl-h">Get these yourself<span>ACQUIRE can't gather them, so they're not in the copy</span></div>`
+    + `<div class="sl-list">${cant.map(x => slRow(x.name, forList(x.why), '\u00d7 ' + x.qty.toLocaleString(), 'cant')).join('')}</div>`;
+  if(L.gear.length) html += `<div class="sl-h">Also bring</div><div class="sl-bring">${L.gear.map(g => `<span class="sl-chip" title="${esc(g.quest)}">${esc(g.text)}</span>`).join('')}</div>`;
+  if(shopData.acq) html += `<div class="sl-code"><div class="sl-code-h">Copy copies this ACQUIRE task</div><code>${esc(shopData.acq)}</code></div>`;
   $('#shopBody').innerHTML = html;
-  $('#shopBody').dataset.text = shoppingText(L, consumables, qtools, sup, extraTools);
+  $('#shopToolsBtn').innerHTML = `<img src="${spriteUrl('Hammer')}" alt="">Tools <span class="sl-n">${toolList.length}</span>`;
+  $('#shopToolsBtn').disabled = !toolList.length;
+  $('#shopCopy').disabled = !shopData.acq;
   openModal('#shopModal');
 }
-function shoppingText(L, consumables, qtools, sup, extraTools){
-  const lines = ['QUEST ITEMS'];
-  consumables.forEach(x => lines.push(`${Math.ceil(x.qty)} x ${x.name}`));
-  if(qtools.length){ lines.push('', 'QUEST TOOLS (one of each)'); qtools.forEach(x => lines.push(x.name)); }
-  if(L.gear.length){ lines.push('', 'ALSO BRING'); L.gear.forEach(g => lines.push(`${g.text} (${g.quest})`)); }
-  lines.push('', 'SKILLING SUPPLIES');
-  sup.forEach(x => lines.push(`${Math.ceil(x.qty)} x ${x.name}`));
-  if(extraTools.length || L.upgrades.length){
-    lines.push('', 'SKILLING TOOLS AND UPGRADES');
-    L.upgrades.forEach(u => lines.push(`${u.name} (${SKILL_LABEL(u.skill)} ${u.now ? 'now' : u.lvl})`));
-    extraTools.forEach(([n]) => lines.push(n));
-  }
-  return lines.join('\n');
+function openShopTools(){
+  if(!shopData) return;
+  const T = shopData.tools;
+  let html = `<div class="sl-top"><div class="sl-count"><b>${T.length}</b> tool${T.length === 1 ? '' : 's'}: gathered once and kept</div>`
+    + (shopData.toolCoins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(shopData.toolCoins)}</div>` : '') + '</div>';
+  html += `<div class="sl-list">${T.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
+  if(shopData.toolAcq) html += `<div class="sl-code"><div class="sl-code-h">Copy copies this ACQUIRE task</div><code>${esc(shopData.toolAcq)}</code></div>`;
+  $('#toolsBody').innerHTML = html;
+  $('#toolsCopy').disabled = !shopData.toolAcq;
+  closeModal('#shopModal');
+  openModal('#toolsModal');
+}
+function copyText(v, msg){
+  const done = () => toast(msg);
+  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(done)
+    .catch(() => { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); });
 }
 $('#shopBtn').addEventListener('click', openShopping);
-$('#shopCopy').addEventListener('click', () => {
-  const v = $('#shopBody').dataset.text || '';
-  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Shopping list copied'))
-    .catch(() => { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Shopping list copied'); });
-});
+$('#shopCopy').addEventListener('click', () => { if(shopData && shopData.acq) copyText(shopData.acq, `Copied: ACQUIRE task for ${shopData.n} item${shopData.n === 1 ? '' : 's'}`); });
+$('#shopToolsBtn').addEventListener('click', openShopTools);
+$('#toolsBack').addEventListener('click', () => { closeModal('#toolsModal'); openModal('#shopModal'); });
+$('#toolsCopy').addEventListener('click', () => { if(shopData && shopData.toolAcq) copyText(shopData.toolAcq, 'Copied: ACQUIRE task for the tools'); });
 
 
 /* ---------------- Shuffle ----------------

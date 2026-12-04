@@ -2002,67 +2002,86 @@ function buildShoppingList(){
   upgrades.sort((x, y) => x.skill.localeCompare(y.skill) || (y.now ? 1 : 0) - (x.now ? 1 : 0) || x.lvl - y.lvl);
   return {questItems:[...questItems.values()], questRows, gear, supplies:[...supplies.values()], tools:[...tools.entries()], upgrades};
 }
+/* The shopping list: every item the task list needs as one ACQUIRE task (each item with min = max = the
+   amount, so the backend gathers it only if the bank holds less), and the coins it needs. Tools are a
+   list of their own: they are gathered once and kept, so copying them is optional. */
+const COIN_STACKS = [[10000, 'Coins_10000'], [1000, 'Coins_1000'], [250, 'Coins_250'], [100, 'Coins_100'], [25, 'Coins_25'],
+  [5, 'Coins_5'], [4, 'Coins_4'], [3, 'Coins_3'], [2, 'Coins_2'], [1, 'Coins_1']];
+/* coins the way the game shows a stack: the stack sprite for the amount, yellow up to 99,999, white K from
+   100K, green M from 10M */
+function gpHtml(n){
+  n = Math.max(0, Math.round(n));
+  const [cls, txt] = n >= 1e7 ? ['m', Math.floor(n / 1e6) + 'M'] : n >= 1e5 ? ['k', Math.floor(n / 1e3) + 'K'] : ['', String(n)];
+  const img = (COIN_STACKS.find(([v]) => n >= v) || COIN_STACKS[COIN_STACKS.length - 1])[1];
+  return `<span class="gp" title="${n.toLocaleString()} coins"><img src="${spriteUrl(img)}" alt="Coins"><span class="gp-amt ${cls}">${txt}</span></span>`;
+}
+const wikiName = n => ACQUIRE_AS[n] || n;
+const itemIc = n => `<img class="sl-ic" src="${spriteUrl(wikiName(n).replace(/ /g, '_'))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const forList = q => q.length > 2 ? `${q.slice(0, 2).join(', ')} +${q.length - 2} more` : q.join(', ');
+const slRow = (n, note, qty, cls) => `<div class="sl-row${cls ? ' ' + cls : ''}">${itemIc(n)}<div class="sl-txt"><div class="sl-name">${esc(n)}</div>${note ? `<div class="sl-for" title="${esc(note)}">${esc(note)}</div>` : ''}</div>${qty ? `<div class="sl-qty">${qty}</div>` : ''}</div>`;
+const acqString = list => list.length ? 'ACQUIRE:' + list.map(x => `${acquireName(x.name)},${x.qty}-${x.qty}`).join('&') : '';
+let shopData = null;
 function openShopping(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
   const L = buildShoppingList();
-  const fmtQ = n => Math.ceil(n).toLocaleString();
-  const byName = (a, b) => a.name === 'Coins' ? -1 : b.name === 'Coins' ? 1 : a.name.localeCompare(b.name);
-  const consumables = L.questItems.filter(x => !x.tool).sort(byName);
-  const qtools = L.questItems.filter(x => x.tool).sort(byName);
-  const sup = L.supplies.filter(x => x.qty >= 0.5).sort((a, b) => a.name.localeCompare(b.name));
-  const extraTools = L.tools.filter(([n]) => !L.upgrades.some(u => u.name === n || u.name.endsWith(' ' + n.toLowerCase())));
-  const row = (qty, name, note, tag) => `<div class="shop-row"><span class="shop-qty">${qty}</span><span class="shop-name">${esc(name)}${tag ? `<span class="shop-tag">${tag}</span>` : ''}</span><span class="shop-note" title="${esc(note)}">${esc(note)}</span></div>`;
-  const forQ = q => q.length > 3 ? `${q.slice(0, 3).join(', ')} +${q.length - 3} more` : q.join(', ');
-  const iron = settings.mode === 'iron';
-  let html = `<div class="shop-summary">
-      <div class="metric"><div class="m-label">Quests</div><div class="m-new">${L.questRows.length}</div></div>
-      <div class="metric"><div class="m-label">Quest items</div><div class="m-new">${consumables.length + qtools.length}</div></div>
-      <div class="metric"><div class="m-label">Skilling supplies</div><div class="m-new">${sup.length}</div></div>
-      <div class="metric"><div class="m-label">Tools and upgrades</div><div class="m-new">${extraTools.length + L.upgrades.length}</div></div>
-    </div>`;
-  html += `<div class="shop-section"><div class="shop-h">Quest items<span>${L.questRows.length} quest${L.questRows.length === 1 ? '' : 's'} not yet done in this list</span></div>`;
-  if(!L.questRows.length) html += '<div class="desc">No quests in the list.</div>';
-  else {
-    const acqTag = x => settings.mode === 'iron' && settings.acquire && ACQUIRE_ITEMS[x.name] ? 'ACQUIRE' : '';
-    html += `<div class="shop-list">${consumables.map(x => row(fmtQ(x.qty), x.name, forQ(x.quests), acqTag(x))).join('') || '<div class="desc">No consumable items.</div>'}</div>`;
-    if(qtools.length) html += `<div class="shop-sub">Tools and equipment (one of each)</div><div class="shop-list">${qtools.map(x => row(fmtQ(x.qty), x.name, forQ(x.quests), 'KEEP')).join('')}</div>`;
-    if(L.gear.length) html += `<div class="shop-sub">Also bring</div><div class="shop-list">${L.gear.map(g => row('', g.text, g.quest)).join('')}</div>`;
-    html += `<details class="chg-group shop-detail"><summary><span class="dot"></span>Items by quest<span class="cnt">${L.questRows.length}</span></summary><div class="chg-list shop-byq">${
-      L.questRows.map(q => `<div class="shop-q"><b>${esc(q.name)}</b><span>${q.items.length ? q.items.map(it => `${it.qty > 1 ? it.qty.toLocaleString() + ' x ' : ''}${esc(it.name)}`).join(', ') : 'No items'}${q.gear ? `; bring: ${esc(q.gear)}` : ''}</span></div>`).join('')}</div></details>`;
-  }
-  html += `</div><div class="shop-section"><div class="shop-h">Skilling supplies<span>${iron ? 'Ironman: gather or make these; gp-free methods need none' : 'Estimated from the XP each training task covers'}</span></div>`;
-  html += sup.length ? `<div class="shop-list">${sup.map(x => row(fmtQ(x.qty), x.name, [...x.src].join(', '))).join('')}</div>`
-    : '<div class="desc">The training in this list needs no supplies (gp-free methods, or no training).</div>';
-  if(extraTools.length || L.upgrades.length){
-    html += `<div class="shop-sub">Tools and upgrades</div><div class="shop-list">${
-      L.upgrades.map(u => row(u.now ? 'now' : `at ${u.lvl}`, u.name, `${SKILL_LABEL(u.skill)} ${u.now ? '(current level)' : 'upgrade'}`, 'KEEP')).join('')
-      + extraTools.map(([n, src]) => row('1', n, src, 'KEEP')).join('')}</div>`;
-  }
-  html += `<div class="desc shop-foot">Quest items come from each quest's wiki "Items required" list (items handed out during the quest are left out). Supply amounts are estimates from XP per action, rounded up.</div></div>`;
+  const items = new Map();
+  let coins = 0;
+  const add = (name, qty, why) => {
+    if(name === 'Coins'){ coins += qty; return; }
+    const it = items.get(name) || {name, qty:0, why:[]};
+    it.qty += qty;
+    why.forEach(w => { if(!it.why.includes(w)) it.why.push(w); });
+    items.set(name, it);
+  };
+  L.questItems.filter(x => !x.tool).forEach(x => add(x.name, x.qty, x.quests));
+  L.supplies.filter(x => x.qty >= 0.5).forEach(x => add(x.name, x.qty, [...x.src]));
+  const all = [...items.values()].map(x => Object.assign(x, {qty:Math.ceil(x.qty)})).sort((p, q) => p.name.localeCompare(q.name));
+  const can = all.filter(x => ACQUIRE_ITEMS[x.name]), cant = all.filter(x => !ACQUIRE_ITEMS[x.name]);
+  coins += all.reduce((t, x) => t + (SHOP_PRICE[x.name] || 0) * x.qty, 0);
+  /* tools: quest tools, skilling tools and the tool upgrades the levels in the list reach */
+  const tools = new Map();
+  L.questItems.filter(x => x.tool).forEach(x => tools.set(x.name, {name:x.name, qty:1, note:`For ${forList(x.quests)}`}));
+  L.upgrades.forEach(u => { if(!tools.has(u.name)) tools.set(u.name, {name:u.name, qty:1, note:`${SKILL_LABEL(u.skill)} ${u.now ? '(your level now)' : `at ${u.lvl}`}`}); });
+  L.tools.forEach(([n, src]) => { if(!tools.has(n) && !L.upgrades.some(u => u.name.endsWith(' ' + n.toLowerCase()))) tools.set(n, {name:n, qty:1, note:src}); });
+  const toolList = [...tools.values()];
+  const toolCoins = toolList.reduce((t, x) => t + (SHOP_PRICE[x.name] || 0), 0);
+  shopData = {acq:acqString(can), n:can.length, tools:toolList, toolAcq:acqString(toolList.filter(x => ACQUIRE_ITEMS[x.name] || ACQUIRE_ITEMS[GENERIC_TOOL[x.name]] || ACQUIRE_AS[x.name])), toolCoins};
+  let html = `<div class="sl-top"><div class="sl-count"><b>${can.length}</b> item${can.length === 1 ? '' : 's'} to gather${cant.length ? `, <b>${cant.length}</b> to get yourself` : ''}</div>`
+    + (coins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(coins)}</div>` : '') + '</div>';
+  if(!all.length) html += '<div class="sl-empty">Nothing to gather: the tasks in this list need no items.</div>';
+  if(can.length) html += `<div class="sl-list">${can.map(x => slRow(x.name, forList(x.why), '\u00d7 ' + x.qty.toLocaleString())).join('')}</div>`;
+  if(cant.length) html += `<div class="sl-h">Get these yourself<span>ACQUIRE can't gather them, so they're not in the copy</span></div>`
+    + `<div class="sl-list">${cant.map(x => slRow(x.name, forList(x.why), '\u00d7 ' + x.qty.toLocaleString(), 'cant')).join('')}</div>`;
+  if(L.gear.length) html += `<div class="sl-h">Also bring</div><div class="sl-bring">${L.gear.map(g => `<span class="sl-chip" title="${esc(g.quest)}">${esc(g.text)}</span>`).join('')}</div>`;
+  if(shopData.acq) html += `<div class="sl-code"><div class="sl-code-h">Copy copies this ACQUIRE task</div><code>${esc(shopData.acq)}</code></div>`;
   $('#shopBody').innerHTML = html;
-  $('#shopBody').dataset.text = shoppingText(L, consumables, qtools, sup, extraTools);
+  $('#shopToolsBtn').innerHTML = `<img src="${spriteUrl('Hammer')}" alt="">Tools <span class="sl-n">${toolList.length}</span>`;
+  $('#shopToolsBtn').disabled = !toolList.length;
+  $('#shopCopy').disabled = !shopData.acq;
   openModal('#shopModal');
 }
-function shoppingText(L, consumables, qtools, sup, extraTools){
-  const lines = ['QUEST ITEMS'];
-  consumables.forEach(x => lines.push(`${Math.ceil(x.qty)} x ${x.name}`));
-  if(qtools.length){ lines.push('', 'QUEST TOOLS (one of each)'); qtools.forEach(x => lines.push(x.name)); }
-  if(L.gear.length){ lines.push('', 'ALSO BRING'); L.gear.forEach(g => lines.push(`${g.text} (${g.quest})`)); }
-  lines.push('', 'SKILLING SUPPLIES');
-  sup.forEach(x => lines.push(`${Math.ceil(x.qty)} x ${x.name}`));
-  if(extraTools.length || L.upgrades.length){
-    lines.push('', 'SKILLING TOOLS AND UPGRADES');
-    L.upgrades.forEach(u => lines.push(`${u.name} (${SKILL_LABEL(u.skill)} ${u.now ? 'now' : u.lvl})`));
-    extraTools.forEach(([n]) => lines.push(n));
-  }
-  return lines.join('\n');
+function openShopTools(){
+  if(!shopData) return;
+  const T = shopData.tools;
+  let html = `<div class="sl-top"><div class="sl-count"><b>${T.length}</b> tool${T.length === 1 ? '' : 's'}: gathered once and kept</div>`
+    + (shopData.toolCoins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(shopData.toolCoins)}</div>` : '') + '</div>';
+  html += `<div class="sl-list">${T.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
+  if(shopData.toolAcq) html += `<div class="sl-code"><div class="sl-code-h">Copy copies this ACQUIRE task</div><code>${esc(shopData.toolAcq)}</code></div>`;
+  $('#toolsBody').innerHTML = html;
+  $('#toolsCopy').disabled = !shopData.toolAcq;
+  closeModal('#shopModal');
+  openModal('#toolsModal');
+}
+function copyText(v, msg){
+  const done = () => toast(msg);
+  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(done)
+    .catch(() => { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); });
 }
 $('#shopBtn').addEventListener('click', openShopping);
-$('#shopCopy').addEventListener('click', () => {
-  const v = $('#shopBody').dataset.text || '';
-  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Shopping list copied'))
-    .catch(() => { const ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Shopping list copied'); });
-});
+$('#shopCopy').addEventListener('click', () => { if(shopData && shopData.acq) copyText(shopData.acq, `Copied: ACQUIRE task for ${shopData.n} item${shopData.n === 1 ? '' : 's'}`); });
+$('#shopToolsBtn').addEventListener('click', openShopTools);
+$('#toolsBack').addEventListener('click', () => { closeModal('#toolsModal'); openModal('#shopModal'); });
+$('#toolsCopy').addEventListener('click', () => { if(shopData && shopData.toolAcq) copyText(shopData.toolAcq, 'Copied: ACQUIRE task for the tools'); });
 
 
 /* ---------------- Shuffle ----------------
