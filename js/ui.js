@@ -1252,7 +1252,8 @@ function spread(list, start, recent){
     if(w === list) break;
     list = finishPlan(w, start, opts(), settings.acquire);
   }
-  return list;
+  /* no run of one skill (coin Thieving included) past the Max task */
+  return breakRuns(list, start, opts());
 }
 /* Max task changed: the list follows it at once. Training tasks longer than the new Max task are split
    (splitLong), the other skills are woven between the pieces (Alternate training skills on; the opener
@@ -1263,12 +1264,13 @@ function applyCap(){
   const start = startState(), o = opts();
   let list = splitLong(tasks, start, o);
   const n = list.splitCount || 0;
-  if(!n){ renderAll(); return; }
   list = list.slice();
   /* finished like a new plan (gathers and coin tasks made again, training made unneeded removed); the
      weave is kept only when it leaves nothing more unmet than the plain split */
   const fin = l => finishPlan(l, start, o, settings.mode === 'iron' && settings.acquire);
-  const plain = fin(list), issues = l => simulate(l, start, o).issues;
+  const issues = l => simulate(l, start, o).issues;
+  if(n){
+  const plain = fin(list);
   list = plain;
   if(settings.spread){
     const h = openerEnd(list), head = list.slice(0, h + 1);
@@ -1283,11 +1285,15 @@ function applyCap(){
     if(issues(f) > issues(list)) break;
     list = f;
   }
+  }
+  /* runs of one skill back to back are broken up too (breakRuns) */
+  list = breakRuns(list, start, o);
+  if(list.length === tasks.length && list.every((t, i) => t === tasks[i])){ renderAll(); return; }
   pushUndo();
   tasks = list;
   highlightIdx = -1;
   renderAll();
-  toast(`Max task ${fmtTime(settings.capMin)}: ${n} long training task${n === 1 ? '' : 's'} split${settings.spread ? ' and woven between other skills' : ''}. Undo (Ctrl+Z) puts the old list back.`, '', 5000);
+  toast(`Max task ${fmtTime(settings.capMin)}: ${n ? `${n} long training task${n === 1 ? '' : 's'} split, and ` : ''}other tasks woven between runs of one skill. Undo (Ctrl+Z) puts the old list back.`, '', 5000);
 }
 /* Add or remove the ironman ACQUIRE tasks on the current list */
 function refreshAcquires(on){

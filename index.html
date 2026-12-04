@@ -671,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 07:59">v1.73</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 08:05">v1.74</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -3625,6 +3625,62 @@ function splitLong(list, start, o){
     if(pieces.length > 1){ n++; pieces[pieces.length - 1].uid = t.uid; out.push(...pieces); } else out.push(t);
   });
   return n ? Object.assign(out, {splitCount:n}) : list;
+}
+
+/* Max task holds for a run of one skill too: training tasks of the same skill back to back (gathers
+   between them don't count) are one long stretch, so where a run would pass the Max task, the nearest
+   later task that can go there (another skill's training first, then any other task, with its gathers)
+   moves in between. A move is kept only when nothing becomes unmet or unneeded and the list stays about
+   as fast; a task never passes another of its own skill, and the opener never changes. */
+function breakRuns(list, start, o){
+  const cap = (o.capMin || 120) * 1.05 + 1;
+  const isAcq = t => /^ACQUIRE:/i.test(t.raw.trim());
+  let out = list.slice(), s = simulate(out, start, o);
+  const t0 = s.total, red = r => r.rows.filter(x => x.redundant).length;
+  const stuck = new Set(), started = Date.now();
+  let from = 0;
+  for(let guard = 0; guard < 600 && Date.now() - started < 6000; guard++){
+    /* the first task that takes a run of one skill past the Max task */
+    let k = -1, runSkill = null, runMin = 0;
+    for(let i = from; i < out.length; i++){
+      if(isAcq(out[i])) continue;
+      const r = s.rows[i], p = r.p;
+      if(levelTask(p) && !r.redundant && !out[i].hc){
+        if(p.skill === runSkill){
+          if(runMin + r.minutes > cap && !stuck.has(out[i])){ k = i; break; }
+          runMin += r.minutes;
+        } else { runSkill = p.skill; runMin = r.minutes; }
+      } else { runSkill = null; runMin = 0; }
+    }
+    if(k < 0) break;
+    let ins = k;
+    while(ins > 0 && isAcq(out[ins - 1])) ins--;
+    /* candidates after it: a task with the gathers right before it */
+    const cands = [];
+    for(let q = k + 1, n = 0; q < out.length && n < 40; q++){
+      if(isAcq(out[q])) continue;
+      n++;
+      const p = s.rows[q].p;
+      if(out[q].hc || p.kind === 'STARTER' || (levelTask(p) && p.skill === runSkill)) continue;
+      let q0 = q;
+      while(q0 > k + 1 && isAcq(out[q0 - 1])) q0--;
+      /* never past a task of its own skill */
+      if(p.skill && out.slice(ins, q0).some((t, j) => { const pp = s.rows[ins + j].p; return pp.skill === p.skill && levelTask(pp); })) continue;
+      cands.push({q0, q, train:levelTask(p)});
+    }
+    cands.sort((a, b) => (b.train - a.train) || (a.q - b.q));
+    let done = false;
+    for(const c of cands.slice(0, 4)){
+      const unit = out.slice(c.q0, c.q + 1);
+      const next = out.slice(0, ins).concat(unit, out.slice(ins, c.q0), out.slice(c.q + 1));
+      const s2 = simulate(next, start, o);
+      if(s2.issues <= s.issues && red(s2) <= red(s) && s2.total <= t0 * 1.02 + 5){
+        out = next; s = s2; from = ins; done = true; break;
+      }
+    }
+    if(!done){ stuck.add(out[k]); from = ins; }
+  }
+  return out;
 }
 
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
@@ -6662,7 +6718,8 @@ function spread(list, start, recent){
     if(w === list) break;
     list = finishPlan(w, start, opts(), settings.acquire);
   }
-  return list;
+  /* no run of one skill (coin Thieving included) past the Max task */
+  return breakRuns(list, start, opts());
 }
 /* Max task changed: the list follows it at once. Training tasks longer than the new Max task are split
    (splitLong), the other skills are woven between the pieces (Alternate training skills on; the opener
@@ -6673,12 +6730,13 @@ function applyCap(){
   const start = startState(), o = opts();
   let list = splitLong(tasks, start, o);
   const n = list.splitCount || 0;
-  if(!n){ renderAll(); return; }
   list = list.slice();
   /* finished like a new plan (gathers and coin tasks made again, training made unneeded removed); the
      weave is kept only when it leaves nothing more unmet than the plain split */
   const fin = l => finishPlan(l, start, o, settings.mode === 'iron' && settings.acquire);
-  const plain = fin(list), issues = l => simulate(l, start, o).issues;
+  const issues = l => simulate(l, start, o).issues;
+  if(n){
+  const plain = fin(list);
   list = plain;
   if(settings.spread){
     const h = openerEnd(list), head = list.slice(0, h + 1);
@@ -6693,11 +6751,15 @@ function applyCap(){
     if(issues(f) > issues(list)) break;
     list = f;
   }
+  }
+  /* runs of one skill back to back are broken up too (breakRuns) */
+  list = breakRuns(list, start, o);
+  if(list.length === tasks.length && list.every((t, i) => t === tasks[i])){ renderAll(); return; }
   pushUndo();
   tasks = list;
   highlightIdx = -1;
   renderAll();
-  toast(`Max task ${fmtTime(settings.capMin)}: ${n} long training task${n === 1 ? '' : 's'} split${settings.spread ? ' and woven between other skills' : ''}. Undo (Ctrl+Z) puts the old list back.`, '', 5000);
+  toast(`Max task ${fmtTime(settings.capMin)}: ${n ? `${n} long training task${n === 1 ? '' : 's'} split, and ` : ''}other tasks woven between runs of one skill. Undo (Ctrl+Z) puts the old list back.`, '', 5000);
 }
 /* Add or remove the ironman ACQUIRE tasks on the current list */
 function refreshAcquires(on){

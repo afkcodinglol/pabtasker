@@ -2083,6 +2083,62 @@ function splitLong(list, start, o){
   return n ? Object.assign(out, {splitCount:n}) : list;
 }
 
+/* Max task holds for a run of one skill too: training tasks of the same skill back to back (gathers
+   between them don't count) are one long stretch, so where a run would pass the Max task, the nearest
+   later task that can go there (another skill's training first, then any other task, with its gathers)
+   moves in between. A move is kept only when nothing becomes unmet or unneeded and the list stays about
+   as fast; a task never passes another of its own skill, and the opener never changes. */
+function breakRuns(list, start, o){
+  const cap = (o.capMin || 120) * 1.05 + 1;
+  const isAcq = t => /^ACQUIRE:/i.test(t.raw.trim());
+  let out = list.slice(), s = simulate(out, start, o);
+  const t0 = s.total, red = r => r.rows.filter(x => x.redundant).length;
+  const stuck = new Set(), started = Date.now();
+  let from = 0;
+  for(let guard = 0; guard < 600 && Date.now() - started < 6000; guard++){
+    /* the first task that takes a run of one skill past the Max task */
+    let k = -1, runSkill = null, runMin = 0;
+    for(let i = from; i < out.length; i++){
+      if(isAcq(out[i])) continue;
+      const r = s.rows[i], p = r.p;
+      if(levelTask(p) && !r.redundant && !out[i].hc){
+        if(p.skill === runSkill){
+          if(runMin + r.minutes > cap && !stuck.has(out[i])){ k = i; break; }
+          runMin += r.minutes;
+        } else { runSkill = p.skill; runMin = r.minutes; }
+      } else { runSkill = null; runMin = 0; }
+    }
+    if(k < 0) break;
+    let ins = k;
+    while(ins > 0 && isAcq(out[ins - 1])) ins--;
+    /* candidates after it: a task with the gathers right before it */
+    const cands = [];
+    for(let q = k + 1, n = 0; q < out.length && n < 40; q++){
+      if(isAcq(out[q])) continue;
+      n++;
+      const p = s.rows[q].p;
+      if(out[q].hc || p.kind === 'STARTER' || (levelTask(p) && p.skill === runSkill)) continue;
+      let q0 = q;
+      while(q0 > k + 1 && isAcq(out[q0 - 1])) q0--;
+      /* never past a task of its own skill */
+      if(p.skill && out.slice(ins, q0).some((t, j) => { const pp = s.rows[ins + j].p; return pp.skill === p.skill && levelTask(pp); })) continue;
+      cands.push({q0, q, train:levelTask(p)});
+    }
+    cands.sort((a, b) => (b.train - a.train) || (a.q - b.q));
+    let done = false;
+    for(const c of cands.slice(0, 4)){
+      const unit = out.slice(c.q0, c.q + 1);
+      const next = out.slice(0, ins).concat(unit, out.slice(ins, c.q0), out.slice(c.q + 1));
+      const s2 = simulate(next, start, o);
+      if(s2.issues <= s.issues && red(s2) <= red(s) && s2.total <= t0 * 1.02 + 5){
+        out = next; s = s2; from = ins; done = true; break;
+      }
+    }
+    if(!done){ stuck.add(out[k]); from = ins; }
+  }
+  return out;
+}
+
 /* Max task is a preference: training tasks of the same skill and method left back to back (nothing
    else could go between) become one task, up to a fifth over the Max task */
 function mergeRepeats(list, start, o){
