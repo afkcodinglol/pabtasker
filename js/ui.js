@@ -66,10 +66,6 @@ const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:tru
   /* Slayer combat XP, matched to the plugin's Slayer skiller settings (skill limits: -1 never trains it;
      the plugin caps Defence at 1 unless changed) */
   slayerCombat:true, slayerStyle:'MELEE', slayerLim:{ATTACK:99, STRENGTH:99, DEFENCE:1, RANGED:99, MAGIC:99}};
-/* How much training time a quest must save, relative to its own time, to be done for XP */
-const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','DIARY:ARDOUGNE_EASY','QUEST:JUNGLE_POTION',
-  'QUEST:DORICS_QUEST','QUEST:THE_TOURIST_TRAP','QUEST:THE_DEPTHS_OF_DESPAIR','SKILL:AGILITY:25','SKILL:RUNECRAFTING:50',
-  'QUEST:THE_GRAND_TREE','QUEST:RECRUITMENT_DRIVE','QUEST:BIOHAZARD'];
 
 let settings = Object.assign({}, DEFAULTS);
 let tasks = [];
@@ -105,7 +101,8 @@ function load(){
       return;
     }
   }catch(e){}
-  tasks = SAMPLE.map(raw => ({raw, why:''}));
+  /* a first visit starts with an empty list */
+  tasks = [];
 }
 let saveTimer = null;
 function save(){
@@ -925,7 +922,6 @@ async function hsLookup(){
      level 3 skiller */
   const dx = snap.defence && snap.defence.experience;
   const def1 = ['def1', 'hp10'].includes(d.build) || (dx === 0 && !/lvl3/.test(d.build || '') && combatLevel(newState(lv)) > 3);
-  settings.hsName = d.displayName || name;
   settings.startLevels = lv;
   settings.startMode = Object.keys(lv).length ? 'custom' : 'fresh';
   const view = def1 && T.key === 'main' ? 'main+pure' : T.view;
@@ -2136,7 +2132,8 @@ function bind(){
     b.classList.add('busy'); b.querySelector('small').textContent = 'Planning...';
     setTimeout(() => { try{ planBase(g); } finally { renderBaseGoals(); } }, 30); });
   /* Hiscores lookup: Enter or Look up searches; a type click picks the type, and searches when a name is typed */
-  $('#hsName').value = settings.hsName || '';
+  /* the box starts empty on every visit (the last name looked up isn't filled in) */
+  $('#hsName').value = '';
   renderHs();
   $('#hsForm').addEventListener('submit', e => { e.preventDefault(); hsLookup(); });
   $('#hsTypes').addEventListener('click', e => { const b = e.target.closest('button[data-hs]'); if(!b) return;
