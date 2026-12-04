@@ -419,6 +419,17 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 @keyframes hsSpin{to{transform:rotate(360deg)}}
 .hs-search .btn:disabled{opacity:.6;cursor:wait}
 
+/* Slayer settings (Planner settings) */
+.slay-cfg{display:flex;flex-direction:column;gap:8px;margin-top:9px}
+.slay-cfg label{display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--muted)}
+.slay-cfg select,.slay-cfg input{background:#0d0e11;border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.8rem;padding:4px 6px;outline:none}
+.slay-cfg select:focus,.slay-cfg input:focus{border-color:var(--gold)}
+.slay-lims{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.slay-lims label{flex-direction:column;align-items:stretch;gap:3px}
+.slay-lims input{width:100%;text-align:center;-moz-appearance:textfield}
+.slay-lims input::-webkit-outer-spin-button,.slay-lims input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.slay-cfg :disabled{opacity:.45}
+
 /* Base levels and Max cape (under the Stats) */
 .bg-box{display:flex;flex-direction:column;gap:6px}
 .bg-head{font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
@@ -655,7 +666,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 02:48">v1.61</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 02:54">v1.62</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -847,6 +858,16 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Ironman farming quest route</div><div class="d">Bagged plants cost a fortune on an ironman, so Farming below 34 comes from quests instead: Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death, then Garden of Tranquillity (with their prerequisite quests). Farm runs take over after that. Switched off, ironmen use bagged plants below 36 instead.</div></div><label class="switch"><input type="checkbox" id="set_farmRoute"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman farm runs</div><div class="d">As soon as an ironman has Bone Voyage and 22 Farming, the list gets Wintertodt (seeds from supply crates) and then compost, herb and tree runs that repeat between tasks for the rest of the list. Farming XP from the runs builds up in the background; if a quest needs more Farming than the runs have earned, the list does more Wintertodt while they catch up. Bagged plants are never used on ironmen while this and the farming route are on; switched off, Farming above 36 can't be planned on an ironman (the backend's Farming task is bagged plants only).</div></div><label class="switch"><input type="checkbox" id="set_farmRuns"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Gather quest items (ironman)</div><div class="d">Puts ACQUIRE:Item,qty-qty tasks right before each quest for the items the backend can gather. If the account is missing the levels to gather them (for example 15 Mining for iron ore), that training is planned before the quest, unless it would take more than about 5 hours. Tools are gathered once.</div></div><label class="switch"><input type="checkbox" id="set_acquire"><span class="track"></span></label></div>
+    <div class="set-row"><div><div class="t">Slayer trains combat</div><div class="d">Slayer tasks also give combat XP: about 4 XP per Slayer XP in the style used (2 for Magic) and 1.33 Hitpoints XP, so plans with Slayer need less combat training (Slayer goes first when a plan has both). Set these to match the plugin's Slayer skiller settings: the main style (the one your style priorities favour), then each skill limit, the level Slayer never trains past (-1 never trains it; the plugin caps Defence at 1 unless changed). Once the main style's skills are at their limits, the other styles get the XP. Melee goes to the lowest of Attack, Strength and Defence under its limit.</div>
+      <div class="slay-cfg"><label>Main style <select id="set_slayerStyle"><option value="MELEE">Melee</option><option value="RANGED">Ranged</option><option value="MAGIC">Magic</option></select></label>
+      <div class="slay-lims" id="slayLims">
+        <label title="Attack skill limit">Attack<input type="number" data-skill="ATTACK" min="-1" max="120"></label>
+        <label title="Strength skill limit">Strength<input type="number" data-skill="STRENGTH" min="-1" max="120"></label>
+        <label title="Defence skill limit (Pure: always 1)">Defence<input type="number" data-skill="DEFENCE" min="-1" max="120"></label>
+        <label title="Ranged skill limit">Ranged<input type="number" data-skill="RANGED" min="-1" max="120"></label>
+        <label title="Magic skill limit">Magic<input type="number" data-skill="MAGIC" min="-1" max="120"></label>
+      </div></div></div>
+      <label class="switch"><input type="checkbox" id="set_slayerCombat"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
   </div>
   <div class="modal-actions"><button class="btn" data-close="settingsModal">Done</button></div>
@@ -1709,8 +1730,39 @@ function combatLevel(S){
 }
 function raise(S, s, l){
   const t = xpFor(l), before = S.xp[s];
-  if(t > before){ S.xp[s] = t; if(COMBAT_TRAIN.has(s)) S.xp.HITPOINTS += (t - before) / 3; }
+  if(t > before){ S.xp[s] = t; if(COMBAT_TRAIN.has(s)) S.xp.HITPOINTS += (t - before) / 3; if(s === 'SLAYER') slayerCombat(S, t - before); }
 }
+/* Slayer tasks train combat too. Slayer XP is the monsters' Hitpoints, so each Slayer XP is about one damage
+   dealt: 4 XP in the style used (Magic 2) and 1.33 Hitpoints XP. The backend picks the style (by DPS, biased
+   by the plugin's style priorities) and never trains a skill past the plugin's skill limit (-1: never
+   trains it; the plugin caps Defence at 1 unless changed). Here: the main style set in Settings first, then
+   the others (melee, ranged, magic) once its skills are at their limits; melee XP goes to the lowest of
+   Attack, Strength and Defence that is under its limit. Pures never get Defence. Set by the page (opts). */
+let SLAYER_CFG = null;
+const SLAYER_STYLES = {MELEE:['ATTACK', 'STRENGTH', 'DEFENCE'], RANGED:['RANGED'], MAGIC:['MAGIC']};
+function setSlayerCfg(c){ SLAYER_CFG = c; }
+function slayerCombat(S, d){
+  const c = SLAYER_CFG;
+  if(!c || !c.on || !(d > 0)) return;
+  const cap = s => { const l = c.lim[s]; return (s === 'DEFENCE' && c.defPure) || l == null || l < 1 ? 0 : l >= 100 ? 2e8 : xpFor(Math.min(99, l)); };
+  let dmg = d;
+  const order = [c.style, ...Object.keys(SLAYER_STYLES).filter(x => x !== c.style)];
+  for(const st of order){
+    if(!SLAYER_STYLES[st]) continue;
+    const per = st === 'MAGIC' ? 2 : 4, step = Math.max(5000, d * per / 40);
+    for(let g = 0; dmg > 0.5 && g < 400; g++){
+      const room = SLAYER_STYLES[st].filter(s => S.xp[s] < cap(s));
+      if(!room.length) break;
+      const s = room.reduce((a, b) => S.xp[b] < S.xp[a] ? b : a);
+      const next = Math.min(...room.filter(x => x !== s).map(x => S.xp[x]).filter(x => x > S.xp[s]), Infinity);
+      const give = Math.min(dmg * per, cap(s) - S.xp[s], Math.max(next - S.xp[s], step));
+      S.xp[s] += give; dmg -= give / per;
+    }
+    if(dmg <= 0.5) break;
+  }
+  S.xp.HITPOINTS = Math.min(2e8, S.xp.HITPOINTS + d * 4 / 3);
+}
+const slayerTrainsCombat = () => !!(SLAYER_CFG && SLAYER_CFG.on);
 function applyStarter(S){
   STARTER.quests.forEach(id => { const k = 'QUEST:' + id; if(!S.done.has(k)){ S.done.add(k); S.qp += (DB[k] ? DB[k].qp : 0); } });
   /* levels are floors; the starter's quests may give more XP than the floor (RFD Goblins: 1,000 Farming) */
@@ -2660,6 +2712,14 @@ function createPlanner(start, o){
     if(runsOn()) act.sort((a, b) => (a.skill === 'FARMING') - (b.skill === 'FARMING'));
     /* ironmen: Herblore last of all, so the herb runs bank herbs while everything else trains */
     if(o.mode === 'iron') act.sort((a, b) => (a.skill === 'HERBLORE') - (b.skill === 'HERBLORE'));
+    /* Slayer trains combat (slayerCombat): with combat goals in the same plan, Slayer goes first, so the
+       combat training after it only covers what the Slayer tasks didn't */
+    const slay = slayerTrainsCombat() && act.find(j => j.skill === 'SLAYER');
+    if(slay && act.some(j => j !== slay && (j.special || COMBAT_TRAIN.has(j.skill)))){
+      for(let g = 0; !jobDone(slay) && g < 600; g++) runJob(slay);
+      act = act.filter(j => !jobDone(j));
+      if(!act.length) return;
+    }
     let guard = 0;
     if(!J){
       for(const j of act){ while(!jobDone(j) && guard++ < 600) runJob(j); }
@@ -5226,7 +5286,10 @@ const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
   genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
-  lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
+  lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true,
+  /* Slayer combat XP, matched to the plugin's Slayer skiller settings (skill limits: -1 never trains it;
+     the plugin caps Defence at 1 unless changed) */
+  slayerCombat:true, slayerStyle:'MELEE', slayerLim:{ATTACK:99, STRENGTH:99, DEFENCE:1, RANGED:99, MAGIC:99}};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','DIARY:ARDOUGNE_EASY','QUEST:JUNGLE_POTION',
   'QUEST:DORICS_QUEST','QUEST:THE_TOURIST_TRAP','QUEST:THE_DEPTHS_OF_DESPAIR','SKILL:AGILITY:25','SKILL:RUNECRAFTING:50',
@@ -5374,6 +5437,7 @@ function redo(){ stepUndo(redoStack, undoStack, 'Redo'); }
    get different lists. Shuffle changes up a list that is already there. */
 const VARIETY = 3;
 function opts(extra){
+  setSlayerCfg({on:!!settings.slayerCombat, style:settings.slayerStyle || 'MELEE', lim:Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim), defPure:!!settings.defPure});
   return Object.assign({mode:settings.mode, variety:VARIETY, capMin:settings.capMin, minChunk:12,
     /* hardcore ironmen always train recommended stats (the bot goes into fights prepared) */
     questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
@@ -7203,6 +7267,22 @@ function bind(){
     openModal('#settingsModal');
   });
   ['questXp','partner','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  /* Slayer combat XP: on/off, main style, and the plugin's skill limits */
+  const slayUi = () => {
+    const lim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim);
+    $('#set_slayerCombat').checked = !!settings.slayerCombat;
+    $('#set_slayerStyle').value = settings.slayerStyle || 'MELEE';
+    $$('#slayLims input').forEach(i => { i.value = lim[i.dataset.skill]; i.disabled = !settings.slayerCombat || (i.dataset.skill === 'DEFENCE' && settings.defPure); });
+    $('#set_slayerStyle').disabled = !settings.slayerCombat;
+  };
+  $('#settingsBtn').addEventListener('click', slayUi);
+  $('#set_slayerCombat').addEventListener('change', e => { settings.slayerCombat = e.target.checked; slayUi(); renderAll(); });
+  $('#set_slayerStyle').addEventListener('change', e => { settings.slayerStyle = e.target.value; renderAll(); });
+  $('#slayLims').addEventListener('change', e => { const i = e.target.closest('input[data-skill]'); if(!i) return;
+    let v = parseInt(i.value, 10);
+    v = isNaN(v) ? DEFAULTS.slayerLim[i.dataset.skill] : v < 1 ? -1 : Math.min(v, 120);
+    settings.slayerLim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim, {[i.dataset.skill]:v});
+    i.value = v; renderAll(); });
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');

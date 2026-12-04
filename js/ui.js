@@ -62,7 +62,10 @@ const HIST_KEY = 'osrs_account_builder_history';
 const DEFAULTS = {mode:'iron', autofill:true, variety:2, capMin:120, questXp:true, enforceRec:true, partner:true,
   defPure:false, wintertodt:true, startMode:'fresh', startLevels:{}, goals:{}, includeQuests:true,
   genMode:'replace', skillTab:'projected', libTab:'quests', libSort:'optimal_iron', libSortV2:true, spread:true, questPref:'questfirst', acquire:true, hardcore:false, gatherFirst:false, combatRoute:true, farmRoute:true, farmRuns:true, sound:true,
-  lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true};
+  lampCfg:JSON.parse(JSON.stringify(DEFAULT_LAMP_CFG)), lampV2:true, lampV3:true,
+  /* Slayer combat XP, matched to the plugin's Slayer skiller settings (skill limits: -1 never trains it;
+     the plugin caps Defence at 1 unless changed) */
+  slayerCombat:true, slayerStyle:'MELEE', slayerLim:{ATTACK:99, STRENGTH:99, DEFENCE:1, RANGED:99, MAGIC:99}};
 /* How much training time a quest must save, relative to its own time, to be done for XP */
 const SAMPLE = ['IRON_STARTER_PART1','QUEST:RUNE_MYSTERIES','QUEST:BIOHAZARD','DIARY:ARDOUGNE_EASY','QUEST:JUNGLE_POTION',
   'QUEST:DORICS_QUEST','QUEST:THE_TOURIST_TRAP','QUEST:THE_DEPTHS_OF_DESPAIR','SKILL:AGILITY:25','SKILL:RUNECRAFTING:50',
@@ -210,6 +213,7 @@ function redo(){ stepUndo(redoStack, undoStack, 'Redo'); }
    get different lists. Shuffle changes up a list that is already there. */
 const VARIETY = 3;
 function opts(extra){
+  setSlayerCfg({on:!!settings.slayerCombat, style:settings.slayerStyle || 'MELEE', lim:Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim), defPure:!!settings.defPure});
   return Object.assign({mode:settings.mode, variety:VARIETY, capMin:settings.capMin, minChunk:12,
     /* hardcore ironmen always train recommended stats (the bot goes into fights prepared) */
     questXp:settings.questXp, enforceRec:recOn(), partner:settings.partner, defPure:settings.defPure, hardcore:isHardcore(),
@@ -2039,6 +2043,22 @@ function bind(){
     openModal('#settingsModal');
   });
   ['questXp','partner','spread','combatRoute','farmRoute','farmRuns'].forEach(k => $('#set_' + k).addEventListener('change', e => { settings[k] = e.target.checked; renderAll(); }));
+  /* Slayer combat XP: on/off, main style, and the plugin's skill limits */
+  const slayUi = () => {
+    const lim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim);
+    $('#set_slayerCombat').checked = !!settings.slayerCombat;
+    $('#set_slayerStyle').value = settings.slayerStyle || 'MELEE';
+    $$('#slayLims input').forEach(i => { i.value = lim[i.dataset.skill]; i.disabled = !settings.slayerCombat || (i.dataset.skill === 'DEFENCE' && settings.defPure); });
+    $('#set_slayerStyle').disabled = !settings.slayerCombat;
+  };
+  $('#settingsBtn').addEventListener('click', slayUi);
+  $('#set_slayerCombat').addEventListener('change', e => { settings.slayerCombat = e.target.checked; slayUi(); renderAll(); });
+  $('#set_slayerStyle').addEventListener('change', e => { settings.slayerStyle = e.target.value; renderAll(); });
+  $('#slayLims').addEventListener('change', e => { const i = e.target.closest('input[data-skill]'); if(!i) return;
+    let v = parseInt(i.value, 10);
+    v = isNaN(v) ? DEFAULTS.slayerLim[i.dataset.skill] : v < 1 ? -1 : Math.min(v, 120);
+    settings.slayerLim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim, {[i.dataset.skill]:v});
+    i.value = v; renderAll(); });
   $('#set_acquire').addEventListener('change', e => {
     settings.acquire = e.target.checked; save();
     const d = refreshAcquires(settings.acquire && settings.mode === 'iron');

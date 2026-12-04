@@ -419,6 +419,17 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 @keyframes hsSpin{to{transform:rotate(360deg)}}
 .hs-search .btn:disabled{opacity:.6;cursor:wait}
 
+/* Slayer settings (Planner settings) */
+.slay-cfg{display:flex;flex-direction:column;gap:8px;margin-top:9px}
+.slay-cfg label{display:flex;align-items:center;gap:6px;font-size:.74rem;color:var(--muted)}
+.slay-cfg select,.slay-cfg input{background:#0d0e11;border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.8rem;padding:4px 6px;outline:none}
+.slay-cfg select:focus,.slay-cfg input:focus{border-color:var(--gold)}
+.slay-lims{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.slay-lims label{flex-direction:column;align-items:stretch;gap:3px}
+.slay-lims input{width:100%;text-align:center;-moz-appearance:textfield}
+.slay-lims input::-webkit-outer-spin-button,.slay-lims input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.slay-cfg :disabled{opacity:.45}
+
 /* Base levels and Max cape (under the Stats) */
 .bg-box{display:flex;flex-direction:column;gap:6px}
 .bg-head{font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
@@ -847,6 +858,16 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
     <div class="set-row"><div><div class="t">Ironman farming quest route</div><div class="d">Bagged plants cost a fortune on an ironman, so Farming below 34 comes from quests instead: Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death, then Garden of Tranquillity (with their prerequisite quests). Farm runs take over after that. Switched off, ironmen use bagged plants below 36 instead.</div></div><label class="switch"><input type="checkbox" id="set_farmRoute"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Ironman farm runs</div><div class="d">As soon as an ironman has Bone Voyage and 22 Farming, the list gets Wintertodt (seeds from supply crates) and then compost, herb and tree runs that repeat between tasks for the rest of the list. Farming XP from the runs builds up in the background; if a quest needs more Farming than the runs have earned, the list does more Wintertodt while they catch up. Bagged plants are never used on ironmen while this and the farming route are on; switched off, Farming above 36 can't be planned on an ironman (the backend's Farming task is bagged plants only).</div></div><label class="switch"><input type="checkbox" id="set_farmRuns"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Gather quest items (ironman)</div><div class="d">Puts ACQUIRE:Item,qty-qty tasks right before each quest for the items the backend can gather. If the account is missing the levels to gather them (for example 15 Mining for iron ore), that training is planned before the quest, unless it would take more than about 5 hours. Tools are gathered once.</div></div><label class="switch"><input type="checkbox" id="set_acquire"><span class="track"></span></label></div>
+    <div class="set-row"><div><div class="t">Slayer trains combat</div><div class="d">Slayer tasks also give combat XP: about 4 XP per Slayer XP in the style used (2 for Magic) and 1.33 Hitpoints XP, so plans with Slayer need less combat training (Slayer goes first when a plan has both). Set these to match the plugin's Slayer skiller settings: the main style (the one your style priorities favour), then each skill limit, the level Slayer never trains past (-1 never trains it; the plugin caps Defence at 1 unless changed). Once the main style's skills are at their limits, the other styles get the XP. Melee goes to the lowest of Attack, Strength and Defence under its limit.</div>
+      <div class="slay-cfg"><label>Main style <select id="set_slayerStyle"><option value="MELEE">Melee</option><option value="RANGED">Ranged</option><option value="MAGIC">Magic</option></select></label>
+      <div class="slay-lims" id="slayLims">
+        <label title="Attack skill limit">Attack<input type="number" data-skill="ATTACK" min="-1" max="120"></label>
+        <label title="Strength skill limit">Strength<input type="number" data-skill="STRENGTH" min="-1" max="120"></label>
+        <label title="Defence skill limit (Pure: always 1)">Defence<input type="number" data-skill="DEFENCE" min="-1" max="120"></label>
+        <label title="Ranged skill limit">Ranged<input type="number" data-skill="RANGED" min="-1" max="120"></label>
+        <label title="Magic skill limit">Magic<input type="number" data-skill="MAGIC" min="-1" max="120"></label>
+      </div></div></div>
+      <label class="switch"><input type="checkbox" id="set_slayerCombat"><span class="track"></span></label></div>
     <div class="set-row"><div><div class="t">Allow partner quests</div><div class="d">Shield of Arrav and Heroes' Quest.</div></div><label class="switch"><input type="checkbox" id="set_partner"><span class="track"></span></label></div>
   </div>
   <div class="modal-actions"><button class="btn" data-close="settingsModal">Done</button></div>

@@ -32,7 +32,8 @@ Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it off
    (birdhouses, Kingdom, Hespori, Tears of Guthix and so on) are started first only when that makes the
    whole plan faster: their unlocks cost time that only a long plan earns back (in testing, Max cape yes,
    Base 70s no). Pures leave Defence at 1 and can't plan a Max cape. With Autofill off, each button adds one
-   training task per skill.
+   training task per skill. Slayer comes before combat training in these plans, since it trains combat too
+   (see Slayer trains combat below).
 4. Click goals in the library (Quests, Skills, Diaries, Milestones, Repeating); the Skills tab adds training
    (planned with your settings: Autofill, questing and the rest).
 5. Run **Optimize**, then **Export** and paste the list into your account builder.
@@ -72,6 +73,15 @@ Buttons sink slightly when pressed. The page makes no sounds.
 - **Ironman combat route**: instead of training early combat on crabs, fresh ironmen do X Marks the Spot,
   Client of Kourend, Witch's House, Waterfall Quest, Tree Gnome Village and Fight Arena in that order
   (9 Magic, 30 Strength, 40 Attack) whenever the plan needs combat stats, and otherwise when it is no slower.
+- **Slayer trains combat**: a Slayer task gives combat XP as well, like the backend's Slayer task does: about
+  4 XP per Slayer XP in the style used (2 for Magic) and 1.33 Hitpoints XP (Slayer XP is the monsters'
+  Hitpoints, so one Slayer XP is about one damage). Planner settings has the plugin's Slayer skiller settings
+  to match: the main style (the one your style priorities favour) and each skill limit, the level Slayer
+  never trains past (-1 never trains it; defaults 99, Defence 1 like the plugin). Melee XP goes to the lowest
+  of Attack, Strength and Defence under its limit; once the main style's skills are at their limits the
+  other styles get it. Pures never get Defence. When a plan has Slayer and combat goals, Slayer goes first and
+  combat training only covers what's left: Max cape from a finished ironman quest list drops from about
+  6,400h to about 5,600h with the defaults (Attack and Strength need no training at all).
 - **Early levels from quests**: Fishing below 24 starts with Sea Slug; Slayer below 20 comes from Natural History
   Quiz, A Porcine of Interest and RFD: Freeing the Mountain Dwarf; Thieving below 50 from Hazeel Cult, Biohazard,
   The Queen of Thieves and Tribal Totem; Herblore below 30 from Druidic Ritual, Jungle Potion, Recruitment Drive,

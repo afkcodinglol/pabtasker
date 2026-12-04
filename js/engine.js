@@ -191,8 +191,39 @@ function combatLevel(S){
 }
 function raise(S, s, l){
   const t = xpFor(l), before = S.xp[s];
-  if(t > before){ S.xp[s] = t; if(COMBAT_TRAIN.has(s)) S.xp.HITPOINTS += (t - before) / 3; }
+  if(t > before){ S.xp[s] = t; if(COMBAT_TRAIN.has(s)) S.xp.HITPOINTS += (t - before) / 3; if(s === 'SLAYER') slayerCombat(S, t - before); }
 }
+/* Slayer tasks train combat too. Slayer XP is the monsters' Hitpoints, so each Slayer XP is about one damage
+   dealt: 4 XP in the style used (Magic 2) and 1.33 Hitpoints XP. The backend picks the style (by DPS, biased
+   by the plugin's style priorities) and never trains a skill past the plugin's skill limit (-1: never
+   trains it; the plugin caps Defence at 1 unless changed). Here: the main style set in Settings first, then
+   the others (melee, ranged, magic) once its skills are at their limits; melee XP goes to the lowest of
+   Attack, Strength and Defence that is under its limit. Pures never get Defence. Set by the page (opts). */
+let SLAYER_CFG = null;
+const SLAYER_STYLES = {MELEE:['ATTACK', 'STRENGTH', 'DEFENCE'], RANGED:['RANGED'], MAGIC:['MAGIC']};
+function setSlayerCfg(c){ SLAYER_CFG = c; }
+function slayerCombat(S, d){
+  const c = SLAYER_CFG;
+  if(!c || !c.on || !(d > 0)) return;
+  const cap = s => { const l = c.lim[s]; return (s === 'DEFENCE' && c.defPure) || l == null || l < 1 ? 0 : l >= 100 ? 2e8 : xpFor(Math.min(99, l)); };
+  let dmg = d;
+  const order = [c.style, ...Object.keys(SLAYER_STYLES).filter(x => x !== c.style)];
+  for(const st of order){
+    if(!SLAYER_STYLES[st]) continue;
+    const per = st === 'MAGIC' ? 2 : 4, step = Math.max(5000, d * per / 40);
+    for(let g = 0; dmg > 0.5 && g < 400; g++){
+      const room = SLAYER_STYLES[st].filter(s => S.xp[s] < cap(s));
+      if(!room.length) break;
+      const s = room.reduce((a, b) => S.xp[b] < S.xp[a] ? b : a);
+      const next = Math.min(...room.filter(x => x !== s).map(x => S.xp[x]).filter(x => x > S.xp[s]), Infinity);
+      const give = Math.min(dmg * per, cap(s) - S.xp[s], Math.max(next - S.xp[s], step));
+      S.xp[s] += give; dmg -= give / per;
+    }
+    if(dmg <= 0.5) break;
+  }
+  S.xp.HITPOINTS = Math.min(2e8, S.xp.HITPOINTS + d * 4 / 3);
+}
+const slayerTrainsCombat = () => !!(SLAYER_CFG && SLAYER_CFG.on);
 function applyStarter(S){
   STARTER.quests.forEach(id => { const k = 'QUEST:' + id; if(!S.done.has(k)){ S.done.add(k); S.qp += (DB[k] ? DB[k].qp : 0); } });
   /* levels are floors; the starter's quests may give more XP than the floor (RFD Goblins: 1,000 Farming) */
@@ -1142,6 +1173,14 @@ function createPlanner(start, o){
     if(runsOn()) act.sort((a, b) => (a.skill === 'FARMING') - (b.skill === 'FARMING'));
     /* ironmen: Herblore last of all, so the herb runs bank herbs while everything else trains */
     if(o.mode === 'iron') act.sort((a, b) => (a.skill === 'HERBLORE') - (b.skill === 'HERBLORE'));
+    /* Slayer trains combat (slayerCombat): with combat goals in the same plan, Slayer goes first, so the
+       combat training after it only covers what the Slayer tasks didn't */
+    const slay = slayerTrainsCombat() && act.find(j => j.skill === 'SLAYER');
+    if(slay && act.some(j => j !== slay && (j.special || COMBAT_TRAIN.has(j.skill)))){
+      for(let g = 0; !jobDone(slay) && g < 600; g++) runJob(slay);
+      act = act.filter(j => !jobDone(j));
+      if(!act.length) return;
+    }
     let guard = 0;
     if(!J){
       for(const j of act){ while(!jobDone(j) && guard++ < 600) runJob(j); }
