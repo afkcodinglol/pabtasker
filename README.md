@@ -87,6 +87,22 @@ Buttons sink slightly when pressed. The page makes no sounds.
   (a quest or two other skills between Sailing tasks, never ahead of a starter or of a quest that gives the
   Sailing XP first). If that leaves a task short or makes the list much slower (an ironman's herbs for
   Herblore come from the runs), Sailing goes right after the runs start instead, then back to the normal order.
+- **Autofill off (single tasks)**: requirements are taken as met (you know your account): no missing
+  requirements, blocked cards, Fix here buttons, unmet count or pop ups about them, and the library shows Add
+  instead of missing counts. Each quest card shows what it gives: quest points (Quest point sprite, with the
+  running total down the list) and XP per skill (skill sprite, with the level it takes the account from and
+  to). Levels are tallied from the levels set in Stats (a fresh account if none are set), so Stats shows the
+  ending levels; the top bar shows the total quest XP instead of unmet. With Autofill on, quest cards show
+  their quest points the same way.
+- **Pop ups don't stack**: a warning flashes its border red once. The same message again (clicking the same
+  thing over and over) doesn't add a second card: the one showing flashes red again and stays up longer.
+- **Undo and Redo**: every change to the list is a step (adding, deleting, moving, shuffling, optimizing,
+  clearing, importing, switching account type, saving the lamp priority). Undo (Ctrl+Z) and Redo (Ctrl+Y or
+  Ctrl+Shift+Z) walk the steps both ways; undoing an account switch also brings back the old account type
+  and its ironman settings. A new change after an undo starts over from there. The steps are kept in the
+  browser between visits (up to 500; each task is stored once, and the oldest steps make way if the browser
+  runs out of room, never the list itself). The buttons dim when there is nothing to step to, and their
+  tooltips say how many steps there are.
 - **Quests woven into training**: any quest whose requirements are met can come forward between training
   tasks, spread through the training rather than bunched up, and a quest goes between whenever the rotation
   would otherwise fall back to two skills. Quests that give no XP the rest of the plan needs are held back to
@@ -168,7 +184,11 @@ Buttons sink slightly when pressed. The page makes no sounds.
   kept. The views form a tree with Ironman in the middle, so Hardcore to Main goes through Ironman.
 - **Optimize, Shuffle and variety**: optimize rebuilds the list from the tasks you added (everything the planner
   added is planned again with your current settings) and shows a summary of the changes; shuffle
-  reorders slightly without breaking requirements or adding time. Variety is always on: every autofill picks
+  reorders slightly without breaking requirements or adding time. Shuffle moves big shop buys first (an
+  ironman's ACQUIRE of 50 or more of an item an NPC shop sells: bronze bars, feathers, raw fish, molten glass),
+  each to a random place 3 to 20 tasks away that keeps the list valid, so accounts running shuffled copies of
+  one list reach the shop at different times and don't empty its stock for each other (new autofills do the
+  same); the toast names the buys it moved. Variety is always on: every autofill picks
   between near-equal plans (within 4% of the fastest) at random, so two people building the same account get
   different lists.
 - **Fixed planner rules**: Wintertodt always trains Firemaking from 50, and quests are done for their XP when

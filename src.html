@@ -59,6 +59,7 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .btn:hover{background:var(--gold-hi)}
 .btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);font-weight:600}
 .btn-ghost:hover{background:var(--card-hover)}
+.btn.dim{opacity:.45}
 .btn-sm{padding:5px 10px;font-size:.78rem}
 .icon-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:7px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .icon-btn:hover{color:var(--text);background:var(--card-hover)}
@@ -540,6 +541,9 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 .toast{background:#1d2026;border:1px solid var(--border);border-left:3px solid var(--gold);padding:10px 14px;border-radius:7px;font-size:.82rem;
   box-shadow:0 8px 22px rgba(0,0,0,.5);transition:opacity .3s,transform .3s;max-width:380px}
 .toast.out{opacity:0;transform:translateY(6px)}
+/* a warning, or the same message again: the border flashes red once */
+.toast.flash{animation:toastFlash .7s ease-out}
+@keyframes toastFlash{30%{border-color:#ff4d4d;box-shadow:0 0 0 1px #ff4d4d,0 0 16px rgba(255,77,77,.55),0 8px 22px rgba(0,0,0,.5)}}
 
 /* Narrower windows (a half-screen window, laptops): the page scrolls as a whole instead of squeezing the
    panels into the window height. Library and Task plan get about a screen of height each, and the Account
@@ -588,6 +592,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   <button class="btn btn-ghost btn-sm" id="lampPrioBtn" title="Which skills XP lamps are redeemed on, in order"></button>
   <div class="spacer"></div>
   <button class="btn btn-ghost btn-sm" id="undoBtn" title="Undo (Ctrl+Z)"></button>
+  <button class="btn btn-ghost btn-sm" id="redoBtn" title="Redo (Ctrl+Y)"></button>
   <button class="btn btn-ghost btn-sm" id="importBtn"></button>
   <button class="btn btn-ghost btn-sm" id="exportBtn"></button>
   <button class="btn btn-ghost btn-sm" id="clearBtn"></button>
@@ -782,6 +787,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
   document.getElementById('settingsBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Settings.png" alt="" class="tb-lamp">Settings';
   document.getElementById('lampPrioBtn').innerHTML = '<img src="' + LAMP_ICON + '" alt="" class="tb-lamp">Lamp priority';
   document.getElementById('undoBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Left_arrow_(small).png" alt="" class="tb-lamp">Undo';
+  document.getElementById('redoBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Right_arrow_(small).png" alt="" class="tb-lamp">Redo';
   document.getElementById('importBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Load_preset_icon.png" alt="" class="tb-lamp">Import';
   document.getElementById('exportBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Save_as_preset_icon.png" alt="" class="tb-lamp">Export';
   document.getElementById('clearBtn').innerHTML = '<img src="https://oldschool.runescape.wiki/images/Rake.png" alt="" class="tb-lamp">Clear';
