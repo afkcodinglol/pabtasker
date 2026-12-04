@@ -206,7 +206,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
   original single IRON_STARTER_PART1 task (about 10 hours, the bot runs the whole route), flagged because its
   Firemaking to 50 is a well-known bot pattern.
 - **Shopping list**: every item the list needs (quest items and training supplies) as one ACQUIRE task,
-  each item with min = max = the amount (the backend gathers it only if the bank holds less). Copy copies that
+  each item as 1-amount (the backend gathers up to the amount when the bank has none; amount-amount doesn't
+  run). Copy copies that
   task. Items ACQUIRE can't gather are listed under "Get these yourself" and left out of the copy. The coins
   the list needs (quest coin costs and shop prices) show the way the game shows a stack: the coin stack sprite
   for the amount, in the game's own small font (RuneScape Plain 11 from RuneStar/fonts, CC0, embedded in the

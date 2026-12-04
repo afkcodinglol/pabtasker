@@ -610,7 +610,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:29">v1.52</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:33">v1.53</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -7104,8 +7104,8 @@ function buildShoppingList(){
   upgrades.sort((x, y) => x.skill.localeCompare(y.skill) || (y.now ? 1 : 0) - (x.now ? 1 : 0) || x.lvl - y.lvl);
   return {questItems:[...questItems.values()], questRows, gear, supplies:[...supplies.values()], tools:[...tools.entries()], upgrades};
 }
-/* The shopping list: every item the task list needs as one ACQUIRE task (each item with min = max = the
-   amount, so the backend gathers it only if the bank holds less), and the coins it needs. Tools are a
+/* The shopping list: every item the task list needs as one ACQUIRE task (each item as 1-amount), and the
+   coins it needs. Tools are a
    list of their own: they are gathered once and kept, so copying them is optional. */
 const COIN_STACKS = [[10000, 'Coins_10000'], [1000, 'Coins_1000'], [250, 'Coins_250'], [100, 'Coins_100'], [25, 'Coins_25'],
   [5, 'Coins_5'], [4, 'Coins_4'], [3, 'Coins_3'], [2, 'Coins_2'], [1, 'Coins_1']];
@@ -7121,7 +7121,8 @@ const wikiName = n => ACQUIRE_AS[n] || n;
 const itemIc = n => `<img class="sl-ic" src="${spriteUrl(wikiName(n).replace(/ /g, '_'))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
 const forList = q => q.length > 2 ? `${q.slice(0, 2).join(', ')} +${q.length - 2} more` : q.join(', ');
 const slRow = (n, note, qty, cls) => `<div class="sl-row${cls ? ' ' + cls : ''}">${itemIc(n)}<div class="sl-txt"><div class="sl-name">${esc(n)}</div>${note ? `<div class="sl-for" title="${esc(note)}">${esc(note)}</div>` : ''}</div>${qty ? `<div class="sl-qty">${qty}</div>` : ''}</div>`;
-const acqString = list => list.length ? 'ACQUIRE:' + list.map(x => `${acquireName(x.name)},${x.qty}-${x.qty}`).join('&') : '';
+/* each item as 1-amount: the backend runs it when the bank has none and gathers up to the amount (amount-amount doesn't run) */
+const acqString = list => list.length ? 'ACQUIRE:' + list.map(x => `${acquireName(x.name)},1-${x.qty}`).join('&') : '';
 let shopData = null;
 function openShopping(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
@@ -7151,11 +7152,10 @@ function openShopping(){
   let html = `<div class="sl-top"><div class="sl-count"><b>${can.length}</b> item${can.length === 1 ? '' : 's'} to gather${cant.length ? `, <b>${cant.length}</b> to get yourself` : ''}</div>`
     + (coins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(coins)}</div>` : '') + '</div>';
   if(!all.length) html += '<div class="sl-empty">Nothing to gather: the tasks in this list need no items.</div>';
+  if(shopData.acq) html += `<div class="sl-code"><code>${esc(shopData.acq)}</code></div>`;
   if(can.length) html += `<div class="sl-list">${can.map(x => slRow(x.name, forList(x.why), '\u00d7 ' + x.qty.toLocaleString())).join('')}</div>`;
   if(cant.length) html += `<div class="sl-h">Get these yourself<span>ACQUIRE can't gather them, so they're not in the copy</span></div>`
     + `<div class="sl-list">${cant.map(x => slRow(x.name, forList(x.why), '\u00d7 ' + x.qty.toLocaleString(), 'cant')).join('')}</div>`;
-  if(L.gear.length) html += `<div class="sl-h">Also bring</div><div class="sl-bring">${L.gear.map(g => `<span class="sl-chip" title="${esc(g.quest)}">${esc(g.text)}</span>`).join('')}</div>`;
-  if(shopData.acq) html += `<div class="sl-code"><div class="sl-code-h">Copy copies this ACQUIRE task</div><code>${esc(shopData.acq)}</code></div>`;
   $('#shopBody').innerHTML = html;
   $('#shopToolsBtn').innerHTML = `<img src="${spriteUrl('Hammer')}" alt="">Tools <span class="sl-n">${toolList.length}</span>`;
   $('#shopToolsBtn').disabled = !toolList.length;
@@ -7167,8 +7167,8 @@ function openShopTools(){
   const T = shopData.tools;
   let html = `<div class="sl-top"><div class="sl-count"><b>${T.length}</b> tool${T.length === 1 ? '' : 's'}: gathered once and kept</div>`
     + (shopData.toolCoins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(shopData.toolCoins)}</div>` : '') + '</div>';
+  if(shopData.toolAcq) html += `<div class="sl-code"><code>${esc(shopData.toolAcq)}</code></div>`;
   html += `<div class="sl-list">${T.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
-  if(shopData.toolAcq) html += `<div class="sl-code"><div class="sl-code-h">Copy copies this ACQUIRE task</div><code>${esc(shopData.toolAcq)}</code></div>`;
   $('#toolsBody').innerHTML = html;
   $('#toolsCopy').disabled = !shopData.toolAcq;
   closeModal('#shopModal');
