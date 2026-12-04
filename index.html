@@ -222,6 +222,11 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .fix-btn.warn:hover{background:rgba(240,180,60,.24)}
 .toast.warn{border-left-color:var(--warn)}
 .muted-line{font-size:.72rem;color:var(--muted)}
+.slay-line{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin-top:4px;padding:4px 8px;font:inherit;font-size:.71rem;color:#bcd3f5;text-align:left;
+  background:rgba(91,156,246,.08);border:1px solid rgba(91,156,246,.3);border-radius:6px;cursor:pointer}
+.slay-line:hover{background:rgba(91,156,246,.16);border-color:rgba(91,156,246,.6)}
+.slay-line svg{flex-shrink:0;width:12px;height:12px}
+.slay-line b{color:#dbe8ff;font-weight:600}
 .time-chip{display:inline-flex;align-items:center;gap:4px;font:600 .74rem Consolas,monospace;color:var(--muted)}
 .qp-chip{font-size:.7rem;color:var(--quest);font-weight:700}
 .xp-line{display:flex;flex-wrap:wrap;gap:5px;margin:1px 0}
@@ -666,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 02:54">v1.62</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 03:03">v1.63</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -5758,6 +5763,7 @@ function renderBoard(){
     const warns = row.warns.length && !manual ? `<div class="warn-line">${ICON.warn}<span>Recommended:</span>${row.warns.map(m => `<span class="miss">${missHtml(m, i)}</span>`).join('')}${!row.issues.length && fixable && recOn() ? `<button class="fix-btn warn" title="Plan the recommended stats directly above this task">Fix here</button>` : ''}</div>` : '';
     const ban = p.entry && p.entry.ban && !row.redundant ? `<div class="ban-line">${ICON.warn}<span><b>High ban risk:</b> ${esc(p.entry.ban)}</span></div>` : '';
     const red = row.redundant ? `<div class="muted-line">${esc(row.redundant)}</div>` : '';
+    const slay = p.kind === 'SKILL' && p.skill === 'SLAYER' && !row.redundant ? slayReminder() : '';
     const note = p.entry && p.entry.note && !row.redundant && p.kind !== 'ACTIVITY' && p.kind !== 'STARTER' ? `<span class="note">${esc(p.entry.note)}</span>` : '';
     const xpl = !row.redundant && /^(QUEST|DIARY|MILESTONE|STARTER)$/.test(p.kind) ? xpLine(p, S, sim.states[i + 1] || sim.end) : '';
     const lampBtn = !row.redundant && p.entry && p.entry.lamps && p.entry.lamps.length && (p.kind === 'QUEST' || p.kind === 'DIARY')
@@ -5773,7 +5779,7 @@ function renderBoard(){
           ${why.length ? `<div class="why-line">${ICON.target}<span>${esc(why[0])}</span>${why[1] ? `<span class="method">${esc(why[1])}</span>` : ''}</div>` : ''}
           ${xpl}
           ${chips || note ? `<div class="card-meta">${chips}${note}</div>` : ''}
-          ${ban}${issues}${warns}${red}
+          ${ban}${issues}${warns}${red}${slay}
         </div>
       </div>
       <div class="card-right">
@@ -5789,6 +5795,15 @@ function renderBoard(){
     if(el && !isVisible(el, board)) el.scrollIntoView({block:'center'});
     highlightIdx = -1;
   }
+}
+/* Slayer task cards: a reminder to match the plugin's Slayer skiller settings to Planner settings (the plan
+   counts Slayer's combat XP with them); clicking it opens Planner settings */
+function slayReminder(){
+  if(!settings.slayerCombat) return '';
+  const lim = Object.assign({}, DEFAULTS.slayerLim, settings.slayerLim);
+  const v = s => (s === 'DEFENCE' && settings.defPure) ? 1 : lim[s];
+  const style = {MELEE:'Melee', RANGED:'Ranged', MAGIC:'Magic'}[settings.slayerStyle] || 'Melee';
+  return `<button type="button" class="slay-line" title="The plan counts the combat XP from Slayer with these settings: set the plugin's Slayer skiller settings to match, or change them here (opens Planner settings)">${ICON.gear}<span><b>Plugin check:</b> Slayer skill limits Att ${v('ATTACK')}, Str ${v('STRENGTH')}, Def ${v('DEFENCE')}, Rng ${v('RANGED')}, Mag ${v('MAGIC')}; ${style} first</span></button>`;
 }
 /* ---------------- Lamp skill picker ----------------
    Skills in the order of the in-game skills tab. A skill the lamp can't go on at that point in
@@ -7120,6 +7135,7 @@ function bind(){
     const i = +card.dataset.i;
     if(e.target.closest('.delete-btn')){ pushUndo(); tasks.splice(i, 1); renderAll(); return; }
     if(e.target.closest('.fix-btn')){ fixRow(i); return; }
+    if(e.target.closest('.slay-line')){ $('#settingsBtn').click(); setTimeout(() => { const el = $('#slayLims'); if(el) el.scrollIntoView({block:'center'}); }, 30); return; }
     if(e.target.closest('.lamp-btn')){ openLamp(i); return; }
     if(e.target.closest('.order-box, .drag-handle')) return;
     openEdit(i);

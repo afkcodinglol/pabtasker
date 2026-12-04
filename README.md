@@ -81,7 +81,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   of Attack, Strength and Defence under its limit; once the main style's skills are at their limits the
   other styles get it. Pures never get Defence. When a plan has Slayer and combat goals, Slayer goes first and
   combat training only covers what's left: Max cape from a finished ironman quest list drops from about
-  6,400h to about 5,600h with the defaults (Attack and Strength need no training at all).
+  6,400h to about 5,600h with the defaults (Attack and Strength need no training at all). Each Slayer task card
+  has a reminder with the limits and style the plan assumes, so the plugin can be set to match; clicking it
+  opens Planner settings.
 - **Early levels from quests**: Fishing below 24 starts with Sea Slug; Slayer below 20 comes from Natural History
   Quiz, A Porcine of Interest and RFD: Freeing the Mountain Dwarf; Thieving below 50 from Hazeel Cult, Biohazard,
   The Queen of Thieves and Tribal Totem; Herblore below 30 from Druidic Ritual, Jungle Potion, Recruitment Drive,
