@@ -212,7 +212,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   the list needs (quest coin costs and shop prices) show the way the game shows a stack: the coin stack sprite
   for the amount, in the game's own small font (RuneScape Plain 11 from RuneStar/fonts, CC0, embedded in the
   page), yellow up to 99,999, white K from 100K, green M from 10M. Tools have their own window (Tools
-  button): they're gathered once and kept, so copying them (their own ACQUIRE task) is optional.
+  button): they're gathered once and kept, so copying them (their own ACQUIRE task) is optional. Tools are
+  grouped by where they're bought (farming tools, then skilling tools, desert clothing, quest equipment), and
+  the tools' ACQUIRE task lists them in that order, so one trip to a shop gets everything it sells.
 - **Library tabs**: Quests (with Recipe for Disaster and all supported quests at the top), Skills,
   Diaries, Milestones (dragon defender, Piety, Rogues' outfit and the like, then unlocks such as Barrows
   gloves, Ancient Magicks and Prifddinas) and Repeating (farming and birdhouse runs, Kingdom of Miscellania,

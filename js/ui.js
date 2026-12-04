@@ -2021,6 +2021,24 @@ const forList = q => q.length > 2 ? `${q.slice(0, 2).join(', ')} +${q.length - 2
 const slRow = (n, note, qty, cls) => `<div class="sl-row${cls ? ' ' + cls : ''}">${itemIc(n)}<div class="sl-txt"><div class="sl-name">${esc(n)}</div>${note ? `<div class="sl-for" title="${esc(note)}">${esc(note)}</div>` : ''}</div>${qty ? `<div class="sl-qty">${qty}</div>` : ''}</div>`;
 /* each item as 1-amount: the backend runs it when the bank has none and gathers up to the amount (amount-amount doesn't run) */
 const acqString = list => list.length ? 'ACQUIRE:' + list.map(x => `${acquireName(x.name)},1-${x.qty}`).join('&') : '';
+/* Tools in blocks by where they're bought, so one trip to a shop gets everything it sells: the farming
+   tools together, then the skilling tools (general store items, crafting, fishing, axes, pickaxes), the
+   desert clothing (Shantay Pass), then the rest. The tools' ACQUIRE task lists them in the same order. */
+const TOOL_GROUPS = [
+  {name:'Farming tools', sub:'Farming shop', items:['Rake', 'Seed dibber', 'Secateurs', 'Watering can', 'Gardening trowel', 'Spade']},
+  {name:'Skilling tools', sub:'General store and skill shops', items:['Hammer', 'Chisel', 'Knife', 'Saw', 'Tinderbox', 'Shears', 'Pestle and mortar',
+    'Cake tin', 'Iron spit', 'Needle', 'Ring mould', 'Necklace mould', 'Glassblowing pipe', 'Fishing rod', 'Fly fishing rod', 'Small fishing net',
+    'Lobster pot', 'Barbarian rod', 'Bird snare', 'Butterfly net'], match:/(^|\s)(axe|pickaxe)$/i},
+  {name:'Desert clothing', sub:'Shantay Pass shop', items:['Desert shirt', 'Desert robe', 'Desert boots']},
+  {name:'Quest equipment', sub:'Everything else', items:[]}];
+function toolGroup(n){
+  for(let g = 0; g < TOOL_GROUPS.length - 1; g++){
+    const G = TOOL_GROUPS[g], i = G.items.indexOf(n);
+    if(i >= 0) return [g, i];
+    if(G.match && G.match.test(n)) return [g, G.items.length + (/pickaxe$/i.test(n) ? 50 : 0)];
+  }
+  return [TOOL_GROUPS.length - 1, 0];
+}
 let shopData = null;
 function openShopping(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
@@ -2044,7 +2062,8 @@ function openShopping(){
   L.questItems.filter(x => x.tool).forEach(x => tools.set(x.name, {name:x.name, qty:1, note:`For ${forList(x.quests)}`}));
   L.upgrades.forEach(u => { if(!tools.has(u.name)) tools.set(u.name, {name:u.name, qty:1, note:`${SKILL_LABEL(u.skill)} ${u.now ? '(your level now)' : `at ${u.lvl}`}`}); });
   L.tools.forEach(([n, src]) => { if(!tools.has(n) && !L.upgrades.some(u => u.name.endsWith(' ' + n.toLowerCase()))) tools.set(n, {name:n, qty:1, note:src}); });
-  const toolList = [...tools.values()];
+  const toolList = [...tools.values()].map(x => Object.assign(x, {grp:toolGroup(x.name)}))
+    .sort((a, b) => a.grp[0] - b.grp[0] || a.grp[1] - b.grp[1] || a.name.localeCompare(b.name));
   const toolCoins = toolList.reduce((t, x) => t + (SHOP_PRICE[x.name] || 0), 0);
   shopData = {acq:acqString(can), n:can.length, tools:toolList, toolAcq:acqString(toolList.filter(x => ACQUIRE_ITEMS[x.name] || ACQUIRE_ITEMS[GENERIC_TOOL[x.name]] || ACQUIRE_AS[x.name])), toolCoins};
   let html = `<div class="sl-top"><div class="sl-count"><b>${can.length}</b> item${can.length === 1 ? '' : 's'} to gather${cant.length ? `, <b>${cant.length}</b> to get yourself` : ''}</div>`
@@ -2066,7 +2085,10 @@ function openShopTools(){
   let html = `<div class="sl-top"><div class="sl-count"><b>${T.length}</b> tool${T.length === 1 ? '' : 's'}: gathered once and kept</div>`
     + (shopData.toolCoins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(shopData.toolCoins)}</div>` : '') + '</div>';
   if(shopData.toolAcq) html += `<div class="sl-code"><code>${esc(shopData.toolAcq)}</code></div>`;
-  html += `<div class="sl-list">${T.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
+  TOOL_GROUPS.forEach((G, g) => {
+    const rows = T.filter(x => x.grp[0] === g);
+    if(rows.length) html += `<div class="sl-h">${G.name}<span>${G.sub}</span></div><div class="sl-list">${rows.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
+  });
   $('#toolsBody').innerHTML = html;
   $('#toolsCopy').disabled = !shopData.toolAcq;
   closeModal('#shopModal');

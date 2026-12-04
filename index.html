@@ -353,9 +353,10 @@ input,select,textarea{font-family:inherit;color:var(--text)}
   radial-gradient(circle at 60% 85%,rgba(0,0,0,.15) 0 1.5px,transparent 2.5px),radial-gradient(circle at 90% 60%,rgba(255,255,255,.4) 0 1.5px,transparent 2.5px)}
 @keyframes lampIn{from{transform:scale(.9) translateY(8px);opacity:0}to{transform:none;opacity:1}}
 .lamp-x{position:absolute;top:-14px;right:-14px;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;display:grid;place-items:center;
-  color:#fff;background:radial-gradient(circle at 35% 30%,#ffb347,#e07a10);box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 -2px 0 rgba(0,0,0,.25)}
-.lamp-x svg{width:13px;height:13px}
-.lamp-x:hover{filter:brightness(1.12)}
+  color:#fff;background:radial-gradient(circle at 35% 30%,#ff7a7e,#c4232b);border:1px solid #7d1218;
+  box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 -2px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.3),0 0 14px rgba(239,74,79,.35)}
+.lamp-x svg{width:13px;height:13px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.lamp-x:hover{filter:brightness(1.12);box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 -2px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.3),0 0 20px 3px rgba(255,80,86,.6)}
 .lamp-head{text-align:center;margin-bottom:14px}
 .lamp-heading{font:700 1.12rem/1.2 'Trebuchet MS',system-ui,sans-serif;color:#1d1c1a;text-shadow:0 1px 0 rgba(255,255,255,.5);letter-spacing:.2px}
 .lamp-sub{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 7px;margin-top:5px;font:600 .82rem/1.3 'Trebuchet MS',system-ui,sans-serif;color:#2f2d29}
@@ -459,8 +460,12 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 .modal-head{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 18px 10px;gap:12px}
 .modal-head h3{font-size:1.02rem;color:var(--text)}
 .modal-head .sub{font-size:.76rem;color:var(--muted);margin-top:3px;line-height:1.4}
-.modal-x{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;display:flex}
-.modal-x:hover{color:var(--text)}
+.modal-x{flex:none;width:30px;height:30px;display:grid;place-items:center;padding:0;cursor:pointer;border-radius:8px;color:#fff;
+  background:linear-gradient(#ef4a4f,#b8222a);border:1px solid #7d1218;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.22),0 2px 8px rgba(0,0,0,.45),0 0 12px rgba(239,74,79,.25)}
+.modal-x svg{width:13px;height:13px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.modal-x svg path{stroke-width:2.4}
+.modal-x:hover{background:linear-gradient(#ff5e63,#cc2a32);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.2),0 2px 10px rgba(0,0,0,.5),0 0 18px 2px rgba(255,80,86,.55)}
 .opt-head-right{display:flex;align-items:center;gap:14px;flex-shrink:0}
 .opt-head-right .switch{font-size:.8rem}
 .modal-body{padding:4px 18px 14px;display:flex;flex-direction:column;gap:11px;overflow-y:auto}
@@ -614,7 +619,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:42">v1.55</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-04 00:48">v1.56</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -7124,6 +7129,24 @@ const forList = q => q.length > 2 ? `${q.slice(0, 2).join(', ')} +${q.length - 2
 const slRow = (n, note, qty, cls) => `<div class="sl-row${cls ? ' ' + cls : ''}">${itemIc(n)}<div class="sl-txt"><div class="sl-name">${esc(n)}</div>${note ? `<div class="sl-for" title="${esc(note)}">${esc(note)}</div>` : ''}</div>${qty ? `<div class="sl-qty">${qty}</div>` : ''}</div>`;
 /* each item as 1-amount: the backend runs it when the bank has none and gathers up to the amount (amount-amount doesn't run) */
 const acqString = list => list.length ? 'ACQUIRE:' + list.map(x => `${acquireName(x.name)},1-${x.qty}`).join('&') : '';
+/* Tools in blocks by where they're bought, so one trip to a shop gets everything it sells: the farming
+   tools together, then the skilling tools (general store items, crafting, fishing, axes, pickaxes), the
+   desert clothing (Shantay Pass), then the rest. The tools' ACQUIRE task lists them in the same order. */
+const TOOL_GROUPS = [
+  {name:'Farming tools', sub:'Farming shop', items:['Rake', 'Seed dibber', 'Secateurs', 'Watering can', 'Gardening trowel', 'Spade']},
+  {name:'Skilling tools', sub:'General store and skill shops', items:['Hammer', 'Chisel', 'Knife', 'Saw', 'Tinderbox', 'Shears', 'Pestle and mortar',
+    'Cake tin', 'Iron spit', 'Needle', 'Ring mould', 'Necklace mould', 'Glassblowing pipe', 'Fishing rod', 'Fly fishing rod', 'Small fishing net',
+    'Lobster pot', 'Barbarian rod', 'Bird snare', 'Butterfly net'], match:/(^|\s)(axe|pickaxe)$/i},
+  {name:'Desert clothing', sub:'Shantay Pass shop', items:['Desert shirt', 'Desert robe', 'Desert boots']},
+  {name:'Quest equipment', sub:'Everything else', items:[]}];
+function toolGroup(n){
+  for(let g = 0; g < TOOL_GROUPS.length - 1; g++){
+    const G = TOOL_GROUPS[g], i = G.items.indexOf(n);
+    if(i >= 0) return [g, i];
+    if(G.match && G.match.test(n)) return [g, G.items.length + (/pickaxe$/i.test(n) ? 50 : 0)];
+  }
+  return [TOOL_GROUPS.length - 1, 0];
+}
 let shopData = null;
 function openShopping(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
@@ -7147,7 +7170,8 @@ function openShopping(){
   L.questItems.filter(x => x.tool).forEach(x => tools.set(x.name, {name:x.name, qty:1, note:`For ${forList(x.quests)}`}));
   L.upgrades.forEach(u => { if(!tools.has(u.name)) tools.set(u.name, {name:u.name, qty:1, note:`${SKILL_LABEL(u.skill)} ${u.now ? '(your level now)' : `at ${u.lvl}`}`}); });
   L.tools.forEach(([n, src]) => { if(!tools.has(n) && !L.upgrades.some(u => u.name.endsWith(' ' + n.toLowerCase()))) tools.set(n, {name:n, qty:1, note:src}); });
-  const toolList = [...tools.values()];
+  const toolList = [...tools.values()].map(x => Object.assign(x, {grp:toolGroup(x.name)}))
+    .sort((a, b) => a.grp[0] - b.grp[0] || a.grp[1] - b.grp[1] || a.name.localeCompare(b.name));
   const toolCoins = toolList.reduce((t, x) => t + (SHOP_PRICE[x.name] || 0), 0);
   shopData = {acq:acqString(can), n:can.length, tools:toolList, toolAcq:acqString(toolList.filter(x => ACQUIRE_ITEMS[x.name] || ACQUIRE_ITEMS[GENERIC_TOOL[x.name]] || ACQUIRE_AS[x.name])), toolCoins};
   let html = `<div class="sl-top"><div class="sl-count"><b>${can.length}</b> item${can.length === 1 ? '' : 's'} to gather${cant.length ? `, <b>${cant.length}</b> to get yourself` : ''}</div>`
@@ -7169,7 +7193,10 @@ function openShopTools(){
   let html = `<div class="sl-top"><div class="sl-count"><b>${T.length}</b> tool${T.length === 1 ? '' : 's'}: gathered once and kept</div>`
     + (shopData.toolCoins ? `<div class="sl-gp-box"><span class="sl-gp-l">Coins needed</span>${gpHtml(shopData.toolCoins)}</div>` : '') + '</div>';
   if(shopData.toolAcq) html += `<div class="sl-code"><code>${esc(shopData.toolAcq)}</code></div>`;
-  html += `<div class="sl-list">${T.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
+  TOOL_GROUPS.forEach((G, g) => {
+    const rows = T.filter(x => x.grp[0] === g);
+    if(rows.length) html += `<div class="sl-h">${G.name}<span>${G.sub}</span></div><div class="sl-list">${rows.map(x => slRow(x.name, x.note, '')).join('')}</div>`;
+  });
   $('#toolsBody').innerHTML = html;
   $('#toolsCopy').disabled = !shopData.toolAcq;
   closeModal('#shopModal');
