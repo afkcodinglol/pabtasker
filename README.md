@@ -194,8 +194,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   last level) is trained there. Off, a quest is done only when it costs at most 4 times the training it saves.
   Any Agility task that trains at Canifis rooftop shows a ban-rate warning.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
-  coin rewards, and food: about 30 swordfish for every quest that fights, bought at the Shrimp and Parrot in
-  Brimhaven for about 105 coins each, about 3,150 coins a quest). Sailing counts too: the backend's cargo tasks (Sailing
+  coin rewards, and food: swordfish from the Shrimp and Parrot in Brimhaven, about 105 coins each, bought 30
+  at a time (about 3,150 coins) when the bank runs low, about 5 eaten per quest that fights, so one batch covers
+  an early list's fights). Sailing counts too: the backend's cargo tasks (Sailing
   17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting
   and Barracuda Trials pay none. Coin quests go first, then Sailing cargo tasks for the shortfall while stealing
   valuables isn't unlocked yet (Pandemonium first if Sailing isn't unlocked; below 17 the task charts the sea up to

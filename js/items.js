@@ -258,13 +258,16 @@ function valuablesShards(S, target){
   return n;
 }
 /* Food for combat quests: the bot eats swordfish, bought cooked at the Shrimp and Parrot in Brimhaven
-   (104 coins each, only 2 in stock, so 30 means hopping worlds and paying a little more: about 105). Each
-   quest that fights needs about 30 (the user's 25 to 30), about 3,150 coins. The coins come from coin quests,
-   then Sailing port (cargo) tasks, then stealing valuables if the plan needs a lot (earnCoins). */
-const FOOD_PER_FIGHT = 30, FOOD_PRICE = 105;
+   (104 coins each, only 2 in stock, so buying many means hopping worlds and paying a little more: about 105).
+   25 to 30 swordfish comfortably cover an early list's fights (Witch's House, Tree Gnome Village, Fight
+   Arena, The Grand Tree...): a batch of 30 (about 3,150 coins) is bought when the bank runs low, and each
+   quest that fights eats about 5 of it. The coins come from coin quests, then Sailing port (cargo) tasks,
+   then stealing valuables if the plan needs a lot (earnCoins). */
+const FOOD_PER_FIGHT = 5, FOOD_BATCH = 30, FOOD_PRICE = 105;
 const COMBAT_REQ = new Set(['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'HITPOINTS', 'CB', 'ATTSTR']);
-/* quests with a fight that their requirements don't show */
-const FIGHT_QUESTS = new Set(['WITCHS_HOUSE', 'DEMON_SLAYER', 'VAMPYRE_SLAYER', 'DRAGON_SLAYER_I', 'MONKEY_MADNESS_I', 'MONKEY_MADNESS_II',
+/* quests with a fight that their requirements don't show (Client of Kourend: the bot takes swordfish, so the
+   first batch of food is bought right at the start of an ironman list) */
+const FIGHT_QUESTS = new Set(['CLIENT_OF_KOUREND', 'WITCHS_HOUSE', 'DEMON_SLAYER', 'VAMPYRE_SLAYER', 'DRAGON_SLAYER_I', 'MONKEY_MADNESS_I', 'MONKEY_MADNESS_II',
   'THE_GRAND_TREE', 'LOST_CITY', 'MERLINS_CRYSTAL', 'HOLY_GRAIL', 'HEROES_QUEST', 'FAMILY_CREST', 'DESERT_TREASURE_I', 'HORROR_FROM_THE_DEEP',
   'THE_FREMENNIK_TRIALS', 'REGICIDE', 'UNDERGROUND_PASS', 'HAUNTED_MINE', 'RFD_CULINAROMANCER', 'RFD_EVIL_DAVE', 'RFD_MONKEY', 'RFD_AMIK_VARZE',
   'SONG_OF_THE_ELVES', 'MOURNINGS_END_PART_I', 'ROVING_ELVES', 'SHILO_VILLAGE', 'KINGS_RANSOM', 'GRIM_TALES', 'FAIRYTALE_I', 'NATURE_SPIRIT']);
@@ -937,13 +940,16 @@ function addAcquires(list, start, o){
     }
   };
   /* Doing a quest: pay its coin costs, gather its items, collect its coin reward */
+  let foodLeft = 0;   /* swordfish left from the last batch bought */
   const busy = new Set();   /* quests being placed right now: never started again from inside */
   const doQuest = (t, p) => {
     if(busy.has(p.key) || S.done.has(p.key)) return;
     busy.add(p.key);
     const cost = (QUEST_ITEMS[p.entry.id] || []).filter(it => it.name === 'Coins').reduce((a, it) => a + it.qty, 0)
       + (QUEST_ITEMS[p.entry.id] || []).filter(it => SHOP_PRICE[it.name] && !canAcquire(it.name, S)).reduce((a, it) => a + SHOP_PRICE[it.name] * it.qty, 0);
-    const food = foodCost(p.entry);
+    /* swordfish: a batch of 30 when what is left won't cover this fight */
+    const fights = fightsIn(p.entry);
+    const food = fights && foodLeft < FOOD_PER_FIGHT ? FOOD_BATCH * FOOD_PRICE : 0;
     questGather(p);
     /* a quest that costs nothing never sends the plan off to make money (even if earlier costs left the
        balance below zero) */
@@ -954,6 +960,8 @@ function addAcquires(list, start, o){
     out.push(t);
     applyTask(S, p);
     coins += (COIN_REWARDS[p.entry.id] || 0) - cost - food;
+    if(food) foodLeft += FOOD_BATCH;
+    if(fights) foodLeft = Math.max(0, foodLeft - FOOD_PER_FIGHT);
     busy.delete(p.key);
   };
   const valuablesOn = () => S.done.has('QUEST:CHILDREN_OF_THE_SUN') && lvl(S, 'THIEVING') >= 50;
