@@ -167,7 +167,7 @@ Buttons sink slightly when pressed. The page makes no sounds.
   that earlier gather's amount instead of a second ACQUIRE task, when the coins are there to buy it then and no
   training in between would use the extra (a bank cook, Firemaking, Smithing). Raw quest food stays right
   before its quest. Items the bot's ACQUIRE can't get (cooked trout and salmon, whose raw fish isn't in its fish
-  shop; leather, which it doesn't tan) get no gather (the quest gets them itself), and an ACQUIRE for one is flagged.
+  shop; leather, which it doesn't tan; bow strings, as it picks flax but can't spin it) get no gather (the quest gets them itself), and an ACQUIRE for one is flagged.
 - **Quest past Canifis rooftop** (Planner settings, on by default): Canifis rooftop (40 to 50 Agility) is a
   closely watched course and the plugin's Agility task picks the course itself, so 40 to 50 comes from
   quests instead: before any training there, every quest that gives Agility XP (or The Tourist Trap's lamp

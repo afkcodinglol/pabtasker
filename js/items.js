@@ -414,7 +414,7 @@ const ACQUIRE_ITEMS = (() => {
   add('Gold ring', 'CRA:5,SMI:40,MIN:40');
   add('Holy symbol', 'CRA:16,SMI:20,MIN:20');
   add('Sapphire amulet', 'CRA:24,SMI:40,MIN:40');
-  add('Bow string', 'CRA:10');
+  /* bow strings: the bot picks flax but can't spin it (NOT_BUYABLE) */
   /* Herblore (cleaning herbs and mixing) */
   add('Guam leaf|Guam potion (unf)|Attack potion', 'HER:3', 'DRUIDIC_RITUAL');
   add('Marrentill|Marrentill potion (unf)|Antipoison', 'HER:5', 'DRUIDIC_RITUAL');
@@ -440,7 +440,8 @@ const NOT_BUYABLE = {
   'trout':"raw trout isn't sold where the bot buys raw fish to cook, and cooked trout is only sold in the Warriors' Guild and Prifddinas",
   'salmon':"raw salmon isn't sold where the bot buys raw fish to cook",
   'leather':"no shop sells it and the bot doesn't tan hides",
-  'hard leather':"no shop sells it and the bot doesn't tan hides"
+  'hard leather':"no shop sells it and the bot doesn't tan hides",
+  'bow string':"the bot can pick flax but can't spin it, and no shop it can reach sells bow strings"
 };
 /* The quest item lists use the wiki's wording; the backend needs the exact in-game item name.
    Generic tools become the bronze tool (skipped when a steel one is already owned), and potions
@@ -1369,13 +1370,6 @@ function addAcquires(list, start, o){
         const rw = `SKILL:WOODCUTTING:${VALE_LOGS[0][2]}`, pw = parseRaw(rw), mw = taskMinutes(S, pw, o);
         ensureSteel('WOODCUTTING');
         out.push({raw:rw, why:`Woodcutting ${VALE_LOGS[0][2]} to chop oak logs for Vale Totems`}); applyTask(S, pw); placed(pw, mw);
-      }
-      /* stringing bows (past 20; 10-20 fletches logs) needs bow strings: 10 Crafting to spin the flax */
-      if(p.skill === 'FLETCHING' && !vale && p.level > 20 && lvl(S, 'CRAFTING') < 10){
-        const rc = 'SKILL:CRAFTING:10', pc = parseRaw(rc);
-        gatherSupplies(pc); paySupplies(pc);
-        const mc = taskMinutes(S, pc, o);
-        out.push({raw:rc, why:'Crafting 10 to spin flax into bow strings for Fletching'}); applyTask(S, pc); placed(pc, mc);
       }
       const label = vale ? `Vale Totems (Fletching ${p.level})` : `${SKILL_LABEL(p.skill)} ${p.level}`;
       const moreSame = base.slice(pos + 1).some(t => { const q = parseRaw(t.raw); return vale ? q.methodId === 'VALE' : q.kind === 'SKILL' && q.skill === p.skill; });
