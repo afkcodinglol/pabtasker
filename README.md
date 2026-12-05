@@ -163,7 +163,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
   ore into gold bars at the Blast Furnace as far as it goes), coin quests for steel tools, and
   `ACQUIRE` tasks that gather quest items and training supplies right before they are needed. Gathers are sized
   in whole inventories so the bank never drops below the trigger amount, and the skills needed to gather an item
-  are trained first.
+  are trained first. One gather per item: a later need for an item an earlier gather already gets is added to
+  that earlier gather's amount instead of a second ACQUIRE task, when the coins are there to buy it then and no
+  training in between would use the extra (a bank cook, Firemaking, Smithing). Raw quest food stays right
+  before its quest.
 - **Quest past Canifis rooftop** (Planner settings, on by default): Canifis rooftop (40 to 50 Agility) is a
   closely watched course and the plugin's Agility task picks the course itself, so 40 to 50 comes from
   quests instead: before any training there, every quest that gives Agility XP (or The Tourist Trap's lamp

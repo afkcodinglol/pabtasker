@@ -806,6 +806,9 @@ function addAcquires(list, start, o){
   if(o.mode !== 'iron') return base;
   const S = cloneState(start);
   const out = [];
+  /* the coin balance as each task went in (for mergeGather: a gather moved earlier must be affordable there) */
+  const balAt = [];
+  out.push = (...a) => { a.forEach(() => balAt.push(coins)); return Array.prototype.push.apply(out, a); };
   const gotTool = new Set();
   const userAcq = new Set(base.filter(t => t.raw.toUpperCase().startsWith('ACQUIRE:')).map(t => t.raw.toUpperCase()));
   let wtWithWc = false;
@@ -1157,7 +1160,40 @@ function addAcquires(list, start, o){
     const sk = name && GATHER_XP[name][0];
     return sk && STEEL_TOOL[sk] ? sk : null;
   };
+  /* One gather per item: a later need for an item an earlier single-item gather already gets is added to
+     that gather's amount (the earliest one whose coin balance can pay for it then, so nothing between runs
+     short), instead of a second ACQUIRE task for the same item. The earlier task's minimum stays the only
+     trigger. Raw food stays apart (a bank cook would cook it), and tools are bought once anyway. A need
+     after training that uses the item (Cooking, Firemaking, Smithing) gets its own gather after it. */
+  const mergeGather = (raw, why) => {
+    const m = raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
+    if(!m) return false;
+    const id = m[1].trim().toLowerCase();
+    if(/^raw /.test(id)) return false;
+    const wiki = Object.keys(SHOP_PRICE).find(k => acquireName(k).toLowerCase() === id);
+    if([...TOOL_ITEMS].some(k => acquireName(k).toLowerCase() === id)) return false;
+    const have = +m[2] - 1, add = +m[3] - have;
+    if(add <= 0) return false;
+    const price = (wiki ? SHOP_PRICE[wiki] : 0) * add;
+    for(let e = 0; e < out.length; e++){
+      const em = out[e].raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
+      if(!em || em[1].trim().toLowerCase() !== id || +em[3] <= +em[2]) continue;
+      if(price > 0 && balAt.slice(e + 1).some(c => c < price)) continue;
+      /* never across training that would use the extra up (a bank cook takes every jug of water);
+         Fletching to 20 takes only what its levels need (headless arrows, longbows (u)) */
+      if(out.slice(e + 1).some(t => { const q = parseRaw(t.raw);
+        return q.skill && (q.kind === 'SKILL' || q.kind === 'ACTIVITY') && consumesItem(q.skill, id)
+          && !(q.skill === 'FLETCHING' && ['feather', 'arrow shaft', 'logs'].includes(id) && q.level <= 20); })) continue;
+      const what = why.startsWith(ACQUIRE_WHY) ? why.slice(ACQUIRE_WHY.length).split(':')[0] : 'a later task';
+      out[e] = Object.assign({}, out[e], {raw:`ACQUIRE:${em[1]},${em[2]}-${+em[3] + add}`, why:`${out[e].why || ''}; +${add} for ${what} (one gather for every use)`});
+      for(let j = e; j < balAt.length; j++) balAt[j] -= price;
+      applyTask(S, parseRaw(raw));   /* the bank now holds what that later gather would have brought */
+      return true;
+    }
+    return false;
+  };
   const pushGather = (raw, why, qi) => {
+    if(mergeGather(raw, why)) return;
     raw.slice(8).split('&').forEach(part => { const m = part.match(/^(.*),\s*(\d+)\s*-\s*\d+$/); if(m) kept[m[1].trim().toLowerCase()] = +m[2]; });
     const sk = gatherSkillOf(raw);
     if(sk) ensureSteel(sk);
