@@ -257,9 +257,10 @@ function valuablesShards(S, target){
   S.items['blessed bone shards'] = (S.items['blessed bone shards'] || 0) + n;
   return n;
 }
-/* Food for combat quests: an ironman buys raw fish from shops (or cooked food) and needs coins for it,
-   about 20 pieces at about 200 coins (swordfish, lobster) per quest that fights */
-const FOOD_PER_FIGHT = 20, FOOD_PRICE = 200;
+/* Food for combat quests: an ironman steals cakes from a baker's stall (Ardougne market or Kourend Castle,
+   5 Thieving) for free, so quest food costs no coins (FOOD_PRICE 0) and never sends the plan off to make
+   money. fightsIn still marks the quests that fight. */
+const FOOD_PER_FIGHT = 20, FOOD_PRICE = 0;
 const COMBAT_REQ = new Set(['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'HITPOINTS', 'CB', 'ATTSTR']);
 /* quests with a fight that their requirements don't show */
 const FIGHT_QUESTS = new Set(['WITCHS_HOUSE', 'DEMON_SLAYER', 'VAMPYRE_SLAYER', 'DRAGON_SLAYER_I', 'MONKEY_MADNESS_I', 'MONKEY_MADNESS_II',

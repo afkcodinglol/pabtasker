@@ -177,12 +177,12 @@ Buttons sink slightly when pressed. The page makes no sounds.
   last level) is trained there. Off, a quest is done only when it costs at most 4 times the training it saves.
   Any Agility task that trains at Canifis rooftop shows a ban-rate warning.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
-  food for every quest with a fight, coin rewards). Sailing counts too: the backend's cargo tasks (Sailing
+  coin rewards; quest food is free, cakes stolen from a baker's stall). Sailing counts too: the backend's cargo tasks (Sailing
   17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting
   and Barracuda Trials pay none. Coin quests go first, then Sailing cargo tasks for a small shortfall while
   stealing valuables isn't unlocked yet (an account already between 17 and 34 Sailing); if the plan still needs more,
   money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
-  (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins and food for
+  (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins for
   the quests ahead. When the plan needs a lot of coins (or reaches 50 Agility anyway), Agility goes to 50
   in short chunks right after the unlock and the rogue outfit comes next: its double house keys make
   stealing valuables about 15% faster, so the coin chunks wait for it (coins needed right away first).
