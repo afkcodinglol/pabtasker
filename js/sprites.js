@@ -89,7 +89,7 @@ const ITEM_SPRITES = {
   "Gardening trowel":"Gardening_trowel", "Shears":"Shears", "Fishing rod":"Fishing_rod", "Small fishing net":"Small_fishing_net",
   "Lobster pot":"Lobster_pot", "Cake tin":"Cake_tin", "Steel pickaxe":"Steel_pickaxe", "Steel axe":"Steel_axe", "Bucket":"Bucket",
   "Pot":"Pot", "Bowl":"Bowl", "Vial":"Vial", "Vial of water":"Vial_of_water", "Bucket of water":"Bucket_of_water",
-  "Jug of water":"Jug_of_water", "Rope":"Rope", "Feather":"Feather", "Fishing bait":"Fishing_bait", "Eye of newt":"Eye_of_newt",
+  "Jug of water":"Jug_of_water", "Rope":"Rope", "Feather":"Feather", "Feathers":"Feather", "Fishing bait":"Fishing_bait", "Eye of newt":"Eye_of_newt",
   "Cheese":"Cheese", "Silk":"Silk", "Unlit candle":"Unlit_candle", "Plant cure":"Plant_cure", "Air rune":"Air_rune",
   "Water rune":"Water_rune", "Earth rune":"Earth_rune", "Fire rune":"Fire_rune", "Mind rune":"Mind_rune",
   "Chaos rune":"Chaos_rune", "Death rune":"Death_rune", "Law rune":"Law_rune", "Nature rune":"Nature_rune",

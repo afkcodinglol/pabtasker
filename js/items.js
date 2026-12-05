@@ -438,7 +438,9 @@ const ACQUIRE_ITEMS = (() => {
 const ACQUIRE_AS = {
   'Pickaxe':'Bronze pickaxe', 'Axe':'Bronze axe', 'Unlit candle':'Candle', 'Granite':'Granite (5kg)', 'Cooked trout':'Trout',
   'Attack potion':'Attack potion(3)', 'Antipoison':'Antipoison(3)', 'Restore potion':'Restore potion(3)',
-  'Defence potion':'Defence potion(3)', 'Agility potion(4)':'Agility potion(3)'
+  'Defence potion':'Defence potion(3)', 'Agility potion(4)':'Agility potion(3)',
+  /* the backend's name for feathers */
+  'Feather':'Feathers'
 };
 /* a generic tool counts as owned once this better version is */
 const GENERIC_TOOL = {'Pickaxe':'Steel pickaxe', 'Axe':'Steel axe'};
@@ -643,8 +645,8 @@ function consumeTraining(S, skill, gain){
     const x0 = S.xp.FLETCHING, part = (a, b) => Math.max(0, Math.min(x0 + gain, b) - Math.max(x0, a));
     const use = (id, n) => { if(n > 0 && S.items[id]) S.items[id] = Math.max(0, S.items[id] - Math.ceil(n - 1e-9)); };
     const arrows = part(0, XP[10]), bows = part(XP[10], XP[20]);
-    use('arrow shaft', arrows); use('feather', arrows); use('logs', bows / 10);
-    ['arrow shaft', 'feather', 'logs'].forEach(id => delete m[id]);
+    use('arrow shaft', arrows); use('feathers', arrows); use('logs', bows / 10);
+    ['arrow shaft', 'feathers', 'logs'].forEach(id => delete m[id]);
     gain = part(XP[20], Infinity);
   }
   /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
