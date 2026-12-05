@@ -478,9 +478,6 @@ function simulate(tasks, start, o){
             row.warns.push({t:'text', text:`${gpFree ? 'No-gp method' : 'Faster'}: ${mg.raw.replace('{L}', p.level)} (${mg.label}); Optimize will switch it`});
           else if(o.mode === 'iron' && best && best.isuffix && ':' + p.mod !== best.isuffix)
             row.warns.push({t:'text', text:`Add ${best.isuffix} to use the ${best.label.toLowerCase()} (no gp); Optimize will add it`});
-          /* the backend cuts bought gems past 20 Crafting: ironmen glassblow through ACQUIRE tasks */
-          if(o.mode === 'iron' && p.skill === 'CRAFTING' && p.level > 20)
-            row.warns.push({t:'text', text:'Past 20 the bot cuts gems (bought): ironmen glassblow instead, with ACQUIRE tasks for molten glass and glass items; Optimize (with ironman gathering on) will switch it'});
         }
         if(p.methodId){
           const mm = METHOD_BY_ID[p.methodId];

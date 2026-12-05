@@ -704,7 +704,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:33">v1.87</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:48">v1.88</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -1375,12 +1375,12 @@ const METHODS = {
                M(30,45,70000,'Willow logs',{irate:20000,ilabel:'Chop and burn willow logs',gp:1}), M(45,99,150000,'Maple and yew logs',{irate:22000,ilabel:'Chop and burn maple logs',gp:1}),
                M(50,99,150000,'Wintertodt',{irate:120000,id:'WT',raw:'MINIGAME:WINTERTODT:{L}'})],
   /* The backend's SKILL:CRAFTING glassblows to 20, then cuts gems (bought gems: a main account method).
-     Ironmen keep glassblowing past 20 through ACQUIRE tasks instead: molten glass made from sand and
-     soda ash (20 XP each), then the best glass item for the level (see GLASS_TIERS in items.js); about
-     800 glass an hour for both steps */
+     Ironmen craft from what they own (gems, dragon leather, molten glass): the planner gathers molten glass
+     (made from sand and soda ash, 20 XP each) and the task blows it, the best glass item for the level
+     (SUPPLIES 'CRAFTING|Glassblowing'); about 1,750 items blown an hour */
   CRAFTING: [M(1,20,50000,'Glassblowing',{irate:30000,gp:1}), M(20,40,100000,'Cutting gems',{irate:0,gp:1}),
              M(40,60,180000,'Cutting gems',{irate:0,gp:1}), M(60,99,250000,'Cutting gems',{irate:0,gp:1}),
-             ...[[20,42,36000],[42,46,50000],[46,49,58000],[49,87,60000],[87,99,72000]].map(([a,b,r]) => M(a,b,0,'Molten glass and glassblowing',{irate:r,gp:1,ilabel:'Molten glass and glassblowing (ACQUIRE tasks)'}))],
+             ...[[20,42,43000],[42,46,74000],[46,49,91000],[49,87,96000],[87,99,122000]].map(([a,b,r]) => M(a,b,0,'Glassblowing',{irate:r,gp:1,ilabel:'Glassblowing (banked molten glass)'}))],
   AGILITY: [M(1,10,6000,'Gnome Stronghold course'), M(10,20,8000,'Draynor rooftop'), M(20,30,9500,'Al Kharid rooftop'),
             M(30,40,12000,'Varrock rooftop'), M(40,50,16000,'Canifis rooftop'), M(50,60,24000,'Falador rooftop'),
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
@@ -2056,9 +2056,6 @@ function simulate(tasks, start, o){
             row.warns.push({t:'text', text:`${gpFree ? 'No-gp method' : 'Faster'}: ${mg.raw.replace('{L}', p.level)} (${mg.label}); Optimize will switch it`});
           else if(o.mode === 'iron' && best && best.isuffix && ':' + p.mod !== best.isuffix)
             row.warns.push({t:'text', text:`Add ${best.isuffix} to use the ${best.label.toLowerCase()} (no gp); Optimize will add it`});
-          /* the backend cuts bought gems past 20 Crafting: ironmen glassblow through ACQUIRE tasks */
-          if(o.mode === 'iron' && p.skill === 'CRAFTING' && p.level > 20)
-            row.warns.push({t:'text', text:'Past 20 the bot cuts gems (bought): ironmen glassblow instead, with ACQUIRE tasks for molten glass and glass items; Optimize (with ironman gathering on) will switch it'});
         }
         if(p.methodId){
           const mm = METHOD_BY_ID[p.methodId];
@@ -4293,6 +4290,7 @@ QUEST_ITEMS_RAW.trim().split('\n').forEach(line => {
    items: [name, XP per item, from level, to level] (level range optional)
    hourly: [name, amount per hour of training]
    tools: needed once */
+const GLASS_XP = [[17.5, 1, 4], [19, 4, 12], [25, 12, 42], [42.5, 42, 46], [52.5, 46, 49], [55, 49, 87], [70, 87, 99]];
 const SUPPLIES = {
   'PRAYER|Dragon bones at gilded altar': {items:[['Dragon bones', 252]]},
   'PRAYER|Blessed bone shards': {items:[['Blessed bone shards', 5], ['Jug of sunfire wine', 2000]]},
@@ -4315,7 +4313,9 @@ const SUPPLIES = {
   'FIREMAKING|Maple and yew logs': {items:[['Maple logs', 135, 45, 60], ['Yew logs', 202.5, 60, 99]], tools:['Tinderbox']},
   'FIREMAKING|Wintertodt': {hourly:[['Food (Wintertodt)', 12]], tools:['Axe', 'Tinderbox', 'Hammer', 'Knife']},
   /* made: XP the gather itself gives per item (the backend makes molten glass at a furnace, 20 XP each) */
-  'CRAFTING|Glassblowing': {items:[['Molten glass', 40]], made:{'Molten glass':20}, tools:['Glassblowing pipe']},
+  /* glassblowing: the best item the level allows, XP a glass (beer glass, candle lantern, oil lamp, fishbowl,
+     unpowered orb, lantern lens, light orb); making the glass gives 20 more */
+  'CRAFTING|Glassblowing': {items:GLASS_XP.map(([x, a, b]) => ['Molten glass', x, a, b]), made:{'Molten glass':20}, tools:['Glassblowing pipe']},
   'CRAFTING|Cutting gems': {items:[['Uncut sapphire', 50, 20, 27], ['Uncut emerald', 67.5, 27, 34], ['Uncut ruby', 85, 34, 43], ['Uncut diamond', 107.5, 43, 99]], tools:['Chisel']},
   'FLETCHING|Headless arrows': {items:[['Arrow shaft', 1], ['Feather', 1]]},
   'FLETCHING|Stringing shortbows and longbows': {items:[['Longbow (u)', 10, 10, 20], ['Oak shortbow (u)', 16.5, 20, 25], ['Oak longbow (u)', 25, 25, 35],
@@ -4641,6 +4641,25 @@ function consumeTraining(S, skill, gain){
     }
   }
   const m = Object.assign({}, consumesMap()[skill] || {});
+  /* Crafting blows banked molten glass: the best glass item for each level, XP a glass by GLASS_XP */
+  if(skill === 'CRAFTING' && S.items['molten glass'] > 0){
+    let xp = S.xp.CRAFTING, left = gain;
+    while(left > 0 && S.items['molten glass'] > 0){
+      const l = lvlOf(xp), g = GLASS_XP.find(([, a, b]) => a <= l && l < b) || GLASS_XP[GLASS_XP.length - 1];
+      const step = Math.min(left, (XP[Math.min(99, l + 1)] - xp) || left);
+      S.items['molten glass'] = Math.max(0, S.items['molten glass'] - step / g[0]);
+      xp += step; left -= step;
+    }
+    S.items['molten glass'] = Math.floor(S.items['molten glass'] + 1e-9);   /* whole glasses */
+    gain = left;
+    delete m['molten glass'];
+  }
+  /* an item is only used with the rest of its recipe in the bank (jugs of water make wine only with grapes) */
+  for(const [k, def] of Object.entries(SUPPLIES)){
+    if(k.split('|')[0] !== skill || (def.items || []).length < 2) continue;
+    const ids = def.items.map(([n]) => acquireName(n).toLowerCase());
+    if(ids.some(id => !(S.items[id] > 0))) ids.forEach(id => { if(m[id] && !Object.entries(SUPPLIES).some(([k2, d2]) => k2 !== k && k2.split('|')[0] === skill && (d2.items || []).length === 1 && acquireName(d2.items[0][0]).toLowerCase() === id)) delete m[id]; });
+  }
   /* Firemaking can only burn the logs its level allows (oak logs from 15) */
   if(skill === 'FIREMAKING') FM_LOGS.forEach(([n, fl]) => { if(fl > lvl(S, 'FIREMAKING')) delete m[n.toLowerCase()]; });
   /* Fletching by level: headless arrows to 10 (an arrow shaft and a feather a point of XP), longbows (u)
@@ -5168,30 +5187,26 @@ function addAcquires(list, start, o){
     const sk = name && GATHER_XP[name][0];
     return sk && STEEL_TOOL[sk] ? sk : null;
   };
-  /* One gather per item: a later need for an item an earlier single-item gather already gets is added to
-     that gather's amount (the earliest one whose coin balance can pay for it then, so nothing between runs
-     short), instead of a second ACQUIRE task for the same item. The earlier task's minimum stays the only
-     trigger. Raw food stays apart (a bank cook would cook it), and tools are bought once anyway. A need
-     after training that uses the item (Cooking, Firemaking, Smithing) gets its own gather after it. */
+  /* One gather per item, always: a later need for an item an earlier single-item gather already gets is
+     added to that gather's amount (the earliest one), never a second ACQUIRE task for the same item. The
+     earlier task's minimum stays the only trigger. Training in between uses only what its levels need
+     (Smithing to 20 smiths to 20, then stops), so the extra is still in the bank for the later need. A tool
+     already gathered is not gathered again. Raw food is the one exception: a bank cook in between would
+     cook all of it, so raw food after a bank cook gets its own gather. */
   const mergeGather = (raw, why) => {
     const m = raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
     if(!m) return false;
     const id = m[1].trim().toLowerCase();
-    if(/^raw /.test(id)) return false;
     const wiki = Object.keys(SHOP_PRICE).find(k => acquireName(k).toLowerCase() === id);
-    if([...TOOL_ITEMS].some(k => acquireName(k).toLowerCase() === id)) return false;
+    const tool = [...TOOL_ITEMS].some(k => acquireName(k).toLowerCase() === id);
     const have = +m[2] - 1, add = +m[3] - have;
     if(add <= 0) return false;
     const price = (wiki ? SHOP_PRICE[wiki] : 0) * add;
     for(let e = 0; e < out.length; e++){
       const em = out[e].raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
-      if(!em || em[1].trim().toLowerCase() !== id || +em[3] <= +em[2]) continue;
-      if(price > 0 && balAt.slice(e + 1).some(c => c < price)) continue;
-      /* never across training that would use the extra up (a bank cook takes every jug of water);
-         Fletching to 20 takes only what its levels need (headless arrows, longbows (u)) */
-      if(out.slice(e + 1).some(t => { const q = parseRaw(t.raw);
-        return q.skill && (q.kind === 'SKILL' || q.kind === 'ACTIVITY') && consumesItem(q.skill, id)
-          && !(q.skill === 'FLETCHING' && ['feather', 'arrow shaft', 'logs'].includes(id) && q.level <= 20); })) continue;
+      if(!em || em[1].trim().toLowerCase() !== id) continue;
+      if(tool) return true;
+      if(/^raw /.test(id) && out.slice(e + 1).some(t => /^SKILL:COOKING:\d+:BANK/i.test(t.raw))) continue;
       const what = why.startsWith(ACQUIRE_WHY) ? why.slice(ACQUIRE_WHY.length).split(':')[0] : 'a later task';
       out[e] = Object.assign({}, out[e], {raw:`ACQUIRE:${em[1]},${em[2]}-${+em[3] + add}`, why:`${out[e].why || ''}; +${add} for ${what} (one gather for every use)`});
       for(let j = e; j < balAt.length; j++) balAt[j] -= price;
@@ -5213,7 +5228,7 @@ function addAcquires(list, start, o){
     const p = parseRaw(t.raw);
     if(needGp && !unlocked && pos >= floorAt && p.kind !== 'STARTER' && !t.hc) unlockValuables();
     /* a coin quest pulled earlier: skip its later copy */
-    if((p.kind === 'QUEST' || p.kind === 'MILESTONE') && coinKeys.has(p.key) && S.done.has(p.key) && !isCoinWhy(t.why)) continue;
+    if((p.kind === 'QUEST' || p.kind === 'MILESTONE') && coinKeys.has(p.key) && S.done.has(p.key)) continue;
     if(p.kind === 'STARTER' && !S.done.has('IRON_STARTER_PART1')) coins += 50000;
     if(p.kind === 'SKILL' && p.skill === 'SAILING' && p.level) coins += sailingCoins(S, p.level);
     if(p.kind === 'SKILL' && p.skill === 'THIEVING' && p.level && valuablesOn() && lvl(S, 'THIEVING') < p.level)
@@ -5227,27 +5242,13 @@ function addAcquires(list, start, o){
       birdSeeds = true;
       out.push({raw:BIRDHOUSE_SEEDS, why:`${ACQUIRE_WHY}birdhouse runs: seeds`});
     }
-    /* ironman Crafting past 20: the backend would cut (bought) gems, so it becomes molten glass and
-       glassblowing ACQUIRE tasks; the part below 20 stays a Crafting task (glassblowing) */
+    /* ironman Crafting: a molten glass gather, then the Crafting task blows it (gatherSupplies) */
     /* ironman Cooking below 35: raw fish bought at Frankie's and cooked (ACQUIRE tasks), not a plain
        Cooking task; from 35 the Mess hall (its own :MESS tasks) */
     if(p.kind === 'SKILL' && p.skill === 'COOKING' && !p.mod && lvl(S, 'COOKING') < p.level){
       const glass = {id:'f' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
       if(lvl(S, 'COOKING') < cookTo){ cookEarlyDone = true; fishTasks(cookTo, glass); }
       if(p.level > COOK_TOP){ const pm = parseRaw(`SKILL:COOKING:${p.level}:MESS`); gatherSupplies(pm); out.push({raw:`SKILL:COOKING:${p.level}:MESS`, why:t.why, glass}); applyTask(S, pm); }
-      if(!unlockChunk()) coinChunk();
-      continue;
-    }
-    if(p.kind === 'SKILL' && p.skill === 'CRAFTING' && p.level > 20 && lvl(S, 'CRAFTING') < p.level){
-      const glass = {id:'g' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
-      if(lvl(S, 'CRAFTING') < 20){
-        const p20 = parseRaw('SKILL:CRAFTING:20');
-        gatherSupplies(p20);
-        paySupplies(p20);
-        const m = taskMinutes(S, p20, o);
-        out.push({raw:'SKILL:CRAFTING:20', why:t.why, glass}); applyTask(S, p20); placed(p20, m);
-      }
-      glassTasks(p.level, glass);
       if(!unlockChunk()) coinChunk();
       continue;
     }
@@ -5260,6 +5261,7 @@ function addAcquires(list, start, o){
     if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
   }
   finishUnlock();
+  oneOfEach();
   /* short, but not by enough to unlock stealing valuables: note it on the task where the coins run out */
   out.forEach((t, i) => { if(GP_SHORT_RE.test(t.why || '')) out[i] = Object.assign({}, t, {why:t.why.replace(GP_SHORT_RE, '')}); });
   const neg = unlocked ? -1 : balAt.findIndex(c => c < 0);
@@ -5270,6 +5272,53 @@ function addAcquires(list, start, o){
   }
   return out;
 
+  /* Last pass, whatever added the tasks: no quest, diary or milestone twice (the earliest stays), and one
+     single-item ACQUIRE per item (later ones added to the earliest's amount; a repeated tool dropped; raw
+     food after a bank cook kept apart) */
+  function oneOfEach(){
+    const seenKey = new Set(), first = new Map();
+    for(let i = 0; i < out.length; i++){
+      const t = out[i], p = parseRaw(t.raw);
+      const drop = () => { out.splice(i, 1); balAt.splice(i, 1); i--; };
+      if(p.entry && (p.kind === 'QUEST' || p.kind === 'DIARY' || p.kind === 'MILESTONE')){
+        if(seenKey.has(p.key)){ drop(); continue; }
+        seenKey.add(p.key);
+        continue;
+      }
+      const m = t.raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
+      if(!m) continue;
+      const id = m[1].trim().toLowerCase();
+      const e = first.get(id);
+      if(e === undefined || (/^raw /.test(id) && out.slice(e + 1, i).some(x => /^SKILL:COOKING:\d+:BANK/i.test(x.raw)))){ first.set(id, i); continue; }
+      const em = out[e].raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
+      const tool = [...TOOL_ITEMS].some(k => acquireName(k).toLowerCase() === id);
+      const add = +m[3] - (+m[2] - 1);
+      if(!tool && add > 0) out[e] = Object.assign({}, out[e], {raw:`ACQUIRE:${em[1]},${em[2]}-${+em[3] + add}`, why:`${out[e].why || ''}; +${add} for a later task (one gather for every use)`});
+      drop();
+    }
+    /* Merged molten glass is all made at the first gather, and its Crafting XP (20 each) can take the
+       account past a Crafting task that would have blown some of it (Crafting 20 on banked glass): that
+       glass is then never blown and Crafting ends short. The first glassblowing gather blows it instead. */
+    const gi = out.findIndex(t => /^ACQUIRE:Molten glass,\d+-\d+$/i.test(t.raw));
+    if(gi < 0) return;
+    /* (only lists still blowing glass through ACQUIRE tasks, from before the backend blew banked glass) */
+    const bi = out.findIndex((t, i) => i > gi && (() => { const m = t.raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i); return m && GLASS_IDS.has(m[1].trim().toLowerCase()); })());
+    if(bi < 0) return;
+    const keep = +out[gi].raw.match(/,(\d+)-/)[1] - 1;
+    const left = Math.floor(((simulate(out, start, o).end.items || {})['molten glass'] || 0) - keep);
+    if(left < 5) return;
+    const grow = (j, n, note) => { const m = out[j].raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
+      out[j] = Object.assign({}, out[j], {raw:`ACQUIRE:${m[1]},${m[2]}-${+m[3] + n}`, why:`${out[j].why || ''}; ${note}`}); };
+    grow(bi, left, `+${left} to blow the rest of the molten glass`);
+    /* the blown glass earns less than that Crafting task would have: a Crafting level still short later gets
+       just enough more glass made and blown at this first pair (45 XP a glass) */
+    const sm = simulate(out, start, o);
+    const k = sm.rows.findIndex((r, i) => i > bi && r.issues.some(x => x.t === 'skill' && x.skill === 'CRAFTING'));
+    if(k < 0) return;
+    const need = Math.max(...sm.rows[k].issues.filter(x => x.t === 'skill' && x.skill === 'CRAFTING').map(x => x.need));
+    const n = Math.ceil((xpFor(need) - sm.states[k].xp.CRAFTING) / 45 * 1.05);
+    if(n > 0){ grow(gi, n, `+${n} for Crafting ${need} later`); grow(bi, n, `+${n} for Crafting ${need} later`); }
+  }
   /* Crafting `to` from glass: enough molten glass for every band (20 XP each when made), then one
      ACQUIRE per glass item, the amount its band needs (glass XP + blowing XP per item) */
   function glassTasks(to, glass){
@@ -5305,15 +5354,6 @@ function addAcquires(list, start, o){
         if(hi > lo) c += Math.ceil((hi - lo) / x / ((cookSuccess(lvlOf(lo), a, stop) + cookSuccess(lvlOf(hi), a, stop)) / 2) * 1.1 * price * FISH_PRICE_RISE);
       }
       return c;
-    }
-    if(p.skill === 'CRAFTING' && p.level > 20){
-      /* glassblowing past 20: one molten glass per item */
-      let n = 0;
-      for(const [, x, a, b] of GLASS_TIERS){
-        const lo = Math.max(S0.xp.CRAFTING, xpFor(a)), hi = Math.min(xpFor(p.level), xpFor(b));
-        if(hi > lo) n += Math.ceil((hi - lo) / (x + 20));
-      }
-      return n * SHOP_PRICE['Molten glass'] + supplyCoins(S0, parseRaw('SKILL:CRAFTING:20'));
     }
     return trainingSupplies(S0, p, o, false, true).reduce((a, it) => a + (SHOP_PRICE[it.name] || 0) * it.qty, 0);
   }
