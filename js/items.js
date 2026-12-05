@@ -692,13 +692,14 @@ function consumeTraining(S, skill, gain){
   }
   /* Firemaking can only burn the logs its level allows (oak logs from 15) */
   if(skill === 'FIREMAKING') FM_LOGS.forEach(([n, fl]) => { if(fl > lvl(S, 'FIREMAKING')) delete m[n.toLowerCase()]; });
-  /* Fletching by level: arrow shafts from logs to 10 (a log per 5 XP), longbows (u) from logs 10-20 (a log
-     per 10 XP), stringing bows past 20 (the rest, below) */
+  /* Fletching by level: headless arrows to 10 (a feather per XP, a log per 15 feathers, counted at the
+     sizes gathered so nothing later relies on leftovers), longbows (u) from logs 10-20 (a log per 10 XP),
+     stringing bows past 20 (the rest, below) */
   if(skill === 'FLETCHING'){
     const x0 = S.xp.FLETCHING, part = (a, b) => Math.max(0, Math.min(x0 + gain, b) - Math.max(x0, a));
     const use = (id, n) => { if(n > 0 && S.items[id]) S.items[id] = Math.max(0, S.items[id] - Math.ceil(n - 1e-9)); };
     const shafts = part(0, XP[10]), bows = part(XP[10], XP[20]);
-    use('logs', shafts / 5 + bows / 10);
+    use('feather', shafts); use('logs', shafts / 15 + bows / 10);
     ['arrow shaft', 'feather', 'logs'].forEach(id => delete m[id]);
     gain = part(XP[20], Infinity);
   }
@@ -767,12 +768,14 @@ function trainingSupplies(S, p, o, bridge, all){
     const m = logs === VALE_LOGS ? null : bestMethod(p.skill, l, T, o, !!all, true);   /* costs (all): quest unlocks may be re-added later */
     if(logs !== VALE_LOGS && (!m || !m.gp)) continue;   /* gp-free methods need nothing gathered */
     if(p.skill === 'FLETCHING' && p.kind === 'SKILL'){
-      /* below 10 the task fletches arrow shafts from banked logs (SKILL:FLETCHING:10; an ACQUIRE for the
-         shafts themselves doesn't work): 5 XP a log, so the logs are chopped first (about 231 from 1 to 10,
-         with Woodcutting XP); 10-20 the task fletches chopped logs into longbows (u), 10 XP a log (no bow
+      /* below 10 the task cuts arrow shafts from banked logs and feathers them into headless arrows
+         (SKILL:FLETCHING:10; an ACQUIRE for the shafts themselves doesn't work). It stops when the feathers
+         run out (4 to 9 on one account, 7 logs still banked), so the feathers are sized at one per XP
+         (the shafts' own XP left over as margin) and the logs at one per 15 feathers (15 shafts a log),
+         chopped first with their Woodcutting XP; 10-20 the task fletches chopped logs into longbows (u), 10 XP a log (no bow
          strings); past 20 stringing: the best unstrung bow the level allows, fletched by ACQUIRE (its XP)
          and strung by the task (the same XP again), one bow string each */
-      if(l < 10){ add('Logs', gain / 5); T.xp.WOODCUTTING += gain / 5 * GATHER_XP.Logs[1]; }
+      if(l < 10){ add('Feather', gain); add('Logs', gain / 15); T.xp.WOODCUTTING += gain / 15 * GATHER_XP.Logs[1]; }
       else if(l < 20){ add('Logs', gain / 10); T.xp.WOODCUTTING += gain / 10 * GATHER_XP.Logs[1]; }
       else { const b = FLETCH_BOWS.filter(([, fl]) => fl <= l).pop(), n = gain / (2 * b[2]); add(b[0], n); add('Bow string', n); madeXp.add(b[0]); }
       continue;

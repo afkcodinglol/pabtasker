@@ -249,9 +249,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
   before the first raw food bought for a quest (raw chicken, sardine, cod), and raw quest food is never
   moved into the gather-everything-first block.
 - **Ironman Fletching to 20**: Vale Totems needs 20 Fletching, so ironmen train to 20 with the bot's
-  `SKILL:FLETCHING`: `SKILL:FLETCHING:10` fletches arrow shafts from normal logs chopped first (5 XP a log,
-  about 231 logs from 1 to 10, in the same gather as the quests' logs; an `ACQUIRE` for the shafts themselves
-  doesn't work and is flagged), then
+  `SKILL:FLETCHING`: `SKILL:FLETCHING:10` cuts arrow shafts from normal logs and feathers them into headless
+  arrows. It stops when the feathers run out, so they are gathered at one per XP (about 1,150 from 1 to 10,
+  the shafts' own XP left as margin) with a log per 15 feathers (about 77), both in the same gathers as the
+  quests' feathers and logs; an `ACQUIRE` for the shafts themselves doesn't work and is flagged. Then
   `SKILL:FLETCHING:20` fletches longbows (u) from normal logs chopped first (10 XP a log, so no bow
   strings or flax are needed). The same log trip also chops the normal logs for Firemaking. An imported
   Vale Totems task below 20 trains to 20 this way first. Strung bows that quests need (the oak longbow for
