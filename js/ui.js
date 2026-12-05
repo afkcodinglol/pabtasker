@@ -1407,9 +1407,12 @@ function withPlanning(title, fn){
   const ov = planningOverlay();
   ov.querySelector('.pl-title').textContent = title;
   ov.classList.add('on');
-  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
-    try { fn(); } finally { ov.classList.remove('on'); if(typeof renderBaseGoals === 'function') renderBaseGoals(); }
-  }, 0)));
+  /* after the overlay is painted (two frames), or after 150 ms: a hidden tab paints no frames */
+  let ran = false;
+  const go = () => { if(ran) return; ran = true;
+    try { fn(); } finally { ov.classList.remove('on'); if(typeof renderBaseGoals === 'function') renderBaseGoals(); } };
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 0)));
+  setTimeout(go, 150);
 }
 function planAndInsert(args){ withPlanning(`Planning ${args.label || 'your tasks'}`, () => planAndInsertNow(args)); }
 function planAndInsertNow({targets = [], skills = [], acts = [], label, at = null, together = false}){
@@ -1474,18 +1477,37 @@ function renderBaseGoals(){
     const have = list.filter(s => lvl(end, s) >= g.n).length, done = have === list.length;
     const nope = g.max && settings.defPure;
     const sub = nope ? 'Not for pures' : done ? 'Done' : `${have}/${list.length} skills`;
-    const tip = nope ? 'A Max cape needs 99 Defence' : `Every skill to ${g.n}${settings.defPure ? ' (Defence stays 1)' : ''}, from the end of the list. `
+    const tip = nope ? 'A Max cape needs 99 Defence' : g.max ? 'Everything: every skill to 99, every quest, diary and milestone, and every repeating task, from the end of the list.'
+      : `Every skill to ${g.n}${settings.defPure ? ' (Defence stays 1)' : ''}, from the end of the list. `
       + 'The skills train side by side, with the quests that save the most training first; repeating tasks start early when that is faster.';
     return `<button type="button" class="bg-btn${g.max ? ' max' : ''}${done ? ' done' : ''}${nope ? ' nope' : ''}" data-base="${i}" title="${esc(tip)}">
       <img src="${spriteUrl(g.icon)}" alt="" onerror="this.style.visibility='hidden'"><span><b>${g.name}</b><small>${sub}</small></span></button>`;
   }).join('');
 }
+/* Max cape: everything the account can do, not just the 99s: every quest, diary and milestone not done yet
+   (no partner quests with "partner" off, no imp-bead quests on ironmen, no deep Wilderness on hardcore),
+   and every repeating task */
+function maxCapeTargets(start){
+  const ok = e => !start.done.has(e.key) && (settings.partner || !e.partner) && !(e.noIron && settings.mode === 'iron')
+    && !(isHardcore() && e.wild === 'deep');
+  const pick = type => Object.values(DB).filter(e => e.type === type && ok(e)).map(e => e.key);
+  return {quests:pick('QUEST'), diaries:pick('DIARY'), miles:pick('MILESTONE')};
+}
 function planBase(g){
   if(g.max && settings.defPure){ toast('A Max cape needs 99 Defence: not for pures', 'warn'); return; }
   const start = sim.end, need = baseSkillList().filter(s => lvl(start, s) < g.n);
-  if(!need.length){ toast(`${g.name}: every skill is already ${g.n} at the end of the list`); return; }
+  const mx = g.max ? maxCapeTargets(start) : null;
+  const all = mx ? mx.quests.concat(mx.diaries, mx.miles) : [];
+  const reps = g.max ? repeatingActs() : [];
+  if(!need.length && !all.length && !reps.length){ toast(`${g.name}: every skill is already ${g.n} at the end of the list${g.max ? ', with every quest, diary, milestone and repeating task' : ''}`); return; }
   const why = `Goal: ${g.name}${g.max ? ' (every skill to 99)' : ''}`;
   const skills = need.map(s => ({skill:s, level:g.n, why}));
+  if(g.max){
+    const targets = all.map(k => ({key:k, why:`Goal: ${g.name} (everything: ${DB[k].type === 'QUEST' ? 'every quest' : DB[k].type === 'DIARY' ? 'every diary' : 'every milestone'})`}));
+    const label = `${g.name} (${mx.quests.length} quests, ${mx.diaries.length} diaries, ${mx.miles.length} milestones, ${reps.length} repeating)`;
+    planAndInsert({targets, skills, acts:reps, label, together:settings.autofill});
+    return;
+  }
   if(!settings.autofill){ planAndInsert({skills, label:g.name}); return; }
   /* repeating tasks first, or not: one plan each way (same seed), the one that reaches every level
      with nothing unmet in less time wins */

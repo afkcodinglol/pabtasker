@@ -27,7 +27,9 @@ Use it online at **https://afkcodinglol.github.io/ptaskbuilder/**, or run it off
    if the update fails, Wise Old Man's last copy is used and its age shown. Skills that aren't ranked on the
    hiscores are listed so you can set them by hand.
    Under Stats, **Every skill to** has Base 70s, Base 80s, Base 90s and Max cape (99 in every skill, Sailing
-   included). Each plans every skill to that level from the end of the list, and shows how many skills the
+   included). Max cape does everything the account can: every quest, diary and milestone not done yet (no
+   partner quests with partner off, no imp-bead quests on ironmen, no deep Wilderness on hardcore) and every
+   repeating task, as well as the 99s. Each plans every skill to that level from the end of the list, and shows how many skills the
    list already gets there. The skills train side by side rather than one after another, after the quests
    whose XP saves the most training toward all of them. Ironman Farming is left to the farm runs while
    everything else trains, and Herblore goes last so the runs bank herbs first. The repeating tasks
