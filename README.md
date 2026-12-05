@@ -86,12 +86,17 @@ Buttons sink slightly when pressed. The page makes no sounds.
   6,400h to about 5,600h with the defaults (Attack and Strength need no training at all). Each Slayer task card
   has a reminder with the limits and style the plan assumes, so the plugin can be set to match; clicking it
   opens Planner settings.
+- **Planning overlay**: while a plan or Optimize is being worked out, the task plan shows an animated card
+  ("Planning Animal Magnetism") so you know it is working; quick plans don't flash it.
 - **Early levels from quests**: Fishing below 24 starts with Sea Slug; Slayer below 20 comes from Natural History
   Quiz, A Porcine of Interest and RFD: Freeing the Mountain Dwarf; Thieving below 50 from Hazeel Cult, Biohazard,
   The Queen of Thieves and Tribal Totem; Herblore below 30 from Druidic Ritual, Jungle Potion, Recruitment Drive,
   The Dig Site and A Shell of a Friend; Smithing below 40 from The Knight's Sword, Sleeping
   Giants, Elemental Workshop I and Prince Ali Rescue (smithing is costly on an ironman); Ranged below 30 from Shadow of the Storm's 10,000 XP lamp (after
-  the melee stats its boss fight needs: 40 Attack and 30 Strength on ironmen). On ironmen, once Prayer is 43, Herblore is brought to 30 before the first
+  the melee stats its boss fight needs: 40 Attack and 30 Strength on ironmen). Each of these quests goes in only
+  when it costs no more than 1.25 times the training its XP replaces, counting the quests before it and every
+  level they need by the XP table: Sea Slug's 30 Firemaking (13,000 XP) is never planned to skip 10 Fishing
+  (1,154 XP), nor RFD: Freeing the Mountain Dwarf's three quests for 1,000 Slayer XP. On ironmen, once Prayer is 43, Herblore is brought to 30 before the first
   30+ lamp so those lamps go on Herblore.
 - **Ironman farming route**: bagged plants are too expensive on an ironman, so Farming below 34 comes from
   Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death and Garden of
@@ -206,9 +211,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   combat training) and The Forsaken Tower (a memoirs page worth 20 teleport charges), with no combat
   training (24 Hitpoints from Witch's House).
   The other page quests (The Queen of Thieves, The Depths of Despair, Tale of the Righteous, The Ascent
-  of Arceuus) are woven in later: each at the first task where it needs no training, at least an hour
-  after the last page, so the book is topped up as it runs down; one still out of reach 4 hours after the
-  last page gets its few levels trained and is done then. With the ironman starter in the list (it does
+  of Arceuus) are woven in only on long lists: 20 charges last a long time, so another page goes in about
+  every 20 hours of tasks, at the first task where it needs no training. A page is never worth training
+  for, so one out of reach is left out. With the ironman starter in the list (it does
   these quests) the opener is left out. Without the opener (the starter in the list) The Ascent of Arceuus
   still gets its 12 Hunter from quests, not training: early quests that give Hunter XP, the Natural History
   Quiz, then the earliest lamps if still short (never Client of Kourend's, which stay on Magic).
@@ -217,7 +222,7 @@ Buttons sink slightly when pressed. The page makes no sounds.
 - **Recommended stats**: hardcore ironmen always train quests' recommended levels (65 Fishing for Tai Bwo
   Wannai Trio, 70 Ranged for Monkey Madness II), so the bot goes into the fights prepared. Other accounts
   show them as warnings.
-- **Ironman Cooking**: 1 to 35 on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius), the
+- **Ironman Cooking**: up to the highest Cooking level the plan needs (35 at most) on raw fish bought at Frankie's Fishing Emporium (Port Piscarilius), the
   best fish the level allows: sardine, herring from 5, mackerel from 10, cod from 18 to 35. All of it is
   bought in one trip (one `ACQUIRE` with the fish joined by `&`), then cooked in one go with
   `SKILL:COOKING:35:BANK`, which cooks the lowest-level fish first and moves on as Cooking rises until

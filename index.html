@@ -157,6 +157,25 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 
 /* Board */
 .board{padding:10px;display:flex;flex-direction:column;gap:6px}
+/* planning overlay over the task plan (withPlanning) */
+section.panel{position:relative}
+.planning{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(17,18,21,.82);backdrop-filter:blur(2px);opacity:0;will-change:opacity}
+.planning.on{display:flex;animation:plIn .25s ease .2s forwards}
+@keyframes plIn{to{opacity:1}}
+.pl-card{width:min(360px,86%);background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45);text-align:center}
+.pl-stack{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.pl-row{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--panel);border:1px solid var(--border-soft);border-left:3px solid var(--gold);border-radius:7px;opacity:0;transform:translateY(10px) scale(.98);animation:plRow 2.8s ease-in-out var(--d) infinite;will-change:transform,opacity}
+.pl-row:nth-child(2){border-left-color:var(--quest)}.pl-row:nth-child(3){border-left-color:var(--skill)}.pl-row:nth-child(4){border-left-color:var(--diary)}
+.pl-row i{width:20px;height:20px;border-radius:5px;background:var(--border);flex:none}
+.pl-row span{height:8px;border-radius:4px;background:var(--border)}
+.pl-row em{margin-left:auto;width:34px;height:8px;border-radius:4px;background:var(--gold-soft)}
+@keyframes plRow{0%{opacity:0;transform:translateY(10px) scale(.98)}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px) scale(.98)}}
+.pl-bar{height:4px;border-radius:2px;background:var(--border-soft);overflow:hidden;margin-bottom:12px}
+.pl-bar b{display:block;width:40%;height:100%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold-hi),transparent);animation:plBar 1.3s linear infinite;will-change:transform}
+@keyframes plBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.pl-title{font-weight:600;color:var(--gold-hi);font-size:.95rem;margin-bottom:4px}
+.pl-sub{color:var(--muted);font-size:.76rem;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.pl-row{animation:none;opacity:1;transform:none}.pl-bar b{animation:none;width:100%}}
 .card{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;
   user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative;
   /* long lists: cards off screen are skipped by layout and paint */
@@ -674,7 +693,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:14">v1.85</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:26">v1.86</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -2577,9 +2596,14 @@ function createPlanner(start, o){
      RFD: Freeing the Mountain Dwarf (1,000 Slayer XP each) instead of low-level slayer tasks. */
   function routeLeft(sk){
     const r = QUEST_ROUTES[sk];
-    return !!(r && o.questXp && lvl(S, sk) < r.top && r.steps.some(([id]) => { const k = 'QUEST:' + id; return !S.done.has(k) && !excluded(k, true); }));
+    return !!(r && o.questXp && lvl(S, sk) < r.top && r.steps.some(([id]) => { const k = 'QUEST:' + id; return !S.done.has(k) && !unlockTried.has(k) && !excluded(k, true); }));
   }
-  function questRouteStep(s, cur){
+  /* A route quest is done only when it (with the quests and levels it needs) costs no more than
+     ROUTE_FACTOR times the training its XP replaces toward the level wanted: Sea Slug's 30 Firemaking is
+     never worth it for 10 Fishing, nor RFD: Freeing the Mountain Dwarf's three quests and 10 Fishing for
+     1,000 Slayer XP */
+  const ROUTE_FACTOR = 1.25;
+  function questRouteStep(s, cur, T){
     const r = QUEST_ROUTES[s];
     if(!r || !o.questXp || cur >= r.top) return null;
     for(const [id, why] of r.steps){
@@ -2588,7 +2612,13 @@ function createPlanner(start, o){
       if((DB[k].req[s] || 0) > cur) continue;   /* opens up later (Queen of Thieves at 20 Thieving) */
       if(o.defPure && DB[k].req.CB) continue;     /* pures: no route quest that needs a combat level */
       if(r.lamp && fixedLampSkill(DB[k], o, S) !== s) continue;   /* the quest's lamp must go on this skill */
+      const e = DB[k];
+      const gain = (e.xp[s] || 0) + (r.lamp ? lampGain(e, s, S) : 0);
+      const want = Math.max(0, xpFor(T || r.top) - S.xp[s]);
+      const saved = xpMinutes(S, s, Math.min(gain, want), o);
+      const cost = questCostFrom(k, s);
       unlockTried.add(k);
+      if(!isFinite(cost) || cost > saved * ROUTE_FACTOR) continue;
       return {unlock:[k], why};
     }
     return null;
@@ -2602,27 +2632,31 @@ function createPlanner(start, o){
      timed); off, only when that costs no more than CANIFIS_FACTOR times the Canifis training it saves.
      Cheapest per Agility XP first. */
   const CANIFIS_FACTOR = 4, CANIFIS_MAX = 720;
+  /* Minutes a quest really costs from here: it and every quest before it, plus the training of every
+     level they need (the XP table counts: 15 to 30 Firemaking is ten times the XP of 1 to 10 Fishing).
+     Infinity when one is excluded, needs something other than levels, or needs more of `skill` */
+  function questCostFrom(q, skill){
+    let mins = 0;
+    const need = {};
+    for(const x of closure(q, '', new Map()).keys()){
+      if(S.done.has(x)) continue;
+      if(excluded(x, true)) return Infinity;
+      mins += entryMinutes(DB[x], o);
+      for(const m of missingReqs(DB[x], S, o)){
+        if(m.rec && !o.enforceRec) continue;
+        if(m.t === 'pre') continue;
+        if(m.t !== 'skill' || m.skill === skill) return Infinity;
+        need[m.skill] = Math.max(need[m.skill] || 0, m.need);
+      }
+    }
+    for(const [sk, l] of Object.entries(need)) mins += trainMinutes(S, sk, l, o);
+    return mins;
+  }
   function canifisQuestStep(s, meth){
     if(s !== 'AGILITY' || !meth || meth.label !== 'Canifis rooftop') return null;
     const cur = lvl(S, 'AGILITY');
     const gainOf = e => (e.xp.AGILITY || 0) + (fixedLampSkill(e, o, S) === 'AGILITY' ? lampGain(e, 'AGILITY', S) : 0);
-    const cost = q => {
-      let mins = 0;
-      const need = {};
-      for(const x of closure(q, '', new Map()).keys()){
-        if(S.done.has(x)) continue;
-        if(excluded(x, true)) return Infinity;
-        mins += entryMinutes(DB[x], o);
-        for(const m of missingReqs(DB[x], S, o)){
-          if(m.rec && !o.enforceRec) continue;
-          if(m.t === 'pre') continue;
-          if(m.t !== 'skill' || m.skill === 'AGILITY') return Infinity;
-          need[m.skill] = Math.max(need[m.skill] || 0, m.need);
-        }
-      }
-      for(const [sk, l] of Object.entries(need)) mins += trainMinutes(S, sk, l, o);
-      return mins;
-    };
+    const cost = q => questCostFrom(q, 'AGILITY');
     const cands = [];
     for(const e of Object.values(DB)){
       if(e.type !== 'QUEST' || S.done.has(e.key) || unlockTried.has(e.key) || excluded(e.key, true)) continue;
@@ -2640,7 +2674,7 @@ function createPlanner(start, o){
   }
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
-    if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
+    if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur, T); if(fr) return fr; }
     if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T) || shardStep(s, cur, T); if(fr) return fr; }
     /* A forced minigame method can't start below its entry level (e.g. Motherlode Mine at 30):
        train normally up to it first */
@@ -3170,13 +3204,12 @@ function needsCombat(list){
 
 /* ---------------- Kharedst's memoirs pages ----------------
    Client of Kourend gives Kharedst's memoirs (teleports around Kourend); each of these quests gives a page
-   worth 20 charges. The ironman opener does The Forsaken Tower; the others are woven into ironman plans:
-   each goes in at the first task where the account can do it with no training (once Client of Kourend
-   is done), at least MEMOIR_GAP minutes after the last page (the book is topped up as it runs down, not
-   all at once), and no later than MEMOIR_LATE minutes after it: a page still out of reach then gets its
-   few levels trained and is done there. A page quest the plan already has moves up the same way. */
+   worth 20 charges. The ironman opener does The Forsaken Tower; 20 charges last a long list, so another
+   page goes in only after MEMOIR_GAP minutes of tasks since the last one, at the first task where the
+   account can do it with no training (once Client of Kourend is done). A page is never worth training
+   for: one out of reach waits (a page quest the plan already has moves up the same way). */
 const MEMOIR_PAGES = ['THE_FORSAKEN_TOWER', 'THE_QUEEN_OF_THIEVES', 'THE_DEPTHS_OF_DESPAIR', 'TALE_OF_THE_RIGHTEOUS', 'THE_ASCENT_OF_ARCEUUS'];
-const MEMOIR_GAP = 60, MEMOIR_LATE = 240;
+const MEMOIR_GAP = 1200;   /* about 20 hours of tasks per page */
 const MEMOIR_WHY = "Kharedst's memoirs page: 20 more Kourend teleport charges";
 function weaveMemoir(list, start, o){
   if(o.mode !== 'iron') return list;
@@ -3263,19 +3296,6 @@ function weaveMemoir(list, start, o){
         k = can[0];
         const j = at(k), old = j < 1e9 ? list[j] : null;
         add = [old || {raw:DB[k].raw, why:MEMOIR_WHY}];
-      } else if(gap >= MEMOIR_LATE){
-        /* overdue: the page with the least to train, its levels trained right here */
-        let best = null;
-        for(const q of pend){
-          const P = createPlanner(cloneState(S), Object.assign({}, o, {variety:0}));
-          P.achieve([{key:q, why:MEMOIR_WHY}]);
-          if(!P.S.done.has(q)) continue;
-          if(!best || P.minutes < best.P.minutes) best = {q, P};
-        }
-        if(!best) break;
-        k = best.q;
-        add = best.P.out.map(t => ({raw:t.raw, why:t.why}));
-        spent = best.P.minutes;
       }
       if(!add) continue;
       /* the later copy of the page quest goes (it is done here now) */
@@ -4787,6 +4807,9 @@ function addAcquires(list, start, o){
   let wtWithWc = false;
   /* ironman plan that trains Cooking: 1-35 is done before any raw quest food is bought (see cookEarly) */
   const cookPlanned = o.mode === 'iron' && base.some(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === 'COOKING' && q.mod !== 'BANK' && q.level > lvl(start, 'COOKING'); });
+  /* early Cooking goes only as far as the plan needs (35 at most): RFD: Another Cook's Quest's 10 Cooking
+     is not worth 470 cod to 35 */
+  const cookTo = Math.min(COOK_TOP, Math.max(0, ...base.map(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === 'COOKING' && q.mod !== 'BANK' ? q.level : 0; })));
   let cookEarlyDone = false;   /* Wintertodt already played at 50+ Woodcutting (reward carts can give magic logs) */
   /* ---- Coins and steel tools ----
      Steel tools are the best value upgrade for an ironman (usable at 6). Coins are tracked through the
@@ -5199,7 +5222,7 @@ function addAcquires(list, start, o){
        Cooking task; from 35 the Mess hall (its own :MESS tasks) */
     if(p.kind === 'SKILL' && p.skill === 'COOKING' && !p.mod && lvl(S, 'COOKING') < p.level){
       const glass = {id:'f' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
-      if(lvl(S, 'COOKING') < COOK_TOP){ cookEarlyDone = true; fishTasks(COOK_TOP, glass); }
+      if(lvl(S, 'COOKING') < cookTo){ cookEarlyDone = true; fishTasks(cookTo, glass); }
       if(p.level > COOK_TOP){ const pm = parseRaw(`SKILL:COOKING:${p.level}:MESS`); gatherSupplies(pm); out.push({raw:`SKILL:COOKING:${p.level}:MESS`, why:t.why, glass}); applyTask(S, pm); }
       if(!unlockChunk()) coinChunk();
       continue;
@@ -5294,9 +5317,9 @@ function addAcquires(list, start, o){
      all of 1-35 comes before the first raw food bought for a quest; above 35 is the Mess hall, which does
      not use the bank. */
   function cookEarly(){
-    if(cookEarlyDone || o.mode !== 'iron' || !cookPlanned || lvl(S, 'COOKING') >= COOK_TOP) return;
+    if(cookEarlyDone || o.mode !== 'iron' || !cookPlanned || lvl(S, 'COOKING') >= cookTo) return;
     cookEarlyDone = true;
-    fishTasks(COOK_TOP, {id:'cook_early', raw:`SKILL:COOKING:${COOK_TOP}`, why:'Ironman Cooking 1-35 on bought fish, before any raw food is bought for quests (cooking the bank would cook it)'});
+    fishTasks(cookTo, {id:'cook_early', raw:`SKILL:COOKING:${cookTo}`, why:`Ironman Cooking to ${cookTo} on bought fish, before any raw food is bought for quests (cooking the bank would cook it)`});
   }
   /* Cooking `to` (35 at most) on bought fish: one cooked-fish ACQUIRE per band, enough cooked fish for its
      XP; coins for the raw fish bought (burnt ones included, prices rising as the stock goes down) */
@@ -6939,7 +6962,28 @@ function dedupeList(list){
   const seen = new Set();
   return list.filter(t => { const k = taskSig(t.raw); if(k === null) return true; if(seen.has(k)) return false; seen.add(k); return true; });
 }
-function planAndInsert({targets = [], skills = [], acts = [], label, at = null, together = false}){
+/* Planning can take a few seconds (every candidate plan is simulated, then spread and gathered): an
+   overlay over the task plan says what is going on. It fades in after a short delay (so a quick plan
+   doesn't flash it) and its animations are transform and opacity only, which keep running while the
+   planner holds the page. */
+function withPlanning(title, fn){
+  const host = $('#board').closest('.panel');
+  let ov = host.querySelector('.planning');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'planning'; ov.setAttribute('role', 'status'); host.appendChild(ov); }
+  const row = (k, w) => `<div class="pl-row" style="--d:${k * 0.35}s"><i></i><span style="width:${w}%"></span><em></em></div>`;
+  ov.innerHTML = `<div class="pl-card">
+    <div class="pl-stack">${row(0, 70)}${row(1, 52)}${row(2, 84)}${row(3, 60)}</div>
+    <div class="pl-bar"><b></b></div>
+    <div class="pl-title">${esc(title)}</div>
+    <div class="pl-sub">Checking requirements, quests, training methods and gathers. Long plans can take a few seconds.</div>
+  </div>`;
+  ov.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+    try { fn(); } finally { ov.classList.remove('on'); if(typeof renderBaseGoals === 'function') renderBaseGoals(); }
+  }, 0)));
+}
+function planAndInsert(args){ withPlanning(`Planning ${args.label || 'your tasks'}`, () => planAndInsertNow(args)); }
+function planAndInsertNow({targets = [], skills = [], acts = [], label, at = null, together = false}){
   const atEnd = at === null || at >= tasks.length;
   let pos = atEnd ? tasks.length : at;
   const start = atEnd ? sim.end : sim.states[pos];
@@ -7347,6 +7391,9 @@ function lisIndices(seq){
 let pendingOptimized = null;
 function openOptimize(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
+  withPlanning('Optimizing your task list', openOptimizeNow);
+}
+function openOptimizeNow(){
   const before = sim;
   const newTasks = buildOptimized();
   const after = simulate(newTasks, startState(), opts());

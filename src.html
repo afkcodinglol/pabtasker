@@ -157,6 +157,25 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 
 /* Board */
 .board{padding:10px;display:flex;flex-direction:column;gap:6px}
+/* planning overlay over the task plan (withPlanning) */
+section.panel{position:relative}
+.planning{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(17,18,21,.82);backdrop-filter:blur(2px);opacity:0;will-change:opacity}
+.planning.on{display:flex;animation:plIn .25s ease .2s forwards}
+@keyframes plIn{to{opacity:1}}
+.pl-card{width:min(360px,86%);background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45);text-align:center}
+.pl-stack{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.pl-row{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--panel);border:1px solid var(--border-soft);border-left:3px solid var(--gold);border-radius:7px;opacity:0;transform:translateY(10px) scale(.98);animation:plRow 2.8s ease-in-out var(--d) infinite;will-change:transform,opacity}
+.pl-row:nth-child(2){border-left-color:var(--quest)}.pl-row:nth-child(3){border-left-color:var(--skill)}.pl-row:nth-child(4){border-left-color:var(--diary)}
+.pl-row i{width:20px;height:20px;border-radius:5px;background:var(--border);flex:none}
+.pl-row span{height:8px;border-radius:4px;background:var(--border)}
+.pl-row em{margin-left:auto;width:34px;height:8px;border-radius:4px;background:var(--gold-soft)}
+@keyframes plRow{0%{opacity:0;transform:translateY(10px) scale(.98)}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px) scale(.98)}}
+.pl-bar{height:4px;border-radius:2px;background:var(--border-soft);overflow:hidden;margin-bottom:12px}
+.pl-bar b{display:block;width:40%;height:100%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold-hi),transparent);animation:plBar 1.3s linear infinite;will-change:transform}
+@keyframes plBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.pl-title{font-weight:600;color:var(--gold-hi);font-size:.95rem;margin-bottom:4px}
+.pl-sub{color:var(--muted);font-size:.76rem;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.pl-row{animation:none;opacity:1;transform:none}.pl-bar b{animation:none;width:100%}}
 .card{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;
   user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative;
   /* long lists: cards off screen are skipped by layout and paint */

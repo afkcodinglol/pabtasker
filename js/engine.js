@@ -1029,9 +1029,14 @@ function createPlanner(start, o){
      RFD: Freeing the Mountain Dwarf (1,000 Slayer XP each) instead of low-level slayer tasks. */
   function routeLeft(sk){
     const r = QUEST_ROUTES[sk];
-    return !!(r && o.questXp && lvl(S, sk) < r.top && r.steps.some(([id]) => { const k = 'QUEST:' + id; return !S.done.has(k) && !excluded(k, true); }));
+    return !!(r && o.questXp && lvl(S, sk) < r.top && r.steps.some(([id]) => { const k = 'QUEST:' + id; return !S.done.has(k) && !unlockTried.has(k) && !excluded(k, true); }));
   }
-  function questRouteStep(s, cur){
+  /* A route quest is done only when it (with the quests and levels it needs) costs no more than
+     ROUTE_FACTOR times the training its XP replaces toward the level wanted: Sea Slug's 30 Firemaking is
+     never worth it for 10 Fishing, nor RFD: Freeing the Mountain Dwarf's three quests and 10 Fishing for
+     1,000 Slayer XP */
+  const ROUTE_FACTOR = 1.25;
+  function questRouteStep(s, cur, T){
     const r = QUEST_ROUTES[s];
     if(!r || !o.questXp || cur >= r.top) return null;
     for(const [id, why] of r.steps){
@@ -1040,7 +1045,13 @@ function createPlanner(start, o){
       if((DB[k].req[s] || 0) > cur) continue;   /* opens up later (Queen of Thieves at 20 Thieving) */
       if(o.defPure && DB[k].req.CB) continue;     /* pures: no route quest that needs a combat level */
       if(r.lamp && fixedLampSkill(DB[k], o, S) !== s) continue;   /* the quest's lamp must go on this skill */
+      const e = DB[k];
+      const gain = (e.xp[s] || 0) + (r.lamp ? lampGain(e, s, S) : 0);
+      const want = Math.max(0, xpFor(T || r.top) - S.xp[s]);
+      const saved = xpMinutes(S, s, Math.min(gain, want), o);
+      const cost = questCostFrom(k, s);
       unlockTried.add(k);
+      if(!isFinite(cost) || cost > saved * ROUTE_FACTOR) continue;
       return {unlock:[k], why};
     }
     return null;
@@ -1054,27 +1065,31 @@ function createPlanner(start, o){
      timed); off, only when that costs no more than CANIFIS_FACTOR times the Canifis training it saves.
      Cheapest per Agility XP first. */
   const CANIFIS_FACTOR = 4, CANIFIS_MAX = 720;
+  /* Minutes a quest really costs from here: it and every quest before it, plus the training of every
+     level they need (the XP table counts: 15 to 30 Firemaking is ten times the XP of 1 to 10 Fishing).
+     Infinity when one is excluded, needs something other than levels, or needs more of `skill` */
+  function questCostFrom(q, skill){
+    let mins = 0;
+    const need = {};
+    for(const x of closure(q, '', new Map()).keys()){
+      if(S.done.has(x)) continue;
+      if(excluded(x, true)) return Infinity;
+      mins += entryMinutes(DB[x], o);
+      for(const m of missingReqs(DB[x], S, o)){
+        if(m.rec && !o.enforceRec) continue;
+        if(m.t === 'pre') continue;
+        if(m.t !== 'skill' || m.skill === skill) return Infinity;
+        need[m.skill] = Math.max(need[m.skill] || 0, m.need);
+      }
+    }
+    for(const [sk, l] of Object.entries(need)) mins += trainMinutes(S, sk, l, o);
+    return mins;
+  }
   function canifisQuestStep(s, meth){
     if(s !== 'AGILITY' || !meth || meth.label !== 'Canifis rooftop') return null;
     const cur = lvl(S, 'AGILITY');
     const gainOf = e => (e.xp.AGILITY || 0) + (fixedLampSkill(e, o, S) === 'AGILITY' ? lampGain(e, 'AGILITY', S) : 0);
-    const cost = q => {
-      let mins = 0;
-      const need = {};
-      for(const x of closure(q, '', new Map()).keys()){
-        if(S.done.has(x)) continue;
-        if(excluded(x, true)) return Infinity;
-        mins += entryMinutes(DB[x], o);
-        for(const m of missingReqs(DB[x], S, o)){
-          if(m.rec && !o.enforceRec) continue;
-          if(m.t === 'pre') continue;
-          if(m.t !== 'skill' || m.skill === 'AGILITY') return Infinity;
-          need[m.skill] = Math.max(need[m.skill] || 0, m.need);
-        }
-      }
-      for(const [sk, l] of Object.entries(need)) mins += trainMinutes(S, sk, l, o);
-      return mins;
-    };
+    const cost = q => questCostFrom(q, 'AGILITY');
     const cands = [];
     for(const e of Object.values(DB)){
       if(e.type !== 'QUEST' || S.done.has(e.key) || unlockTried.has(e.key) || excluded(e.key, true)) continue;
@@ -1092,7 +1107,7 @@ function createPlanner(start, o){
   }
   function skillChunk(s, T, why, forced, bgOk){
     const cur = lvl(S, s);
-    if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur); if(fr) return fr; }
+    if(!forced){ const fr = farmRouteStep(s, cur, T) || questRouteStep(s, cur, T); if(fr) return fr; }
     if(!forced){ const fr = farmRunsStep(s, cur, T, bgOk) || herbStep(s, cur, T) || shardStep(s, cur, T); if(fr) return fr; }
     /* A forced minigame method can't start below its entry level (e.g. Motherlode Mine at 30):
        train normally up to it first */
@@ -1622,13 +1637,12 @@ function needsCombat(list){
 
 /* ---------------- Kharedst's memoirs pages ----------------
    Client of Kourend gives Kharedst's memoirs (teleports around Kourend); each of these quests gives a page
-   worth 20 charges. The ironman opener does The Forsaken Tower; the others are woven into ironman plans:
-   each goes in at the first task where the account can do it with no training (once Client of Kourend
-   is done), at least MEMOIR_GAP minutes after the last page (the book is topped up as it runs down, not
-   all at once), and no later than MEMOIR_LATE minutes after it: a page still out of reach then gets its
-   few levels trained and is done there. A page quest the plan already has moves up the same way. */
+   worth 20 charges. The ironman opener does The Forsaken Tower; 20 charges last a long list, so another
+   page goes in only after MEMOIR_GAP minutes of tasks since the last one, at the first task where the
+   account can do it with no training (once Client of Kourend is done). A page is never worth training
+   for: one out of reach waits (a page quest the plan already has moves up the same way). */
 const MEMOIR_PAGES = ['THE_FORSAKEN_TOWER', 'THE_QUEEN_OF_THIEVES', 'THE_DEPTHS_OF_DESPAIR', 'TALE_OF_THE_RIGHTEOUS', 'THE_ASCENT_OF_ARCEUUS'];
-const MEMOIR_GAP = 60, MEMOIR_LATE = 240;
+const MEMOIR_GAP = 1200;   /* about 20 hours of tasks per page */
 const MEMOIR_WHY = "Kharedst's memoirs page: 20 more Kourend teleport charges";
 function weaveMemoir(list, start, o){
   if(o.mode !== 'iron') return list;
@@ -1715,19 +1729,6 @@ function weaveMemoir(list, start, o){
         k = can[0];
         const j = at(k), old = j < 1e9 ? list[j] : null;
         add = [old || {raw:DB[k].raw, why:MEMOIR_WHY}];
-      } else if(gap >= MEMOIR_LATE){
-        /* overdue: the page with the least to train, its levels trained right here */
-        let best = null;
-        for(const q of pend){
-          const P = createPlanner(cloneState(S), Object.assign({}, o, {variety:0}));
-          P.achieve([{key:q, why:MEMOIR_WHY}]);
-          if(!P.S.done.has(q)) continue;
-          if(!best || P.minutes < best.P.minutes) best = {q, P};
-        }
-        if(!best) break;
-        k = best.q;
-        add = best.P.out.map(t => ({raw:t.raw, why:t.why}));
-        spent = best.P.minutes;
       }
       if(!add) continue;
       /* the later copy of the page quest goes (it is done here now) */

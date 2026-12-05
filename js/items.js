@@ -832,6 +832,9 @@ function addAcquires(list, start, o){
   let wtWithWc = false;
   /* ironman plan that trains Cooking: 1-35 is done before any raw quest food is bought (see cookEarly) */
   const cookPlanned = o.mode === 'iron' && base.some(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === 'COOKING' && q.mod !== 'BANK' && q.level > lvl(start, 'COOKING'); });
+  /* early Cooking goes only as far as the plan needs (35 at most): RFD: Another Cook's Quest's 10 Cooking
+     is not worth 470 cod to 35 */
+  const cookTo = Math.min(COOK_TOP, Math.max(0, ...base.map(t => { const q = parseRaw(t.raw); return q.kind === 'SKILL' && q.skill === 'COOKING' && q.mod !== 'BANK' ? q.level : 0; })));
   let cookEarlyDone = false;   /* Wintertodt already played at 50+ Woodcutting (reward carts can give magic logs) */
   /* ---- Coins and steel tools ----
      Steel tools are the best value upgrade for an ironman (usable at 6). Coins are tracked through the
@@ -1244,7 +1247,7 @@ function addAcquires(list, start, o){
        Cooking task; from 35 the Mess hall (its own :MESS tasks) */
     if(p.kind === 'SKILL' && p.skill === 'COOKING' && !p.mod && lvl(S, 'COOKING') < p.level){
       const glass = {id:'f' + pos + '_' + p.level, raw:t.raw, why:t.why || ''};
-      if(lvl(S, 'COOKING') < COOK_TOP){ cookEarlyDone = true; fishTasks(COOK_TOP, glass); }
+      if(lvl(S, 'COOKING') < cookTo){ cookEarlyDone = true; fishTasks(cookTo, glass); }
       if(p.level > COOK_TOP){ const pm = parseRaw(`SKILL:COOKING:${p.level}:MESS`); gatherSupplies(pm); out.push({raw:`SKILL:COOKING:${p.level}:MESS`, why:t.why, glass}); applyTask(S, pm); }
       if(!unlockChunk()) coinChunk();
       continue;
@@ -1339,9 +1342,9 @@ function addAcquires(list, start, o){
      all of 1-35 comes before the first raw food bought for a quest; above 35 is the Mess hall, which does
      not use the bank. */
   function cookEarly(){
-    if(cookEarlyDone || o.mode !== 'iron' || !cookPlanned || lvl(S, 'COOKING') >= COOK_TOP) return;
+    if(cookEarlyDone || o.mode !== 'iron' || !cookPlanned || lvl(S, 'COOKING') >= cookTo) return;
     cookEarlyDone = true;
-    fishTasks(COOK_TOP, {id:'cook_early', raw:`SKILL:COOKING:${COOK_TOP}`, why:'Ironman Cooking 1-35 on bought fish, before any raw food is bought for quests (cooking the bank would cook it)'});
+    fishTasks(cookTo, {id:'cook_early', raw:`SKILL:COOKING:${cookTo}`, why:`Ironman Cooking to ${cookTo} on bought fish, before any raw food is bought for quests (cooking the bank would cook it)`});
   }
   /* Cooking `to` (35 at most) on bought fish: one cooked-fish ACQUIRE per band, enough cooked fish for its
      XP; coins for the raw fish bought (burnt ones included, prices rising as the stock goes down) */

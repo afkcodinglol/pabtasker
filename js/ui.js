@@ -1370,7 +1370,28 @@ function dedupeList(list){
   const seen = new Set();
   return list.filter(t => { const k = taskSig(t.raw); if(k === null) return true; if(seen.has(k)) return false; seen.add(k); return true; });
 }
-function planAndInsert({targets = [], skills = [], acts = [], label, at = null, together = false}){
+/* Planning can take a few seconds (every candidate plan is simulated, then spread and gathered): an
+   overlay over the task plan says what is going on. It fades in after a short delay (so a quick plan
+   doesn't flash it) and its animations are transform and opacity only, which keep running while the
+   planner holds the page. */
+function withPlanning(title, fn){
+  const host = $('#board').closest('.panel');
+  let ov = host.querySelector('.planning');
+  if(!ov){ ov = document.createElement('div'); ov.className = 'planning'; ov.setAttribute('role', 'status'); host.appendChild(ov); }
+  const row = (k, w) => `<div class="pl-row" style="--d:${k * 0.35}s"><i></i><span style="width:${w}%"></span><em></em></div>`;
+  ov.innerHTML = `<div class="pl-card">
+    <div class="pl-stack">${row(0, 70)}${row(1, 52)}${row(2, 84)}${row(3, 60)}</div>
+    <div class="pl-bar"><b></b></div>
+    <div class="pl-title">${esc(title)}</div>
+    <div class="pl-sub">Checking requirements, quests, training methods and gathers. Long plans can take a few seconds.</div>
+  </div>`;
+  ov.classList.add('on');
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+    try { fn(); } finally { ov.classList.remove('on'); if(typeof renderBaseGoals === 'function') renderBaseGoals(); }
+  }, 0)));
+}
+function planAndInsert(args){ withPlanning(`Planning ${args.label || 'your tasks'}`, () => planAndInsertNow(args)); }
+function planAndInsertNow({targets = [], skills = [], acts = [], label, at = null, together = false}){
   const atEnd = at === null || at >= tasks.length;
   let pos = atEnd ? tasks.length : at;
   const start = atEnd ? sim.end : sim.states[pos];
@@ -1778,6 +1799,9 @@ function lisIndices(seq){
 let pendingOptimized = null;
 function openOptimize(){
   if(!tasks.length){ toast('Add some tasks first'); return; }
+  withPlanning('Optimizing your task list', openOptimizeNow);
+}
+function openOptimizeNow(){
   const before = sim;
   const newTasks = buildOptimized();
   const after = simulate(newTasks, startState(), opts());
