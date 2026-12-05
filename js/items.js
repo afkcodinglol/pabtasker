@@ -410,7 +410,7 @@ const ACQUIRE_ITEMS = (() => {
   add('Maple logs', 'WC:45'); add('Yew logs', 'WC:60'); add('Magic logs', 'WC:75'); add('Redwood logs', 'WC:90');
   /* Crafting */
   add('Molten glass');
-  add('Leather|Hard leather');
+  /* leather: not sold, and the backend crafts leather items but doesn't tan hides (NOT_BUYABLE) */
   add('Gold ring', 'CRA:5,SMI:40,MIN:40');
   add('Holy symbol', 'CRA:16,SMI:20,MIN:20');
   add('Sapphire amulet', 'CRA:24,SMI:40,MIN:40');
@@ -426,12 +426,22 @@ const ACQUIRE_ITEMS = (() => {
   /* fletched from logs the backend chops (ironman Fletching below 20 Vale Totems) */
   add('Arrow shaft', 'FLE:1');
   FLETCH_BOWS.forEach(([n, l]) => add(n, 'FLE:' + l));
-  /* Cooking (raw fish bought from shops) */
-  add('Shrimps', 'COO:1'); add('Cooked trout', 'COO:15'); add('Salmon', 'COO:25');
+  /* Cooking: the backend cooks raw fish only if it can buy them, and its fish shop (Frankie's Fishing
+     Emporium, Port Piscarilius) has shrimps, tuna, bass and swordfish but no trout or salmon (Death
+     Plateau's cooked trout stopped it): those two are left to the quest (NOT_BUYABLE) */
+  add('Shrimps', 'COO:1'); add('Tuna', 'COO:30'); add('Bass', 'COO:43'); add('Swordfish', 'COO:45');
   add('Raw shrimps|Raw herring');   /* Frankie's Fishing Emporium (raw cod, sardine and others are listed with the shop items) */
-  add('Tuna', 'COO:30'); add('Bass', 'COO:43'); add('Swordfish', 'COO:45');
   return m;
 })();
+/* Quest items the backend's ACQUIRE can't get (checked against its supported activities and the OSRS Wiki
+   shop tables): it stops on them, so no gather is made (the quest task gets them itself), and an ACQUIRE
+   for one already in a list is flagged. Backend item name (lowercase) -> why. */
+const NOT_BUYABLE = {
+  'trout':"raw trout isn't sold where the bot buys raw fish to cook, and cooked trout is only sold in the Warriors' Guild and Prifddinas",
+  'salmon':"raw salmon isn't sold where the bot buys raw fish to cook",
+  'leather':"no shop sells it and the bot doesn't tan hides",
+  'hard leather':"no shop sells it and the bot doesn't tan hides"
+};
 /* The quest item lists use the wiki's wording; the backend needs the exact in-game item name.
    Generic tools become the bronze tool (skipped when a steel one is already owned), and potions
    become the 3-dose potion that Herblore makes. Checked against the full OSRS item list. */
@@ -478,6 +488,7 @@ function acquireBlocked(raw, S){
   const out = [];
   raw.slice(8).split('&').forEach(part => {
     const n = part.replace(/,.*$/, '').trim().toLowerCase();
+    if(NOT_BUYABLE[n]){ out.push({item:part.replace(/,.*$/, '').trim(), never:NOT_BUYABLE[n]}); return; }
     const key = Object.keys(ACQUIRE_ITEMS).find(k => acquireName(k).toLowerCase() === n);
     if(!key) return;
     const d = ACQUIRE_ITEMS[key];
@@ -509,7 +520,7 @@ const GATHER_XP = {
   'Unpowered orb':['CRAFTING',52.5], 'Lantern lens':['CRAFTING',55], 'Empty light orb':['CRAFTING',70],
   /* cooked fish: the backend buys the raw fish from a shop and cooks it (XP per fish that comes out cooked) */
   'Shrimps':['COOKING',30], 'Sardine':['COOKING',40], 'Herring':['COOKING',50], 'Mackerel':['COOKING',60], 'Cod':['COOKING',75],
-  'Cooked trout':['COOKING',70], 'Salmon':['COOKING',90], 'Tuna':['COOKING',100], 'Bass':['COOKING',130], 'Swordfish':['COOKING',140]
+  'Tuna':['COOKING',100], 'Bass':['COOKING',130], 'Swordfish':['COOKING',140]
 };
 /* Ironman Cooking 1 to 35 (then the Mess hall): raw fish bought at Frankie's Fishing Emporium (Port
    Piscarilius, OSRS Wiki) with ACQUIRE, then cooked with SKILL:COOKING:<level>:BANK (cooks the raw food in

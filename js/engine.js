@@ -453,7 +453,7 @@ function simulate(tasks, start, o){
     } else if(p.kind === 'STARTER' && S.done.has('IRON_STARTER_PART1')) row.redundant = 'Starter already applied';
     /* a gather the account can't do yet at this point (oak logs below 15 Woodcutting) */
     if(p.key === 'ACQUIRE' && typeof acquireBlocked === 'function')
-      for(const x of acquireBlocked(p.raw, S)) row.issues.push({t:'text', text:`Can't gather ${x.item} yet: needs ${x.needs}`});
+      for(const x of acquireBlocked(p.raw, S)) row.issues.push({t:'text', text:x.never ? `The bot's ACQUIRE can't get ${x.item}: ${x.never}. Remove this task (the quest gets it itself)` : `Can't gather ${x.item} yet: needs ${x.needs}`});
     if(p.skill && p.level){
       const cur = lvl(S, p.skill);
       if(cur >= p.level){ if(levelTask(p)) row.redundant = `Already level ${cur}`; }
