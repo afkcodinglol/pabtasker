@@ -1371,20 +1371,41 @@ function dedupeList(list){
   return list.filter(t => { const k = taskSig(t.raw); if(k === null) return true; if(seen.has(k)) return false; seen.add(k); return true; });
 }
 /* Planning can take a few seconds (every candidate plan is simulated, then spread and gathered): an
-   overlay over the task plan says what is going on. It fades in after a short delay (so a quick plan
-   doesn't flash it) and its animations are transform and opacity only, which keep running while the
-   planner holds the page. */
-function withPlanning(title, fn){
+   animated OSRS scene over the task plan says what is going on: skill icons circling a quest icon, XP
+   drops floating up, an inventory filling with quest items and the old red "Loading - please wait." bar.
+   It is built once at startup so its wiki sprites are loaded before any plan runs; it is painted before
+   the planner starts (shown at once: a delayed fade-in would not run while the planner holds the page),
+   and every animation is transform or opacity only, which keep running on the compositor meanwhile. */
+const PL_SKILLS = ['ATTACK', 'STRENGTH', 'MAGIC', 'RANGED', 'PRAYER', 'WOODCUTTING', 'FISHING', 'CRAFTING', 'AGILITY', 'THIEVING'];
+const PL_ITEMS = ['Spade', 'Feather', 'Rope', 'Logs', 'Bronze_pickaxe', 'Steel_axe', 'Bucket_of_water', 'Coins_10000'];
+const PL_DROPS = [['WOODCUTTING', '+25'], ['ATTACK', '+3,000'], ['PRAYER', '+1,406'], ['FISHING', '+1,154'], ['MAGIC', '+325']];
+function planningOverlay(){
   const host = $('#board').closest('.panel');
   let ov = host.querySelector('.planning');
-  if(!ov){ ov = document.createElement('div'); ov.className = 'planning'; ov.setAttribute('role', 'status'); host.appendChild(ov); }
-  const row = (k, w) => `<div class="pl-row" style="--d:${k * 0.35}s"><i></i><span style="width:${w}%"></span><em></em></div>`;
-  ov.innerHTML = `<div class="pl-card">
-    <div class="pl-stack">${row(0, 70)}${row(1, 52)}${row(2, 84)}${row(3, 60)}</div>
-    <div class="pl-bar"><b></b></div>
-    <div class="pl-title">${esc(title)}</div>
+  if(ov) return ov;
+  ov = document.createElement('div');
+  ov.className = 'planning';
+  ov.setAttribute('role', 'status');
+  const n = PL_SKILLS.length;
+  const orbit = PL_SKILLS.map((sk, i) => `<span class="pl-orb" style="--a:${(360 / n * i).toFixed(1)}deg"><img src="${iconUrl(sk)}" alt=""></span>`).join('');
+  const inv = PL_ITEMS.map((it, i) => `<span class="pl-slot"><img src="${spriteUrl(it)}" alt="" style="--d:${(i * 0.32).toFixed(2)}s"></span>`).join('');
+  const drops = PL_DROPS.map(([sk, xp], i) => `<span class="pl-drop" style="--d:${(i * 0.7).toFixed(1)}s"><img src="${iconUrl(sk)}" alt="">${xp}</span>`).join('');
+  ov.innerHTML = `<div class="pl-frame">
+    <div class="pl-head"><span class="pl-title"></span></div>
+    <div class="pl-scene">
+      <div class="pl-ring"><div class="pl-spin">${orbit}</div><img class="pl-qp" src="${QP_ICON}" alt=""></div>
+      <div class="pl-drops">${drops}</div>
+    </div>
+    <div class="pl-inv">${inv}</div>
+    <div class="pl-load"><b></b><span>Loading - please wait.</span></div>
     <div class="pl-sub">Checking requirements, quests, training methods and gathers. Long plans can take a few seconds.</div>
   </div>`;
+  host.appendChild(ov);
+  return ov;
+}
+function withPlanning(title, fn){
+  const ov = planningOverlay();
+  ov.querySelector('.pl-title').textContent = title;
   ov.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
     try { fn(); } finally { ov.classList.remove('on'); if(typeof renderBaseGoals === 'function') renderBaseGoals(); }
@@ -2351,6 +2372,7 @@ load();
 loadUndo();
 bind();
 renderAll();
+planningOverlay();   /* built now so its sprites are loaded before the first plan */
 
 /* ---------------- Shopping list ---------------- */
 function buildShoppingList(){

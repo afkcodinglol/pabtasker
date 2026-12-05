@@ -86,8 +86,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   6,400h to about 5,600h with the defaults (Attack and Strength need no training at all). Each Slayer task card
   has a reminder with the limits and style the plan assumes, so the plugin can be set to match; clicking it
   opens Planner settings.
-- **Planning overlay**: while a plan or Optimize is being worked out, the task plan shows an animated card
-  ("Planning Animal Magnetism") so you know it is working; quick plans don't flash it.
+- **Planning overlay**: while a plan or Optimize is being worked out, the task plan shows an animated OSRS-style
+  panel ("Planning Animal Magnetism"): skill icons circling a quest icon, XP drops floating up, an inventory
+  filling with quest items and the red "Loading - please wait." bar.
 - **Early levels from quests**: Fishing below 24 starts with Sea Slug; Slayer below 20 comes from Natural History
   Quiz, A Porcine of Interest and RFD: Freeing the Mountain Dwarf; Thieving below 50 from Hazeel Cult, Biohazard,
   The Queen of Thieves and Tribal Totem; Herblore below 30 from Druidic Ritual, Jungle Potion, Recruitment Drive,

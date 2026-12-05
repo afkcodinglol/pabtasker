@@ -157,25 +157,36 @@ input,select,textarea{font-family:inherit;color:var(--text)}
 
 /* Board */
 .board{padding:10px;display:flex;flex-direction:column;gap:6px}
-/* planning overlay over the task plan (withPlanning) */
+/* planning overlay over the task plan (withPlanning): an OSRS-style interface panel */
 section.panel{position:relative}
-.planning{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(17,18,21,.82);backdrop-filter:blur(2px);opacity:0;will-change:opacity}
-.planning.on{display:flex;animation:plIn .25s ease .2s forwards}
-@keyframes plIn{to{opacity:1}}
-.pl-card{width:min(360px,86%);background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,.45);text-align:center}
-.pl-stack{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
-.pl-row{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--panel);border:1px solid var(--border-soft);border-left:3px solid var(--gold);border-radius:7px;opacity:0;transform:translateY(10px) scale(.98);animation:plRow 2.8s ease-in-out var(--d) infinite;will-change:transform,opacity}
-.pl-row:nth-child(2){border-left-color:var(--quest)}.pl-row:nth-child(3){border-left-color:var(--skill)}.pl-row:nth-child(4){border-left-color:var(--diary)}
-.pl-row i{width:20px;height:20px;border-radius:5px;background:var(--border);flex:none}
-.pl-row span{height:8px;border-radius:4px;background:var(--border)}
-.pl-row em{margin-left:auto;width:34px;height:8px;border-radius:4px;background:var(--gold-soft)}
-@keyframes plRow{0%{opacity:0;transform:translateY(10px) scale(.98)}15%,70%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px) scale(.98)}}
-.pl-bar{height:4px;border-radius:2px;background:var(--border-soft);overflow:hidden;margin-bottom:12px}
-.pl-bar b{display:block;width:40%;height:100%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--gold-hi),transparent);animation:plBar 1.3s linear infinite;will-change:transform}
-@keyframes plBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
-.pl-title{font-weight:600;color:var(--gold-hi);font-size:.95rem;margin-bottom:4px}
-.pl-sub{color:var(--muted);font-size:.76rem;line-height:1.4}
-@media (prefers-reduced-motion:reduce){.pl-row{animation:none;opacity:1;transform:none}.pl-bar b{animation:none;width:100%}}
+.planning{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(10,9,7,.8)}
+.planning.on{display:flex}
+.pl-frame{width:min(340px,88%);background:#3e3529;border:3px solid #2a231b;outline:2px solid #5d5243;outline-offset:-6px;border-radius:4px;padding:14px 16px 12px;box-shadow:0 14px 44px rgba(0,0,0,.6),inset 0 0 22px rgba(0,0,0,.45);text-align:center;font-family:Verdana,Tahoma,sans-serif}
+.pl-frame img{image-rendering:pixelated}
+.pl-head{border-bottom:1px solid #5d5243;padding-bottom:7px;margin-bottom:8px}
+.pl-title{color:#ff981f;font-weight:700;font-size:.9rem;text-shadow:1px 1px 0 #000}
+.pl-scene{position:relative;height:132px;display:flex;align-items:center;justify-content:center}
+.pl-ring{position:relative;width:124px;height:124px}
+.pl-spin{position:absolute;inset:0;animation:plSpin 9s linear infinite;will-change:transform}
+.pl-orb{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px;transform:rotate(var(--a)) translateY(-50px)}
+.pl-orb img{width:22px;height:22px;object-fit:contain;animation:plSpin 9s linear infinite reverse;will-change:transform;filter:drop-shadow(1px 1px 0 #000)}
+.pl-qp{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px;object-fit:contain;animation:plBob 1.6s ease-in-out infinite;will-change:transform;filter:drop-shadow(1px 2px 0 #000)}
+@keyframes plSpin{to{transform:rotate(360deg)}}
+.pl-orb img{transform-origin:50% 50%}
+@keyframes plBob{0%,100%{transform:translateY(-3px) scale(1)}50%{transform:translateY(3px) scale(1.08)}}
+.pl-drops{position:absolute;right:2px;top:0;bottom:0;width:78px;overflow:hidden}
+.pl-drop{position:absolute;right:0;bottom:0;display:flex;align-items:center;gap:3px;color:#fff;font-size:.72rem;font-weight:700;text-shadow:1px 1px 0 #000;opacity:0;animation:plDrop 3.5s linear var(--d) infinite;will-change:transform,opacity}
+.pl-drop img{width:15px;height:15px;object-fit:contain}
+@keyframes plDrop{0%{opacity:0;transform:translateY(0)}8%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translateY(-120px)}}
+.pl-inv{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;background:#2e271e;border:1px solid #1f1a14;border-radius:3px;padding:4px;margin:2px 0 10px}
+.pl-slot{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.18);border-radius:2px}
+.pl-slot img{max-width:80%;max-height:80%;opacity:0;transform:scale(.4);animation:plItem 4.2s ease-out var(--d) infinite;will-change:transform,opacity;filter:drop-shadow(1px 1px 0 #000)}
+@keyframes plItem{0%{opacity:0;transform:translateY(-14px) scale(.4)}10%{opacity:1;transform:scale(1.15)}16%{transform:scale(1)}78%{opacity:1;transform:scale(1)}90%,100%{opacity:0;transform:scale(.6)}}
+.pl-load{position:relative;height:24px;border:2px solid #000;background:#000;overflow:hidden;margin-bottom:8px}
+.pl-load b{position:absolute;inset:0;background:#8c1111;border-right:1px solid #b31919;transform-origin:0 50%;animation:plFill 3s ease-in-out infinite;will-change:transform}
+@keyframes plFill{0%{transform:scaleX(0)}85%{transform:scaleX(1)}100%{transform:scaleX(1)}}
+.pl-load span{position:relative;line-height:20px;color:#fff;font-size:.74rem;text-shadow:1px 1px 0 #000}
+.pl-sub{color:#c8b896;font-size:.7rem;line-height:1.4;text-shadow:1px 1px 0 #000}
 .card{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;
   user-select:none;cursor:pointer;transition:background .15s,border-color .15s;position:relative;
   /* long lists: cards off screen are skipped by layout and paint */
@@ -693,7 +704,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:26">v1.86</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:33">v1.87</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -6963,20 +6974,41 @@ function dedupeList(list){
   return list.filter(t => { const k = taskSig(t.raw); if(k === null) return true; if(seen.has(k)) return false; seen.add(k); return true; });
 }
 /* Planning can take a few seconds (every candidate plan is simulated, then spread and gathered): an
-   overlay over the task plan says what is going on. It fades in after a short delay (so a quick plan
-   doesn't flash it) and its animations are transform and opacity only, which keep running while the
-   planner holds the page. */
-function withPlanning(title, fn){
+   animated OSRS scene over the task plan says what is going on: skill icons circling a quest icon, XP
+   drops floating up, an inventory filling with quest items and the old red "Loading - please wait." bar.
+   It is built once at startup so its wiki sprites are loaded before any plan runs; it is painted before
+   the planner starts (shown at once: a delayed fade-in would not run while the planner holds the page),
+   and every animation is transform or opacity only, which keep running on the compositor meanwhile. */
+const PL_SKILLS = ['ATTACK', 'STRENGTH', 'MAGIC', 'RANGED', 'PRAYER', 'WOODCUTTING', 'FISHING', 'CRAFTING', 'AGILITY', 'THIEVING'];
+const PL_ITEMS = ['Spade', 'Feather', 'Rope', 'Logs', 'Bronze_pickaxe', 'Steel_axe', 'Bucket_of_water', 'Coins_10000'];
+const PL_DROPS = [['WOODCUTTING', '+25'], ['ATTACK', '+3,000'], ['PRAYER', '+1,406'], ['FISHING', '+1,154'], ['MAGIC', '+325']];
+function planningOverlay(){
   const host = $('#board').closest('.panel');
   let ov = host.querySelector('.planning');
-  if(!ov){ ov = document.createElement('div'); ov.className = 'planning'; ov.setAttribute('role', 'status'); host.appendChild(ov); }
-  const row = (k, w) => `<div class="pl-row" style="--d:${k * 0.35}s"><i></i><span style="width:${w}%"></span><em></em></div>`;
-  ov.innerHTML = `<div class="pl-card">
-    <div class="pl-stack">${row(0, 70)}${row(1, 52)}${row(2, 84)}${row(3, 60)}</div>
-    <div class="pl-bar"><b></b></div>
-    <div class="pl-title">${esc(title)}</div>
+  if(ov) return ov;
+  ov = document.createElement('div');
+  ov.className = 'planning';
+  ov.setAttribute('role', 'status');
+  const n = PL_SKILLS.length;
+  const orbit = PL_SKILLS.map((sk, i) => `<span class="pl-orb" style="--a:${(360 / n * i).toFixed(1)}deg"><img src="${iconUrl(sk)}" alt=""></span>`).join('');
+  const inv = PL_ITEMS.map((it, i) => `<span class="pl-slot"><img src="${spriteUrl(it)}" alt="" style="--d:${(i * 0.32).toFixed(2)}s"></span>`).join('');
+  const drops = PL_DROPS.map(([sk, xp], i) => `<span class="pl-drop" style="--d:${(i * 0.7).toFixed(1)}s"><img src="${iconUrl(sk)}" alt="">${xp}</span>`).join('');
+  ov.innerHTML = `<div class="pl-frame">
+    <div class="pl-head"><span class="pl-title"></span></div>
+    <div class="pl-scene">
+      <div class="pl-ring"><div class="pl-spin">${orbit}</div><img class="pl-qp" src="${QP_ICON}" alt=""></div>
+      <div class="pl-drops">${drops}</div>
+    </div>
+    <div class="pl-inv">${inv}</div>
+    <div class="pl-load"><b></b><span>Loading - please wait.</span></div>
     <div class="pl-sub">Checking requirements, quests, training methods and gathers. Long plans can take a few seconds.</div>
   </div>`;
+  host.appendChild(ov);
+  return ov;
+}
+function withPlanning(title, fn){
+  const ov = planningOverlay();
+  ov.querySelector('.pl-title').textContent = title;
   ov.classList.add('on');
   requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
     try { fn(); } finally { ov.classList.remove('on'); if(typeof renderBaseGoals === 'function') renderBaseGoals(); }
@@ -7943,6 +7975,7 @@ load();
 loadUndo();
 bind();
 renderAll();
+planningOverlay();   /* built now so its sprites are loaded before the first plan */
 
 /* ---------------- Shopping list ---------------- */
 function buildShoppingList(){
