@@ -674,7 +674,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 07:57">v1.84</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 08:14">v1.85</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -4234,6 +4234,11 @@ function fightsIn(e){
 const foodCost = e => fightsIn(e) ? FOOD_PER_FIGHT * FOOD_PRICE : 0;
 const GP_WHY = 'Coins: ';
 const UNLOCK_CHUNK_MIN = 30;
+/* Stealing valuables (Children of the Sun, Thieving 1 to 50: hours of work) is unlocked only when the
+   plan needs a lot of coins: a small shortfall (a few hundred or thousand coins) is not worth it, so the
+   task where the coins run out gets a note instead */
+const GP_UNLOCK_MIN = 50000;
+const GP_SHORT_RE = / \(about [\d,]+ coins short by here[^)]*\)$/;
 /* Coins from stealing valuables come in chunks of 30 to 60 minutes spread through the list (at most
    one per 90 minutes of other tasks) while the tasks coming up soon cost more than the bank holds, so the money is there before each purchase without one long Thieving block. A purchase that
    is still short gets just its shortfall right before it. */
@@ -5019,7 +5024,8 @@ function addAcquires(list, start, o){
   /* coin quests not in the list yet can be pulled in before any thieving */
   const inBase = new Set(base.map(t => parseRaw(t.raw).key));
   COIN_QUESTS.forEach(id => { const k = 'QUEST:' + id; if(!start.done.has(k) && !inBase.has(k)) income += COIN_REWARDS[id] - questCost(id); });
-  const needGp = spend > income;
+  const short = spend - income;
+  const needGp = short > GP_UNLOCK_MIN;
   /* the outfit pays when the plan reaches 50 Agility anyway, or when it needs enough coins that the
      faster stealing (about 14% less time) makes up for half the Agility training */
   if(needGp && o.mode === 'iron'){
@@ -5220,6 +5226,14 @@ function addAcquires(list, start, o){
     if(!(t.why || '').startsWith(GP_WHY) && !unlockChunk()) coinChunk();
   }
   finishUnlock();
+  /* short, but not by enough to unlock stealing valuables: note it on the task where the coins run out */
+  out.forEach((t, i) => { if(GP_SHORT_RE.test(t.why || '')) out[i] = Object.assign({}, t, {why:t.why.replace(GP_SHORT_RE, '')}); });
+  const neg = unlocked ? -1 : balAt.findIndex(c => c < 0);
+  if(neg >= 0){
+    const most = -Math.min(...balAt.slice(neg));
+    const t0 = out[neg];
+    out[neg] = Object.assign({}, t0, {why:`${(t0.why || '').replace(GP_SHORT_RE, '')} (about ${most.toLocaleString()} coins short by here: too little to unlock stealing valuables for, so the bot needs them from elsewhere)`});
+  }
   return out;
 
   /* Crafting `to` from glass: enough molten glass for every band (20 XP each when made), then one

@@ -180,10 +180,11 @@ Buttons sink slightly when pressed. The page makes no sounds.
   coin rewards; quest food is free, cakes stolen from a baker's stall). Sailing counts too: the backend's cargo tasks (Sailing
   17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting
   and Barracuda Trials pay none. Coin quests go first, then Sailing cargo tasks for a small shortfall while
-  stealing valuables isn't unlocked yet (an account already between 17 and 34 Sailing); if the plan still needs more,
-  money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
+  stealing valuables isn't unlocked yet (an account already between 17 and 34 Sailing); if the plan still needs a lot
+  more (over 50,000 coins), money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
   (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins for
-  the quests ahead. When the plan needs a lot of coins (or reaches 50 Agility anyway), Agility goes to 50
+  the quests ahead. A smaller shortfall doesn't unlock it (hours of Thieving for a few thousand coins): the task
+  where the coins run out gets a note with how many coins are short. When the plan needs a lot of coins (or reaches 50 Agility anyway), Agility goes to 50
   in short chunks right after the unlock and the rogue outfit comes next: its double house keys make
   stealing valuables about 15% faster, so the coin chunks wait for it (coins needed right away first).
   With "Quest past Canifis rooftop" on, those chunks stop at 40 and the outfit waits for quests to reach 50. Stealing valuables also drops blessed bone statuettes (12/6,250 per valuable, 125
