@@ -1450,7 +1450,14 @@ function planAndInsertNow({targets = [], skills = [], acts = [], label, at = nul
   if(!newTasks.length){ toast(`${label}: already in the list`); return; }
   pushUndo();
   tasks = kept;
-  pos = tasks.indexOf(newTasks[0]);
+  /* ironman gathers and coin tasks made again over the whole list: a plan put in the middle of a list
+     otherwise kept its own gathers (a second Feather gather, runes gathered after the quest that used them)
+     and its own coin quests (Ernest the Chicken twice) */
+  if(settings.autofill && settings.mode === 'iron' && settings.acquire){
+    const S0 = startState(), o = opts();
+    tasks = dropRedundant(addAcquires(tasks, S0, o), S0, o);
+  }
+  { const ns = new Set(newTasks); pos = Math.max(0, tasks.findIndex(t => ns.has(t))); }
   /* every generated list is also shuffled a little (safe moves only), so the same build never comes out
      the same twice */
   if(settings.autofill && newTasks.length > 5) tasks = reorderRandomly(tasks, {from:pos, to:pos + newTasks.length, frac:0.3, ms:1500}).list;

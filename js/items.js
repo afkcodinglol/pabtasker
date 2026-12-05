@@ -257,10 +257,11 @@ function valuablesShards(S, target){
   S.items['blessed bone shards'] = (S.items['blessed bone shards'] || 0) + n;
   return n;
 }
-/* Food for combat quests: an ironman steals cakes from a baker's stall (Ardougne market or Kourend Castle,
-   5 Thieving) for free, so quest food costs no coins (FOOD_PRICE 0) and never sends the plan off to make
-   money. fightsIn still marks the quests that fight. */
-const FOOD_PER_FIGHT = 20, FOOD_PRICE = 0;
+/* Food for combat quests: the bot eats swordfish, bought cooked at the Shrimp and Parrot in Brimhaven
+   (104 coins each, only 2 in stock, so 30 means hopping worlds and paying a little more: about 105). Each
+   quest that fights needs about 30 (the user's 25 to 30), about 3,150 coins. The coins come from coin quests,
+   then Sailing port (cargo) tasks, then stealing valuables if the plan needs a lot (earnCoins). */
+const FOOD_PER_FIGHT = 30, FOOD_PRICE = 105;
 const COMBAT_REQ = new Set(['ATTACK', 'STRENGTH', 'DEFENCE', 'RANGED', 'HITPOINTS', 'CB', 'ATTSTR']);
 /* quests with a fight that their requirements don't show */
 const FIGHT_QUESTS = new Set(['WITCHS_HOUSE', 'DEMON_SLAYER', 'VAMPYRE_SLAYER', 'DRAGON_SLAYER_I', 'MONKEY_MADNESS_I', 'MONKEY_MADNESS_II',
@@ -1006,11 +1007,18 @@ function addAcquires(list, start, o){
     while(L < 99 && mins(L + 1) <= COIN_CHUNK_MAX && (mins(L) < COIN_CHUNK_MIN || gpAt(L) < want * 1.1)) L++;
     return L;
   };
-  /* Sailing cargo tasks for coins: from the current level, just enough XP for the shortfall (+10%), up to 34 */
+  /* Sailing port (cargo) tasks for coins: just enough Sailing XP for the shortfall (+10%), up to 34. Below 17
+     the same task charts the sea first (17 Sailing is about 11 minutes); Pandemonium unlocks Sailing */
   const sailCoinTask = (need, reason) => {
     const cur = lvl(S, 'SAILING');
-    if(cur < SAIL_GP_FROM || cur >= SAIL_GP_TO || !S.done.has('QUEST:PANDEMONIUM')) return;
-    let L = cur + 1;
+    if(cur >= SAIL_GP_TO || o.defPure && pureBlocked('QUEST:PANDEMONIUM', S)) return;
+    if(!S.done.has('QUEST:PANDEMONIUM')){
+      if(busy.has('QUEST:PANDEMONIUM') || !DB['QUEST:PANDEMONIUM']) return;
+      coinKeys.add('QUEST:PANDEMONIUM');
+      doQuest({raw:'QUEST:PANDEMONIUM', why:`${GP_WHY}Pandemonium unlocks Sailing, whose port tasks pay coins for ${reason}`}, parseRaw('QUEST:PANDEMONIUM'));
+      if(!S.done.has('QUEST:PANDEMONIUM')) return;
+    }
+    let L = Math.max(cur, SAIL_GP_FROM) + 1;
     while(L < SAIL_GP_TO && sailingCoins(S, L) < (need - coins) * 1.1) L++;
     const got = sailingCoins(S, L);
     if(!got) return;
@@ -1102,6 +1110,9 @@ function addAcquires(list, start, o){
   /* coin quests not in the list yet can be pulled in before any thieving */
   const inBase = new Set(base.map(t => parseRaw(t.raw).key));
   COIN_QUESTS.forEach(id => { const k = 'QUEST:' + id; if(!start.done.has(k) && !inBase.has(k)) income += COIN_REWARDS[id] - questCost(id); });
+  /* and Sailing port tasks up to 34 (about 28,000 coins from 17), before stealing valuables is worth unlocking */
+  const sailListed = base.reduce((a, t, bi) => { const q = parseRaw(t.raw); return a + (q.kind === 'SKILL' && q.skill === 'SAILING' && q.level ? sailingCoins(sim0.states[bi], q.level) : 0); }, 0);
+  income += Math.max(0, sailingCoins(start, SAIL_GP_TO) - sailListed);
   const short = spend - income;
   const needGp = short > GP_UNLOCK_MIN;
   /* the outfit pays when the plan reaches 50 Agility anyway, or when it needs enough coins that the

@@ -180,7 +180,8 @@ Buttons sink slightly when pressed. The page makes no sounds.
   birdhouse runs) counts as gathered there too. No quest, diary or milestone appears twice either. Training
   that nothing needs any more by the time it comes (Hunter levels the birdhouse runs already passed, Woodcutting
   covered by logs chopped for Vale Totems) is left out, except each skill's last task (the goal), the first
-  task of each minigame and every cook of banked food.
+  task of each minigame and every cook of banked food. A plan put in the middle of a list gets the whole
+  list's gathers and coin tasks made again, so it never brings its own second copies.
   Ironman Crafting is a molten glass gather followed by `SKILL:CRAFTING`, which blows the banked glass (the
   backend crafts from what an ironman owns): the best glass item for each level, beer glass to light orb. Items the bot's ACQUIRE can't get (cooked trout and salmon, whose raw fish isn't in its fish
   shop; leather, which it doesn't tan; bow strings, as it picks flax but can't spin it) get no gather (the quest gets them itself), and an ACQUIRE for one is flagged.
@@ -193,10 +194,12 @@ Buttons sink slightly when pressed. The page makes no sounds.
   last level) is trained there. Off, a quest is done only when it costs at most 4 times the training it saves.
   Any Agility task that trains at Canifis rooftop shows a ban-rate warning.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
-  coin rewards; quest food is free, cakes stolen from a baker's stall). Sailing counts too: the backend's cargo tasks (Sailing
+  coin rewards, and food: about 30 swordfish for every quest that fights, bought at the Shrimp and Parrot in
+  Brimhaven for about 105 coins each, about 3,150 coins a quest). Sailing counts too: the backend's cargo tasks (Sailing
   17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting
-  and Barracuda Trials pay none. Coin quests go first, then Sailing cargo tasks for a small shortfall while
-  stealing valuables isn't unlocked yet (an account already between 17 and 34 Sailing); if the plan still needs a lot
+  and Barracuda Trials pay none. Coin quests go first, then Sailing cargo tasks for the shortfall while stealing
+  valuables isn't unlocked yet (Pandemonium first if Sailing isn't unlocked; below 17 the task charts the sea up to
+  17 first, about 11 minutes), just enough before each quest that needs the coins; if the plan still needs a lot
   more (over 50,000 coins), money comes before anything else: stealing valuables in Varlamore is unlocked right after the starter
   (Children of the Sun, 50 Thieving in short chunks), then one batch of it covers the coins for
   the quests ahead. A smaller shortfall doesn't unlock it (hours of Thieving for a few thousand coins): the task
