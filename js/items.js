@@ -17,7 +17,7 @@ NATURAL_HISTORY_QUIZ|none
 ROMEO_AND_JULIET|none
 SEA_SLUG|Swamp paste:1
 SHEEP_SHEARER|Ball of wool:20
-THE_FEUD|Coins:501;Gloves:1;Kharidian headpiece:1;Fake beard:1
+THE_FEUD|Coins:503;Gloves:1
 WITCHS_HOUSE|Cheese:1;Leather gloves:1
 WITCHS_POTION|Burnt meat:1;Eye of newt:1;Onion:1
 BLACK_KNIGHTS_FORTRESS|Cabbage:1;Iron chainbody:1;Bronze med helm:1
