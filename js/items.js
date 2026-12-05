@@ -436,8 +436,8 @@ const ACQUIRE_ITEMS = (() => {
   add('Ranarr potion (unf)|Defence potion', 'HER:30', 'DRUIDIC_RITUAL');
   add('Agility potion(4)', 'HER:34', 'DRUIDIC_RITUAL');
   /* Fletching */
-  /* fletched from logs the backend chops (ironman Fletching below 20 Vale Totems) */
-  add('Arrow shaft', 'FLE:1');
+  /* fletched from logs the backend chops (ironman Fletching below 20 Vale Totems). Not arrow shafts:
+     SKILL:FLETCHING makes its own, and an ACQUIRE for them doesn't work (NOT_BUYABLE) */
   FLETCH_BOWS.forEach(([n, l]) => add(n, 'FLE:' + l));
   /* Cooking: the backend cooks raw fish only if it can buy them, and its fish shop (Frankie's Fishing
      Emporium, Port Piscarilius) has shrimps, tuna, bass and swordfish but no trout or salmon (Death
@@ -454,7 +454,8 @@ const NOT_BUYABLE = {
   'salmon':"raw salmon isn't sold where the bot buys raw fish to cook",
   'leather':"no shop sells it and the bot doesn't tan hides",
   'hard leather':"no shop sells it and the bot doesn't tan hides",
-  'bow string':"the bot can pick flax but can't spin it, and no shop it can reach sells bow strings"
+  'bow string':"the bot can pick flax but can't spin it, and no shop it can reach sells bow strings",
+  'arrow shaft':"an ACQUIRE for arrow shafts doesn't work: SKILL:FLETCHING makes its own on the way to 10"
 };
 /* The quest item lists use the wiki's wording; the backend needs the exact in-game item name.
    Generic tools become the bronze tool (skipped when a steel one is already owned), and potions
@@ -691,13 +692,13 @@ function consumeTraining(S, skill, gain){
   }
   /* Firemaking can only burn the logs its level allows (oak logs from 15) */
   if(skill === 'FIREMAKING') FM_LOGS.forEach(([n, fl]) => { if(fl > lvl(S, 'FIREMAKING')) delete m[n.toLowerCase()]; });
-  /* Fletching by level: headless arrows to 10 (an arrow shaft and a feather a point of XP), longbows (u)
+  /* Fletching by level: to 10 the task makes its own arrow shafts (nothing banked used), longbows (u)
      from logs 10-20 (a log per 10 XP), stringing bows past 20 (the rest, below) */
   if(skill === 'FLETCHING'){
     const x0 = S.xp.FLETCHING, part = (a, b) => Math.max(0, Math.min(x0 + gain, b) - Math.max(x0, a));
     const use = (id, n) => { if(n > 0 && S.items[id]) S.items[id] = Math.max(0, S.items[id] - Math.ceil(n - 1e-9)); };
-    const arrows = part(0, XP[10]), bows = part(XP[10], XP[20]);
-    use('arrow shaft', arrows); use('feather', arrows); use('logs', bows / 10);
+    const bows = part(XP[10], XP[20]);
+    use('logs', bows / 10);
     ['arrow shaft', 'feather', 'logs'].forEach(id => delete m[id]);
     gain = part(XP[20], Infinity);
   }
@@ -766,12 +767,12 @@ function trainingSupplies(S, p, o, bridge, all){
     const m = logs === VALE_LOGS ? null : bestMethod(p.skill, l, T, o, !!all, true);   /* costs (all): quest unlocks may be re-added later */
     if(logs !== VALE_LOGS && (!m || !m.gp)) continue;   /* gp-free methods need nothing gathered */
     if(p.skill === 'FLETCHING' && p.kind === 'SKILL'){
-      /* headless arrows below 10 (arrow shafts fletched by ACQUIRE, 1/3 XP each, and bought feathers,
-         1 XP an arrow); 10-20 the task fletches chopped logs into longbows (u), 10 XP a log (no bow
-         strings); past 20 stringing: the best unstrung bow the level allows, fletched by ACQUIRE (its
-         XP) and strung by the task (the same XP again), one bow string each */
-      if(l < 10){ const n = gain / (1 + 1 / 3); add('Arrow shaft', n); add('Feather', n); madeXp.add('Arrow shaft'); }
-      else if(l < 20){ add('Logs', gain / 10); T.xp.WOODCUTTING += gain / 10 * GATHER_XP.Logs[1]; }
+      /* below 10 the task makes its own arrow shafts (SKILL:FLETCHING:10): nothing to gather (an ACQUIRE
+         for arrow shafts doesn't work); 10-20 the task fletches chopped logs into longbows (u), 10 XP a log
+         (no bow strings); past 20 stringing: the best unstrung bow the level allows, fletched by ACQUIRE
+         (its XP) and strung by the task (the same XP again), one bow string each */
+      if(l < 10) continue;
+      if(l < 20){ add('Logs', gain / 10); T.xp.WOODCUTTING += gain / 10 * GATHER_XP.Logs[1]; }
       else { const b = FLETCH_BOWS.filter(([, fl]) => fl <= l).pop(), n = gain / (2 * b[2]); add(b[0], n); add('Bow string', n); madeXp.add(b[0]); }
       continue;
     }

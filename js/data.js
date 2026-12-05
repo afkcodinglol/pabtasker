@@ -449,12 +449,12 @@ const METHODS = {
             M(30,40,12000,'Varrock rooftop'), M(40,50,16000,'Canifis rooftop'), M(50,60,24000,'Falador rooftop'),
             M(60,70,40000,"Seers' rooftop"), M(70,80,48000,'Pollnivneach rooftop'), M(80,90,55000,'Rellekka rooftop'),
             M(90,99,62000,'Ardougne rooftop')],
-  /* The backend's SKILL:FLETCHING: headless arrows to 10, then stringing bows. Ironmen gather the
-     arrow shafts and feathers for 1-10 first; 10-20 the task fletches longbows (u) from logs chopped by
+  /* The backend's SKILL:FLETCHING: to 10 it makes its own arrow shafts (no gathers: an ACQUIRE for arrow
+     shafts doesn't work), then stringing bows; 10-20 the task fletches longbows (u) from logs chopped by
      ACQUIRE (no bow strings; the rate includes the chopping, about 250 logs an hour), and Vale Totems
      from 20: stringing needs bow strings, and the bot's ACQUIRE can pick flax but can't spin it (irate 0);
      stringing is split at 20 so that part stops there */
-  FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1}), M(10,20,90000,'Stringing shortbows and longbows',{irate:2500,gp:1}),
+  FLETCHING: [M(1,10,40000,'Headless arrows',{irate:15000,gp:1,ilabel:'Arrow shafts (the task makes them)'}), M(10,20,90000,'Stringing shortbows and longbows',{irate:2500,gp:1}),
               M(20,50,90000,'Stringing shortbows and longbows',{irate:0,gp:1}),
               M(50,99,200000,'Stringing maple, yew and magic bows',{irate:0,gp:1}),
               /* Ironmen: Vale Totems on logs gathered first (ACQUIRE tasks sized for the level, VALE_LOGS in
