@@ -1031,7 +1031,8 @@ function createPlanner(start, o){
   /* A route quest is done only when it (with the quests and levels it needs) costs no more than
      ROUTE_FACTOR times the training its XP replaces toward the level wanted: Sea Slug's 30 Firemaking is
      never worth it for 10 Fishing, nor RFD: Freeing the Mountain Dwarf's three quests and 10 Fishing for
-     1,000 Slayer XP */
+     1,000 Slayer XP. When the skill can't be trained at all yet, the quest is always done (Recruitment
+     Drive's Herblore for The Dig Site's 10 before an ironman has herbs) */
   const ROUTE_FACTOR = 1.25;
   function questRouteStep(s, cur, T){
     const r = QUEST_ROUTES[s];
@@ -1048,7 +1049,10 @@ function createPlanner(start, o){
       const saved = xpMinutes(S, s, Math.min(gain, want), o);
       const cost = questCostFrom(k, s);
       unlockTried.add(k);
-      if(!isFinite(cost) || cost > saved * ROUTE_FACTOR) continue;
+      /* no way to train the skill here at all (ironman Herblore before herb runs bank herbs): the quest is
+         the only way, whatever it costs */
+      const trainable = !!bestMethod(s, cur, S, o);
+      if(!isFinite(cost) || (trainable && cost > saved * ROUTE_FACTOR)) continue;
       return {unlock:[k], why};
     }
     return null;

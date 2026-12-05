@@ -97,7 +97,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   the melee stats its boss fight needs: 40 Attack and 30 Strength on ironmen). Each of these quests goes in only
   when it costs no more than 1.25 times the training its XP replaces, counting the quests before it and every
   level they need by the XP table: Sea Slug's 30 Firemaking (13,000 XP) is never planned to skip 10 Fishing
-  (1,154 XP), nor RFD: Freeing the Mountain Dwarf's three quests for 1,000 Slayer XP. On ironmen, once Prayer is 43, Herblore is brought to 30 before the first
+  (1,154 XP), nor RFD: Freeing the Mountain Dwarf's three quests for 1,000 Slayer XP. A skill that can't be trained
+  at all yet always takes its route quest (Recruitment Drive's Herblore for The Dig Site's 10 before an ironman
+  has herbs). On ironmen, once Prayer is 43, Herblore is brought to 30 before the first
   30+ lamp so those lamps go on Herblore.
 - **Ironman farming route**: bagged plants are too expensive on an ironman, so Farming below 34 comes from
   Fairytale I, RFD: Another Cook's Quest and Freeing the Goblin Generals, The Garden of Death and Garden of
