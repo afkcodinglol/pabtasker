@@ -174,6 +174,7 @@ Buttons sink slightly when pressed. The page makes no sounds.
   needs (up to 12 hours each, cheapest per Agility XP first): Cold War, Troll Romance, The Fremennik Trials,
   Icthlarin's Little Helper, Darkness of Hallowvale and the like. Only what quests can't reach (usually the
   last level) is trained there. Off, a quest is done only when it costs at most 4 times the training it saves.
+  Any Agility task that trains at Canifis rooftop shows a ban-rate warning.
 - **Ironman coins**: coins are tracked through the list (quest costs, approximate shop prices, steel tools,
   food for every quest with a fight, coin rewards). Sailing counts too: the backend's cargo tasks (Sailing
   17 to 34) pay port coin bags, about 1.6 coins per Sailing XP (about 27,000 coins from 17 to 34); sea charting

@@ -488,6 +488,16 @@ function simulate(tasks, start, o){
         }
       }
     }
+    /* Canifis rooftop (40-50 Agility) has a high ban rate: warn on any Agility task that trains there */
+    if(p.kind === 'SKILL' && p.skill === 'AGILITY' && p.level && !row.redundant){
+      const a0 = Math.max(lvl(S, 'AGILITY'), 40), a1 = Math.min(p.level, 50);
+      for(let l = a0; l < a1; l++){
+        const bm = bestMethod('AGILITY', l, S, o);
+        if(!bm || bm.label !== 'Canifis rooftop') continue;
+        row.warns.push({t:'text', text:`Trains Agility ${a0}-${a1} at Canifis rooftop: a closely watched course with a high ban rate. Quests that give Agility XP can cover it instead (Optimize, with "Quest past Canifis rooftop" on in Planner settings)`});
+        break;
+      }
+    }
     if(o.mode === 'iron' && p.entry && p.entry.noIron && !row.redundant) row.issues.push({t:'text', text:'Not possible on an ironman: imp beads only drop from imps'});
     if(o.defPure){
       const pureMsg = text => row.issues.push({t:'text', text});
