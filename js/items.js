@@ -646,6 +646,14 @@ function consumesMap(){
 function consumesItem(skill, id){ const m = consumesMap()[skill]; return !!(m && m[id]); }
 function consumeTraining(S, skill, gain){
   if(!S.items || !(gain > 0)) return;
+  /* ironman Prayer uses up the banked blessed bone shards first (5 XP each): before, the shards were never
+     used up, so 68,000 shards (about Prayer 59) looked like enough for :SHARDS tasks all the way to 85 */
+  if(skill === 'PRAYER' && S.items['blessed bone shards'] > 0){
+    const use = Math.min(S.items['blessed bone shards'], Math.ceil(gain / 5));
+    S.items['blessed bone shards'] -= use;
+    gain -= use * 5;
+    if(gain <= 0) return;
+  }
   /* ironman Herblore uses banked herbs: XP per herb by the potion made at each level */
   if(skill === 'HERBLORE' && S.items.herbs){
     let xp = S.xp.HERBLORE, left = gain;
@@ -1287,7 +1295,8 @@ function addAcquires(list, start, o){
     const t0 = out[neg];
     out[neg] = Object.assign({}, t0, {why:`${(t0.why || '').replace(GP_SHORT_RE, '')} (about ${most.toLocaleString()} coins short by here: too little to unlock stealing valuables for, so the bot needs them from elsewhere)`});
   }
-  return out;
+  /* logs for Vale Totems chopped where their Woodcutting XP counts */
+  return logsAsWoodcutting(out, start, o);
 
   /* Last pass, whatever added the tasks: no quest, diary or milestone twice (the earliest stays), and one
      single-item ACQUIRE per item (later ones added to the earliest's amount; a repeated tool dropped; raw
@@ -1303,14 +1312,24 @@ function addAcquires(list, start, o){
         continue;
       }
       const m = t.raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
-      if(!m) continue;
+      /* items in a gather of several (seeds for the birdhouse runs) count as gathered there too */
+      if(!m){
+        if(/^ACQUIRE:.*&/i.test(t.raw)) t.raw.slice(8).split('&').forEach(part => { const id = part.split(',')[0].trim().toLowerCase(); if(!first.has(id)) first.set(id, i); });
+        continue;
+      }
       const id = m[1].trim().toLowerCase();
       const e = first.get(id);
       if(e === undefined || (/^raw /.test(id) && out.slice(e + 1, i).some(x => /^SKILL:COOKING:\d+:BANK/i.test(x.raw)))){ first.set(id, i); continue; }
-      const em = out[e].raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
       const tool = [...TOOL_ITEMS].some(k => acquireName(k).toLowerCase() === id);
       const add = +m[3] - (+m[2] - 1);
-      if(!tool && add > 0) out[e] = Object.assign({}, out[e], {raw:`ACQUIRE:${em[1]},${em[2]}-${+em[3] + add}`, why:`${out[e].why || ''}; +${add} for a later task (one gather for every use)`});
+      if(!tool && add > 0){
+        /* the earlier gather's part for this item gets the extra (one item of several, or the only one) */
+        const raw = 'ACQUIRE:' + out[e].raw.slice(8).split('&').map(part => {
+          const pm = part.match(/^([^,]+),(\d+)-(\d+)$/);
+          return pm && pm[1].trim().toLowerCase() === id ? `${pm[1]},${pm[2]}-${+pm[3] + add}` : part;
+        }).join('&');
+        out[e] = Object.assign({}, out[e], {raw, why:`${out[e].why || ''}; +${add} for a later task (one gather for every use)`});
+      }
       drop();
     }
     /* Merged molten glass is all made at the first gather, and its Crafting XP (20 each) can take the
@@ -1511,6 +1530,49 @@ function rogueOutfitEarly(list, start, o){
     return simulate(out, start, o).issues > s.issues ? list : out;
   }
   return list;
+}
+/* Logs gathered for Vale Totems or Firemaking give Woodcutting XP as they are chopped. A log gather placed
+   where that XP is wasted or comes too late (10,000 redwoods for Vale Totems chopped once Woodcutting was
+   already 99: 3.9M Woodcutting XP for nothing) moves earlier: to just before the first Woodcutting training
+   it can stand in for, else to the first point Woodcutting allows those logs. The chopping becomes the
+   training, and Woodcutting tasks it covers drop out (dropRedundant). Run at the end of addAcquires, so it
+   holds whenever the gathers are made again. A move is kept only when it leaves fewer tasks unmet, or as
+   many and a quicker list, and nothing in between uses those logs first. */
+function logsAsWoodcutting(list, start, o){
+  const wcAt = {};
+  FM_LOGS.concat(VALE_LOGS).forEach(([n, , w]) => { wcAt[n.toLowerCase()] = w; });
+  if(!list.some(t => { const m = t.raw.match(/^ACQUIRE:([^,&]+),\d+-\d+$/i); return m && wcAt[m[1].trim().toLowerCase()] > 1; })) return list;
+  let out = list.slice(), s = simulate(out, start, o);
+  const lock = out.reduce((a, t, i) => t.hc || parseRaw(t.raw).kind === 'STARTER' ? i : a, -1);
+  const tried = new Set();
+  for(let guard = 0; guard < 20; guard++){
+    let moved = false;
+    for(let g = 0; g < out.length && !moved; g++){
+      const m = out[g].raw.match(/^ACQUIRE:([^,&]+),(\d+)-(\d+)$/i);
+      if(!m || tried.has(out[g])) continue;
+      const id = m[1].trim().toLowerCase(), w = wcAt[id];
+      if(!(w > 1)) continue;
+      tried.add(out[g]);
+      let train = -1, first = -1;
+      for(let i = lock + 1; i < g; i++){
+        if(lvl(s.states[i], 'WOODCUTTING') < w) continue;
+        if(first < 0) first = i;
+        const r = s.rows[i];
+        if(levelTask(r.p) && r.p.skill === 'WOODCUTTING' && !r.redundant){ train = i; break; }
+      }
+      const stock = st => ((st && st.items) || {})[id] || 0;
+      for(const at of [...new Set([train, first])].filter(x => x >= 0)){
+        const next = out.slice(0, at).concat([out[g]], out.slice(at, g), out.slice(g + 1));
+        const s2 = simulate(next, start, o);
+        if(stock(s2.states[g + 1] || s2.end) + 0.5 < stock(s.states[g + 1] || s.end)) continue;
+        if(!(s2.issues < s.issues || (s2.issues === s.issues && s2.total < s.total - 1))) continue;
+        out = next; s = s2; moved = true;
+        break;
+      }
+    }
+    if(!moved) break;
+  }
+  return out;
 }
 function finishPlan(list, start, o, acquire){
   list = rogueOutfitEarly(list, start, o);

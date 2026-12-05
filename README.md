@@ -176,7 +176,11 @@ Buttons sink slightly when pressed. The page makes no sounds.
   are trained first. One gather per item, always: a later need for an item an earlier gather already gets is
   added to that earlier gather's amount, never a second ACQUIRE task for the same item (training in between
   uses only what its levels need, so the extra stays banked; a tool is gathered once). The one exception is
-  raw food after a bank cook, which would cook it. No quest, diary or milestone appears twice either.
+  raw food after a bank cook, which would cook it. An item that is one of several in a gather (seeds for the
+  birdhouse runs) counts as gathered there too. No quest, diary or milestone appears twice either. Training
+  that nothing needs any more by the time it comes (Hunter levels the birdhouse runs already passed, Woodcutting
+  covered by logs chopped for Vale Totems) is left out, except each skill's last task (the goal), the first
+  task of each minigame and every cook of banked food.
   Ironman Crafting is a molten glass gather followed by `SKILL:CRAFTING`, which blows the banked glass (the
   backend crafts from what an ironman owns): the best glass item for each level, beer glass to light orb. Items the bot's ACQUIRE can't get (cooked trout and salmon, whose raw fish isn't in its fish
   shop; leather, which it doesn't tan; bow strings, as it picks flax but can't spin it) get no gather (the quest gets them itself), and an ACQUIRE for one is flagged.
@@ -202,7 +206,9 @@ Buttons sink slightly when pressed. The page makes no sounds.
   With "Quest past Canifis rooftop" on, those chunks stop at 40 and the outfit waits for quests to reach 50. Stealing valuables also drops blessed bone statuettes (12/6,250 per valuable, 125
   shards each: Thieving 50 to 60 banks about 920 shards, 4,600 Prayer XP). Ironman Prayer from 30 runs
   on those banked shards: Prayer quests come first (ones already in the plan, then ones worth their
-  training), and any Prayer still short gets stealing valuables for the shards it needs. Bought supplies
+  training), and any Prayer still short gets stealing valuables for the shards it needs. Prayer training
+  uses the banked shards up (5 XP each): about 68,000 shards from Thieving 50 to 99 reach Prayer 59 or so,
+  and Prayer past that is bones at an altar. Bought supplies
   count toward coins too: molten glass (sand and soda ash, 10 coins), sawmill planks for quests and
   Mahogany Homes (100 / 250 / 500 / 1,500), and big costs are earned ahead at a pace of 60 minutes
   of stealing per 90 minutes of other tasks.
@@ -251,7 +257,10 @@ Buttons sink slightly when pressed. The page makes no sounds.
   logs a totem). Firemaking burns the best log it can chop. One trip chops the logs for every later Firemaking and
   Vale Totems task that uses the same log (and the quests in between), so they don't gather again, and
   each share is rounded up to whole inventories, so no task takes the bank below a gather's kept minimum and
-  sets it off again. Quests and training only count on logs banked above that minimum.
+  sets it off again. Quests and training only count on logs banked above that minimum. Chopping those logs
+  is Woodcutting training too: a log gather whose Woodcutting XP would come too late or go to waste (redwoods
+  for Vale Totems chopped once Woodcutting is already 99) moves earlier, to the Woodcutting training it can
+  replace or the first point Woodcutting allows the log, and the Woodcutting tasks it covers drop out.
 - **Melee quests**: the bot does most quest fights with magic. Quests whose fight is melee only (Holy
   Grail with Excalibur: 40 Attack and 40 Strength; Shadow of the Storm with Silverlight: 40 Attack and
   30 Strength) need those levels first.

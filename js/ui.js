@@ -1253,7 +1253,9 @@ function spread(list, start, recent){
     list = finishPlan(w, start, opts(), settings.acquire);
   }
   /* no run of one skill (coin Thieving included) past the Max task */
-  return breakRuns(list, start, opts());
+  list = breakRuns(list, start, opts());
+  /* training that nothing needs any more (birdhouse Hunter XP, logs chopped with their XP) out */
+  return dropRedundant(list, start, opts());
 }
 /* Max task changed: the list follows it at once. Training tasks longer than the new Max task are split
    (splitLong), the other skills are woven between the pieces (Alternate training skills on; the opener
@@ -2651,7 +2653,12 @@ function reorderRandomly(list, {from = 0, to = list.length, frac = 0.1, ms = 250
     moved++;
   }
   let next = head.concat(order.flat(), tail);
-  if(moved && settings.acquire && settings.mode === 'iron') next = addAcquires(next, start, o);
+  if(moved && settings.acquire && settings.mode === 'iron'){
+    /* the gathers made again for the new order: kept only if that leaves the list as valid and quick */
+    next = dropRedundant(addAcquires(next, start, o), start, o);
+    const m1 = measure(next);
+    if(m1.issues > m0.issues || m1.red > m0.red || m1.total > m0.total * 1.01 + 5) return {list, moved:0, m0, measure, shops:[]};
+  }
   return {list:next, moved, m0, measure, shops:[...shopMoved]};
 }
 function shuffleList(){

@@ -2196,6 +2196,26 @@ function mergeRepeats(list, start, o){
   return simulate(out, start, o).issues > s.issues ? list : out;
 }
 
+/* Training that what comes before it has already covered (birdhouse Hunter XP, logs or ore gathered with
+   their XP, Motherlode Mine past a Mining task) does nothing when the bot runs it: it is left out. The last
+   task of each skill stays (the goal, in case the XP comes slower than planned), so does the first task of
+   each minigame (herb runs wait for Wintertodt) and every cook of banked food (:BANK cooks whatever is in
+   the bank). Kept only when nothing more becomes unmet. */
+function dropRedundant(list, start, o){
+  const s = simulate(list, start, o);
+  const last = {}, seenAct = new Set();
+  list.forEach((t, i) => { const p = s.rows[i].p; if(levelTask(p) && p.skill) last[p.skill] = i; });
+  const keep = list.filter((t, i) => {
+    const r = s.rows[i], p = r.p;
+    const firstAct = p.kind === 'ACTIVITY' && !seenAct.has(p.key);
+    if(p.kind === 'ACTIVITY') seenAct.add(p.key);
+    if(!levelTask(p) || !r.redundant || t.hc || firstAct || last[p.skill] === i) return true;
+    if(p.kind === 'SKILL' && /BANK/i.test(p.mod || '')) return true;
+    return false;
+  });
+  if(keep.length === list.length) return list;
+  return simulate(keep, start, o).issues > s.issues ? list : keep;
+}
 /* Minutes of training that `gain` XP replaces, starting from the account's current XP */
 function xpMinutes(S, s, gain, o){
   let xp = S.xp[s], left = gain, t = 0;
