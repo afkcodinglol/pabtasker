@@ -542,6 +542,9 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 .m-old{color:var(--dim);text-decoration:line-through;font-size:.82rem}
 .m-arrow{color:var(--dim);display:flex;transform:rotate(-90deg)}
 .m-new{font-weight:800;font-size:1.02rem}
+.opt-ban{display:flex;align-items:flex-start;gap:8px;margin:0 0 14px;padding:9px 12px;border:1px solid rgba(240,99,99,.45);border-left:3px solid var(--bad);border-radius:7px;background:rgba(240,99,99,.12);color:#ffd6d6;font-size:.8rem;line-height:1.4}
+.opt-ban b{color:var(--bad)}
+.opt-ban svg{flex:none;width:15px;height:15px;margin-top:1px;color:var(--bad)}
 .m-new.good{color:var(--ok)}.m-new.bad{color:var(--bad)}
 .opt-groups{display:flex;flex-direction:column;gap:6px}
 .chg-group{border:1px solid var(--border);border-radius:8px;background:#15171b;overflow:hidden}
@@ -671,7 +674,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 07:24">v1.79</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 07:29">v1.80</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -7370,7 +7373,8 @@ function openOptimize(){
     <details class="chg-group preview"><summary><span class="dot"></span>Resulting list<span class="cnt">${newTasks.length}</span></summary>
       <ol class="preview-list">${newTasks.map((t, j) => `<li class="${matchNew[j] < 0 ? 'p-add' : moved.some(m => m.to === j) ? 'p-move' : ''}"><span class="p-raw">${esc(t.raw)}</span></li>`).join('')}</ol>
     </details>`;
-  $('#optBody').innerHTML = body;
+  /* a red card on every Optimize: an optimized list can raise the ban risk; reordering it by hand makes a unique list */
+  $('#optBody').innerHTML = `<div class="opt-ban">${ICON.warn || ''}<span><b>Warning:</b> optimizing your task list may increase the chance of a ban. Results may vary. For antiban, changing your task list yourself is better (moving tasks around, changing the levels): that makes a truly unique list.</span></div>` + body;
   $('#optSub').textContent = `Based on the OSRS Wiki optimal quest guide${settings.mode === 'iron' ? ' (Ironman)' : ''}, training split at goals and capped at ${fmtTime(settings.capMin)} per task.`;
   $('#optQuests').checked = settings.includeQuests;
   $('#optApply').style.display = nothing ? 'none' : '';

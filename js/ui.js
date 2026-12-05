@@ -1834,7 +1834,8 @@ function openOptimize(){
     <details class="chg-group preview"><summary><span class="dot"></span>Resulting list<span class="cnt">${newTasks.length}</span></summary>
       <ol class="preview-list">${newTasks.map((t, j) => `<li class="${matchNew[j] < 0 ? 'p-add' : moved.some(m => m.to === j) ? 'p-move' : ''}"><span class="p-raw">${esc(t.raw)}</span></li>`).join('')}</ol>
     </details>`;
-  $('#optBody').innerHTML = body;
+  /* a red card on every Optimize: an optimized list can raise the ban risk; reordering it by hand makes a unique list */
+  $('#optBody').innerHTML = `<div class="opt-ban">${ICON.warn || ''}<span><b>Warning:</b> optimizing your task list may increase the chance of a ban. Results may vary. For antiban, changing your task list yourself is better (moving tasks around, changing the levels): that makes a truly unique list.</span></div>` + body;
   $('#optSub').textContent = `Based on the OSRS Wiki optimal quest guide${settings.mode === 'iron' ? ' (Ironman)' : ''}, training split at goals and capped at ${fmtTime(settings.capMin)} per task.`;
   $('#optQuests').checked = settings.includeQuests;
   $('#optApply').style.display = nothing ? 'none' : '';
