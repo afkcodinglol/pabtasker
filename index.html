@@ -671,7 +671,7 @@ textarea.modal-input{height:260px;resize:vertical;line-height:1.45;font-size:.8r
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 02:04">v1.77</span></h1></div></div>
+  <div class="brand"><span id="logo"></span><div><h1><span class="wm-p">p</span>TaskBuilder <span class="ver" title="Version (goes up by one with every update). Built 2026-12-05 07:17">v1.78</span></h1></div></div>
   <div class="top-stats" id="topStats"></div>
 </header>
 
@@ -4381,8 +4381,8 @@ const ACQUIRE_AS = {
   'Pickaxe':'Bronze pickaxe', 'Axe':'Bronze axe', 'Unlit candle':'Candle', 'Granite':'Granite (5kg)', 'Cooked trout':'Trout',
   'Attack potion':'Attack potion(3)', 'Antipoison':'Antipoison(3)', 'Restore potion':'Restore potion(3)',
   'Defence potion':'Defence potion(3)', 'Agility potion(4)':'Agility potion(3)',
-  /* the backend's name for feathers */
-  'Feather':'Feathers'
+  /* lists saved while gathers said Feathers (v1.76): the item is Feather */
+  'Feathers':'Feather'
 };
 /* a generic tool counts as owned once this better version is */
 const GENERIC_TOOL = {'Pickaxe':'Steel pickaxe', 'Axe':'Steel axe'};
@@ -4587,8 +4587,8 @@ function consumeTraining(S, skill, gain){
     const x0 = S.xp.FLETCHING, part = (a, b) => Math.max(0, Math.min(x0 + gain, b) - Math.max(x0, a));
     const use = (id, n) => { if(n > 0 && S.items[id]) S.items[id] = Math.max(0, S.items[id] - Math.ceil(n - 1e-9)); };
     const arrows = part(0, XP[10]), bows = part(XP[10], XP[20]);
-    use('arrow shaft', arrows); use('feathers', arrows); use('logs', bows / 10);
-    ['arrow shaft', 'feathers', 'logs'].forEach(id => delete m[id]);
+    use('arrow shaft', arrows); use('feather', arrows); use('logs', bows / 10);
+    ['arrow shaft', 'feather', 'logs'].forEach(id => delete m[id]);
     gain = part(XP[20], Infinity);
   }
   /* gold bars give 56.2 XP only with goldsmith gauntlets (Family Crest) */
@@ -5459,7 +5459,7 @@ const ITEM_SPRITES = {
   "Gardening trowel":"Gardening_trowel", "Shears":"Shears", "Fishing rod":"Fishing_rod", "Small fishing net":"Small_fishing_net",
   "Lobster pot":"Lobster_pot", "Cake tin":"Cake_tin", "Steel pickaxe":"Steel_pickaxe", "Steel axe":"Steel_axe", "Bucket":"Bucket",
   "Pot":"Pot", "Bowl":"Bowl", "Vial":"Vial", "Vial of water":"Vial_of_water", "Bucket of water":"Bucket_of_water",
-  "Jug of water":"Jug_of_water", "Rope":"Rope", "Feather":"Feather", "Feathers":"Feather", "Fishing bait":"Fishing_bait", "Eye of newt":"Eye_of_newt",
+  "Jug of water":"Jug_of_water", "Rope":"Rope", "Feather":"Feather", "Fishing bait":"Fishing_bait", "Eye of newt":"Eye_of_newt",
   "Cheese":"Cheese", "Silk":"Silk", "Unlit candle":"Unlit_candle", "Plant cure":"Plant_cure", "Air rune":"Air_rune",
   "Water rune":"Water_rune", "Earth rune":"Earth_rune", "Fire rune":"Fire_rune", "Mind rune":"Mind_rune",
   "Chaos rune":"Chaos_rune", "Death rune":"Death_rune", "Law rune":"Law_rune", "Nature rune":"Nature_rune",
